@@ -133,6 +133,11 @@ def main():
         finally:
             os.unlink(scratch)
     verify_catalog()
+    # Activate just the selected, locked releases for this subprocess. Never
+    # express unselected releases as installed=false, which would delete them.
+    env["SELFHOST_PLAN_SELECTION"] = json.dumps(
+        {name: {"installed": True} for name, namespace, _, _, _ in ordered},
+        sort_keys=True, separators=(",", ":"))
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
         raise ValueError("Unexpected Helmfile release list")
@@ -141,7 +146,6 @@ def main():
         if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true" or str(matches[0].get("installed", "true")).lower() != "true":
             raise ValueError("Release missing, disabled, or ambiguous in Helmfile: " + namespace + "/" + name)
     if env.get("SELFHOST_SECURITY_GATE") == "true":
-        import yaml
         identity = env.get("SELFHOST_SIGNING_IDENTITY", "")
         issuer = env.get("SELFHOST_SIGNING_ISSUER", "")
         if not identity or not issuer or not Path("/dev/shm").is_dir():

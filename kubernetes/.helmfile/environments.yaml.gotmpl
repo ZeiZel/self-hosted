@@ -13,6 +13,10 @@ templates:
       # Values - get val per env (mid priority)
       - envs/{{ .Environment.Name }}/values/*.*
 
+      {{- with env "SELFHOST_PLAN_SELECTION" }}
+      - apps: {{ . | mustFromJson | toJson }}
+      {{- end }}
+
     secrets:
       - envs/{{ .Environment.Name }}/secrets/_all.yaml
 
