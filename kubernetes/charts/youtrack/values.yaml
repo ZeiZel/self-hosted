@@ -1,6 +1,7 @@
 # youtrack — rendered entirely by the chart-base subchart.
 # JetBrains YouTrack with Hub SSO and GitLab integration.
 chart-base:
+  legacySecretsAllowed: true
   workloads:
     - kind: Deployment
       replicas: 1

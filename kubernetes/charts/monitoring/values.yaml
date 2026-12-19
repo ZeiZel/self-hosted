@@ -3,6 +3,7 @@
 # deterministic ("monitoring-<suffix>") so workload volume references resolve
 # regardless of the Helm release name.
 chart-base:
+  legacySecretsAllowed: true
   fullnameOverride: monitoring
 
   serviceAccount:

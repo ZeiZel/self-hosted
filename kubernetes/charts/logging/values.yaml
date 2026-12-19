@@ -10,6 +10,7 @@
 #   - the custom NetworkPolicy / PodDisruptionBudget / ServiceMonitor
 #   - the four component ServiceAccounts + Filebeat ClusterRole/Binding (rbac.extra)
 chart-base:
+  legacySecretsAllowed: true
   serviceAccount:
     create: true
     automount: true

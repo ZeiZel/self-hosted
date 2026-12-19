@@ -1,6 +1,7 @@
 # zerobyte — rendered entirely by the chart-base subchart.
 # Web UI for Restic backups (Deployment) + scheduled restic backup CronJobs.
 chart-base:
+  legacySecretsAllowed: true
   workloads:
     # --- Restic Browser web UI (main Deployment) ---
     - kind: Deployment

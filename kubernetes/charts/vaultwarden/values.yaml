@@ -2,6 +2,7 @@
 # All resources live under the chart-base: key below. Secret values shown here are
 # placeholders; in production they are injected via Vault / SOPS overrides.
 chart-base:
+  legacySecretsAllowed: true
   # Vaultwarden runs as uid/gid 80; merged with the mandatory non-root context.
   podSecurityContext:
     runAsUser: 80
