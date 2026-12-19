@@ -21,6 +21,7 @@ spec:
     - Ingress
     - Egress
   ingress:
+    {{- if .Values.networkPolicy.gatewayIngress }}
     - from:
         - namespaceSelector:
             matchLabels:
@@ -37,6 +38,7 @@ spec:
         {{- end }}
         {{- end }}
       {{- end }}
+    {{- end }}
     {{- if .Values.serviceMonitor.enabled }}
     - from:
         - namespaceSelector:

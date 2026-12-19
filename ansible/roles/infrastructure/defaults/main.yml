@@ -180,3 +180,7 @@ velero_schedule_cron: ""
 velero_schedule_ttl: ""
 velero_schedule_namespaces: []
 velero_schedule_cluster_resources: false
+
+xray_proxy_enabled: false
+xray_proxy_values_file: ""
+xray_proxy_routes_reviewed: false

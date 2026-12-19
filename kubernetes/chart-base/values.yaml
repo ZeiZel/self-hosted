@@ -88,6 +88,7 @@ rbac:
 
 networkPolicy:
   enabled: false
+  gatewayIngress: true
   allowDB: false
   baselineEgress: []
   connectionEgress: []
