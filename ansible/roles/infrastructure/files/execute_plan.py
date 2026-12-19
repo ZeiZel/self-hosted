@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 from chart_review import verify_chart_review
 import consumer_databases
+import identity_gate
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -40,7 +41,7 @@ def main():
     if hashlib.sha256(raw).hexdigest() != args.digest:
         raise ValueError("Plan differs from the exported digest")
     plan = json.loads(raw)
-    if set(plan) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
+    if (set(plan) - {"options"}) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
         raise ValueError("Plan fields do not match the supported schema")
     environment = plan["environment"]
     if not isinstance(environment, str) or not NAME.fullmatch(environment):
@@ -55,6 +56,8 @@ def main():
     if hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
         raise ValueError("Lockfile checksum changed")
     locked = json.loads(lock.read_bytes())
+    if locked.get("options") != plan.get("options"):
+        raise ValueError("Plan settings differ from lockfile")
     for key in ("environment", "revision", "context", "releases"):
         if locked.get(key) != plan[key]:
             raise ValueError("Deployment plan differs from its lockfile")
@@ -136,7 +139,7 @@ def main():
     # Activate just the selected, locked releases for this subprocess. Never
     # express unselected releases as installed=false, which would delete them.
     env["SELFHOST_PLAN_SELECTION"] = json.dumps(
-        {name: {"installed": True} for name, namespace, _, _, _ in ordered},
+        {r["name"]: {"installed": True, "needs": r["needs"]} for r in releases},
         sort_keys=True, separators=(",", ":"))
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
@@ -150,12 +153,17 @@ def main():
         issuer = env.get("SELFHOST_SIGNING_ISSUER", "")
         if not identity or not issuer or not Path("/dev/shm").is_dir():
             raise ValueError("The delivery gate requires a signing identity, issuer, and private memory-backed storage")
+        maximum = env.get("SELFHOST_MAXIMUM") == "true"
+        policies = identity_gate.decisions(env.get("SELFHOST_IDENTITY_POLICY", "")) if maximum else {}
         manifests = []
         for name, namespace, _, flags, _ in ordered:
             base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
             rendered = command(base + ["template"] + flags, root, env)
             try:
-                manifests.extend(item for item in yaml.safe_load_all(rendered) if item is not None)
+                objects = [item for item in yaml.safe_load_all(rendered) if item is not None]
+                if maximum:
+                    identity_gate.require_access(namespace + "/" + name, objects, policies)
+                manifests.extend(objects)
             except yaml.YAMLError:
                 raise ValueError("Rendered manifests could not be parsed") from None
         fd, manifest_path = tempfile.mkstemp(prefix="selfhost-gate-", suffix=".json", dir="/dev/shm")

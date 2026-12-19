@@ -1,8 +1,12 @@
 package profiles
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -137,4 +141,24 @@ func ClassifySPDX(expression string) (LicenseClass, error) {
 		return LicenseUnknown, fmt.Errorf("invalid license expression")
 	}
 	return result, nil
+}
+
+// Approval binds an owner decision to package identity, version, edition,
+// license expression and restrictions; metadata changes invalidate it.
+func Approval(info Info) string {
+	if info.LicenseClass == LicenseOpen {
+		return ""
+	}
+	restrictions := append([]string(nil), info.Restrictions...)
+	sort.Strings(restrictions)
+	data, _ := json.Marshal(struct {
+		ID, Version, License, Edition string
+		Class                         LicenseClass
+		Restrictions                  []string
+	}{info.ID, info.Version, info.License, info.Edition, info.LicenseClass, restrictions})
+	sum := sha256.Sum256(data)
+	return string(info.LicenseClass) + "-approved:" + hex.EncodeToString(sum[:])
+}
+func Approved(info Info, approval string) bool {
+	return info.LicenseClass == LicenseOpen || approval != "" && approval == Approval(info)
 }
