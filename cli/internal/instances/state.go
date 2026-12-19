@@ -2,11 +2,13 @@
 package instances
 
 import (
+	"crypto/sha256"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
+	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
 	"gopkg.in/yaml.v3"
@@ -29,6 +31,8 @@ type Instance struct {
 type State struct {
 	APIVersion string     `yaml:"apiVersion" json:"apiVersion"`
 	Instances  []Instance `yaml:"instances" json:"instances"`
+	revision   [32]byte
+	persisted  bool
 }
 
 var safe = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
@@ -47,6 +51,12 @@ func Validate(s *State, env string) error {
 	for _, i := range s.Instances {
 		if !safe.MatchString(i.Cluster) || i.Environment != env || !safe.MatchString(i.Namespace) || !safe.MatchString(i.Release) || !safe.MatchString(i.PackageRef) || i.Version == "" {
 			return fmt.Errorf("invalid instance %q in environment %q", i.Release, env)
+		}
+		if i.Lockfile != "" {
+			clean := filepath.Clean(i.Lockfile)
+			if filepath.IsAbs(clean) || filepath.VolumeName(clean) != "" || strings.ContainsAny(i.Lockfile, "\\:") || clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
+				return fmt.Errorf("invalid lockfile reference for %s", i.Release)
+			}
 		}
 		if i.Replicas != nil && *i.Replicas < 0 {
 			return fmt.Errorf("invalid replica count for %s", i.Release)
@@ -81,6 +91,8 @@ func Load(root, env string) (*State, bool, error) {
 	if err = Validate(&s, env); err != nil {
 		return nil, false, fmt.Errorf("%s: %w", path, err)
 	}
+	s.revision = sha256.Sum256(data)
+	s.persisted = true
 	return &s, true, nil
 }
 func Defaults(c *catalog.Catalog, env, cluster string) *State {
@@ -110,6 +122,26 @@ func Save(root, env string, s *State) error {
 	if err = os.MkdirAll(filepath.Dir(path), 0755); err != nil {
 		return err
 	}
+	lockPath := path + ".lock"
+	lock, err := os.OpenFile(lockPath, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if os.IsExist(err) {
+		return fmt.Errorf("desired state is being modified by another process")
+	}
+	if err != nil {
+		return err
+	}
+	lock.Close()
+	defer os.Remove(lockPath)
+	existing, err := os.ReadFile(path)
+	if os.IsNotExist(err) {
+		if s.persisted {
+			return fmt.Errorf("desired state was removed; reload before saving")
+		}
+	} else if err != nil {
+		return err
+	} else if !s.persisted || sha256.Sum256(existing) != s.revision {
+		return fmt.Errorf("desired state changed; reload before saving")
+	}
 	f, err := os.CreateTemp(filepath.Dir(path), ".instances-*")
 	if err != nil {
 		return err
@@ -130,13 +162,26 @@ func Save(root, env string, s *State) error {
 	if err = f.Close(); err != nil {
 		return err
 	}
-	return os.Rename(f.Name(), path)
+	if err = os.Rename(f.Name(), path); err != nil {
+		return err
+	}
+	s.revision = sha256.Sum256(data)
+	s.persisted = true
+	return nil
 }
 func Find(s *State, cluster, release string) (*Instance, error) {
+	namespace := ""
+	if strings.Contains(release, "/") {
+		parts := strings.Split(release, "/")
+		if len(parts) != 2 || !safe.MatchString(parts[0]) || !safe.MatchString(parts[1]) {
+			return nil, fmt.Errorf("invalid instance identity")
+		}
+		namespace, release = parts[0], parts[1]
+	}
 	var found *Instance
 	for n := range s.Instances {
 		i := &s.Instances[n]
-		if i.Cluster == cluster && i.Release == release {
+		if i.Cluster == cluster && i.Release == release && (namespace == "" || i.Namespace == namespace) {
 			if found != nil {
 				return nil, fmt.Errorf("release %q is ambiguous; use distinct release names", release)
 			}

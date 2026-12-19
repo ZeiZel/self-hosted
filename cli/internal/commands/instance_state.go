@@ -80,6 +80,10 @@ func migrateInstancesCmd(g *Global) *cobra.Command {
 			LocalNamespace   string `json:"localNamespace"`
 			DesiredEnabled   bool   `json:"desiredEnabled"`
 			LocalEnabled     bool   `json:"localEnabled"`
+			DesiredVersion   string `json:"desiredVersion"`
+			LocalVersion     string `json:"localVersion"`
+			DesiredSource    string `json:"desiredSource"`
+			Conflict         bool   `json:"conflict"`
 		}
 		changes := []change{}
 		for rows.Next() {
@@ -92,7 +96,11 @@ func migrateInstancesCmd(g *Global) *cobra.Command {
 			if e != nil {
 				return fmt.Errorf("local preference %q: %w", name, e)
 			}
-			changes = append(changes, change{name, item.Namespace, ns, item.Enabled, enabled})
+			source := "env.yaml and legacy registry"
+			if exists {
+				source = "selfhost-instances.yaml"
+			}
+			changes = append(changes, change{Name: name, DesiredNamespace: item.Namespace, LocalNamespace: ns, DesiredEnabled: item.Enabled, LocalEnabled: enabled, DesiredVersion: item.Version, LocalVersion: "unknown", DesiredSource: source, Conflict: item.Namespace != ns || item.Enabled != enabled})
 		}
 		if err = rows.Err(); err != nil {
 			return err
@@ -103,7 +111,7 @@ func migrateInstancesCmd(g *Global) *cobra.Command {
 			}
 		} else {
 			for _, c := range changes {
-				fmt.Printf("%s: Git namespace=%s enabled=%t; SQLite namespace=%s enabled=%t\n", c.Name, c.DesiredNamespace, c.DesiredEnabled, c.LocalNamespace, c.LocalEnabled)
+				fmt.Printf("%s: %s namespace=%s enabled=%t version=%s; SQLite namespace=%s enabled=%t version=unknown\n", c.Name, c.DesiredSource, c.DesiredNamespace, c.DesiredEnabled, c.DesiredVersion, c.LocalNamespace, c.LocalEnabled)
 			}
 			if len(changes) == 0 {
 				fmt.Println("No local service preferences.")
