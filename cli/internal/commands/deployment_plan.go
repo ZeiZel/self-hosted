@@ -138,8 +138,8 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				return err
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
-			if len(i.Settings) > 0 || i.Replicas != nil {
-				overlay, e := deploymentValues(p.Root, i)
+			if len(i.Settings) > 0 || i.Replicas != nil || i.Profile != "" || len(release.DisableBundled) > 0 {
+				overlay, e := deploymentValues(p.Root, i, release.DisableBundled)
 				if e != nil {
 					return fmt.Errorf("%s: %w", release.ID, e)
 				}
@@ -168,7 +168,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 }
 
 // Emit only explicit bindings. Never copy chart defaults into deployment overrides.
-func deploymentValues(root string, i instances.Instance) (map[string]any, error) {
+func deploymentValues(root string, i instances.Instance, disabled []string) (map[string]any, error) {
 	pkg, e := settings.Load(root, i.PackageRef)
 	if e != nil {
 		return nil, e
@@ -212,6 +212,9 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 		fields["replicas"] = float64(0)
 	}
 	if pkg.Native {
+		if len(disabled) > 0 {
+			return nil, fmt.Errorf("native bundled dependency overrides need an explicit chart binding")
+		}
 		return pkg.NativeValues(fields)
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
@@ -322,6 +325,9 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 		return nil
 	}
 	if e = visit(fields, ""); e != nil {
+		return nil, e
+	}
+	if e = disableBundled(values, output, disabled); e != nil {
 		return nil, e
 	}
 	return output, nil

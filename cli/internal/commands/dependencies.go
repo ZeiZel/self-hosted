@@ -29,7 +29,7 @@ func dependenciesCmd(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		ordered, e := dependencies.Resolve(c, s, g.Cluster, providers)
+		ordered, e := dependencies.ResolveDetailed(c, s, g.Cluster, providers)
 		if e != nil {
 			return e
 		}

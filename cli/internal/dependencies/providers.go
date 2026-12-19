@@ -2,6 +2,7 @@ package dependencies
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 )
 
 type Provider struct {
+	ID          string `yaml:"id,omitempty" json:"id"`
 	Capability  string `yaml:"capability" json:"capability"`
 	Mode        string `yaml:"mode" json:"mode"`
 	Release     string `yaml:"release" json:"release,omitempty"`
@@ -20,11 +22,12 @@ type Provider struct {
 	ExternalRef string `yaml:"externalRef" json:"externalRef,omitempty"`
 }
 type Requirement struct {
-	Capability  string `yaml:"capability"`
-	Mode        string `yaml:"mode"`
-	Required    *bool  `yaml:"required"`
-	EnabledWhen string `yaml:"enabledWhen"`
-	Version     string `yaml:"version"`
+	Capability     string `yaml:"capability"`
+	Mode           string `yaml:"mode"`
+	Required       *bool  `yaml:"required"`
+	EnabledWhen    string `yaml:"enabledWhen"`
+	Version        string `yaml:"version"`
+	DisableBundled string `yaml:"disableBundled"`
 }
 
 var condition = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*(\.[A-Za-z_][A-Za-z0-9_-]*)*$`)
@@ -52,22 +55,39 @@ func Providers(root, env string) (map[string]Provider, error) {
 		if p.Capability == "" || p.Version == "" {
 			return nil, fmt.Errorf("%s: provider requires capability and version", path)
 		}
-		if _, ok := out[p.Capability]; ok {
-			return nil, fmt.Errorf("%s: multiple providers for %s", path, p.Capability)
+		if p.ID == "" {
+			p.ID = p.Capability
+		}
+		if !regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`).MatchString(p.ID) || !regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`).MatchString(p.Capability) {
+			return nil, fmt.Errorf("%s: invalid provider identity", path)
+		}
+		if _, ok := out[p.ID]; ok {
+			return nil, fmt.Errorf("%s: duplicate provider %s", path, p.ID)
+		}
+		if _, e := parseVersion(p.Version); e != nil {
+			return nil, fmt.Errorf("%s: provider %s has invalid version", path, p.ID)
 		}
 		switch p.Mode {
 		case "shared", "dedicated":
-			if len(strings.Split(p.Release, "/")) != 2 {
-				return nil, fmt.Errorf("provider %s requires namespace/release", p.Capability)
+			parts := strings.Split(p.Release, "/")
+			if len(parts) != 2 || !regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`).MatchString(parts[0]) || !regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`).MatchString(parts[1]) {
+				return nil, fmt.Errorf("provider %s requires namespace/release", p.ID)
+			}
+			switch p.Capability {
+			case "postgresql", "redis", "s3", "mysql", "mongodb", "rabbitmq", "clickhouse":
+				if parts[0] != "db" {
+					return nil, fmt.Errorf("provider %s must be in the db namespace", p.ID)
+				}
 			}
 		case "external":
-			if !strings.HasPrefix(p.ExternalRef, "vault://") {
-				return nil, fmt.Errorf("external provider %s requires a vault:// reference", p.Capability)
+			u, e := url.Parse(p.ExternalRef)
+			if e != nil || u.Scheme != "vault" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+				return nil, fmt.Errorf("external provider %s requires a valid vault:// reference", p.Capability)
 			}
 		default:
 			return nil, fmt.Errorf("invalid provider mode for %s", p.Capability)
 		}
-		out[p.Capability] = p
+		out[p.ID] = p
 	}
 	return out, nil
 }
@@ -76,13 +96,17 @@ func requirements(c *catalog.Catalog, instance instances.Instance) ([]Requiremen
 		if p.ID != instance.PackageRef {
 			continue
 		}
-		if p.Source.Type == "legacy" {
+		path := ""
+		for _, origin := range p.Origins {
+			if filepath.Base(origin.Path) == "selfhost.yaml" {
+				path = origin.Path
+				break
+			}
+		}
+		if path == "" {
 			return nil, nil
 		}
-		if len(p.Origins) == 0 || filepath.Base(p.Origins[0].Path) != "selfhost.yaml" {
-			return nil, nil
-		}
-		b, e := os.ReadFile(p.Origins[0].Path)
+		b, e := os.ReadFile(path)
 		if e != nil {
 			return nil, e
 		}
