@@ -190,3 +190,6 @@ istio_namespace_enrollment_enabled: false
 istio_namespace_enrollment_reviewed: false
 istio_namespace_mode: disabled
 istio_namespace_names: []
+
+operations_services_enabled: false
+operations_environment: {}
