@@ -1,0 +1,32 @@
+﻿{{- range $policy := .Values.policies }}
+{{- $name := required "Ambient policy requires name" $policy.name }}
+{{- $namespace := required "Ambient policy requires namespace" $policy.namespace }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) }}{{ fail "Invalid ambient policy name" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $namespace) }}{{ fail "Invalid ambient namespace" }}{{ end }}
+{{- if not $policy.podLabels }}{{ fail "Ambient policy requires destination pod labels" }}{{ end }}
+{{- if not $policy.principals }}{{ fail "Ambient policy requires source service account identities" }}{{ end }}
+{{- if not $policy.ports }}{{ fail "Ambient policy requires destination ports" }}{{ end }}
+{{- range $principal := $policy.principals }}
+{{- if not (regexMatch "^[a-z0-9.-]+/ns/[a-z0-9-]+/sa/[a-z0-9-]+$" $principal) }}{{ fail "Invalid ambient source identity" }}{{ end }}
+{{- end }}
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: {{ $name | quote }}
+  namespace: {{ $namespace | quote }}
+spec:
+  selector:
+    matchLabels: {{ toYaml $policy.podLabels | nindent 6 }}
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals: {{ toYaml $policy.principals | nindent 14 }}
+      to:
+        - operation:
+            ports:
+              {{- range $policy.ports }}
+              - {{ . | quote }}
+              {{- end }}
+{{- end }}

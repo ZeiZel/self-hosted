@@ -1,4 +1,4 @@
-﻿---
+---
 - name: Validate staged ambient mesh settings
   ansible.builtin.assert:
     that:
@@ -23,6 +23,7 @@
     SELFHOST_KIALI_ENABLED: "{{ istio_kiali_enabled | bool | ternary('true', 'false') }}"
     SELFHOST_KIALI_VERSION: "{{ istio_kiali_version }}"
     SELFHOST_KIALI_VALUES: "{{ istio_kiali_values_file }}"
+    SELFHOST_ISTIO_POLICY_VALUES: "{{ istio_policy_values_file }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode
