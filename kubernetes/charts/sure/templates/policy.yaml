@@ -9,3 +9,6 @@
 {{- end -}}
 {{- if not (index ($base.routing.identity | default dict) "enabled") -}}{{ fail "Sure requires managed Authentik identity" }}{{- end -}}
 {{- if not $base.routing.httpRoutes -}}{{ fail "Sure requires an Authentik-protected route" }}{{- end -}}
+{{- range $route := $base.routing.httpRoutes -}}
+{{- if or (ne ($route.service | default $.Release.Name) $.Release.Name) (ne (int $route.port) 3000) -}}{{ fail "Sure routes must target only the finance web service" }}{{- end -}}
+{{- end -}}
