@@ -16,6 +16,8 @@
 
 ## 1. Foundational Architecture Principles
 
+> **Extension rules · 2026-12-19.** Apply the [constitution](../.specify/memory/constitution.md) and [package contract](../specs/000-selfhost/contracts/application.md) for catalog work. The legacy registry spans `kubernetes/apps/*.yaml`. Application discovery does not authorize deployment. Keep Ansible and Helmfile as the production execution path. The [provider decisions](../specs/000-selfhost/research.md) supersede obsolete provider examples for new work.
+
 ### ARCH-001: Cloud-Native First
 - **ARCH-001.1**: All components MUST be designed as cloud-native applications following [12-Factor App](https://12factor.net/) principles
 - **ARCH-001.2**: Services MUST be stateless where possible; state MUST be externalized to databases or object storage

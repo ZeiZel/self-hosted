@@ -20,6 +20,14 @@
 
 ## Overview
 
+### Selfhost roadmap · 2026-12-19
+
+The [Spec Kit index](../specs/README.md) maps epic `self-hosted-1h1` to individual implementation contracts. The inventory below describes the historical baseline. The [target design](../specs/000-selfhost/plan.md) separates catalog packages, environment instances, observed state and approved operations.
+
+The first local implementation slice introduces `cli/internal/catalog`, the legacy registry adapter, `selfhost apps list`, `selfhost apps migrate` and the [v1alpha1 manifest contract](../specs/002-manifest/spec.md). A package alone has no deployment effect. The CLI changes have not been built or tested. No infrastructure was migrated.
+
+The [decision record](../specs/000-selfhost/research.md) covers the proposed provider changes, access controls and edition constraints. Follow [the migration plan](../specs/000-selfhost/plan.md) before retiring any existing deployment or data.
+
 Self-hosted enterprise platform running ~46 registered services (29 custom app charts) on Kubernetes with strict security, automation, and observability requirements.
 
 ### Key Characteristics

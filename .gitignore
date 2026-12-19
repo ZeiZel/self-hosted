@@ -46,3 +46,4 @@ ansible/inventory/hosts.ini
 *.db
 .beads-credential-key
 .beads/proxieddb/
+/.beads.gate.lock

@@ -8,6 +8,8 @@
 
 ## Executive Summary
 
+> **Target revision · 2026-12-19.** See the [product specification](../specs/000-selfhost/spec.md) and [decision record](../specs/000-selfhost/research.md). For new implementation they supersede conflicting legacy requirements including mandatory Consul, six-node Valkey, MinIO and a fixed application set. Existing installations require explicit migration. All other requirements remain in effect.
+
 This document specifies comprehensive requirements for building an enterprise-grade, self-hosted infrastructure platform designed for home laboratory environments with production-ready capabilities. The platform must support code management, automation, personal productivity, and application development while maintaining strict security standards and maximum resource efficiency within Kubernetes clusters.
 
 ***
