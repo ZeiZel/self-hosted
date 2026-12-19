@@ -7,8 +7,12 @@
 package tui
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/ZeiZel/self-hosted/cli/internal/updates"
+	"github.com/charmbracelet/x/ansi"
 	"sort"
 	"strings"
 	"time"
@@ -119,9 +123,27 @@ type dataMsg struct {
 
 // ---- model ----
 
+type updatesMsg struct {
+	rows []updates.Proposal
+	err  error
+}
+
+func loadUpdates() tea.Msg {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	rows, e := updates.List(ctx, false)
+	return updatesMsg{rows, e}
+}
+
 type model struct {
-	cl   *cluster.Client
-	opts Options
+	showUpdates, loadingUpdates bool
+	proposals                   []updates.Proposal
+	proposalOffset              int
+	proposalError               error
+	updatesAt                   time.Time
+	vanished                    bool
+	cl                          *cluster.Client
+	opts                        Options
 
 	w, h             int
 	summary          cluster.ClusterSummary
@@ -178,8 +200,9 @@ func (m *model) tick() tea.Cmd {
 func (m *model) fetch() tea.Cmd {
 	return func() tea.Msg {
 		sum, err := m.cl.Summary()
-		nodes, _ := m.cl.NodeMetricsList()
-		svcs, _ := m.cl.ServiceMetricsList(m.opts.Namespace)
+		nodes, nodeErr := m.cl.NodeMetricsList()
+		svcs, podErr := m.cl.ServiceMetricsList(m.opts.Namespace)
+		err = errors.Join(err, nodeErr, podErr)
 		alerts := cluster.GenerateAlerts(nodes, svcs, m.opts.Thresholds)
 		return dataMsg{sum, nodes, svcs, alerts, err}
 	}
@@ -189,6 +212,14 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
+	case updatesMsg:
+		m.loadingUpdates = false
+		m.proposalError = msg.err
+		if msg.err == nil {
+			m.proposals = msg.rows
+			m.proposalOffset = 0
+			m.updatesAt = time.Now()
+		}
 	case tickMsg:
 		if m.fetching {
 			return m, m.tick()
@@ -223,9 +254,11 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.clampSelections()
 			if hadSelection && selected.UID != "" {
 				m.sel[panelServices] = -1
+				m.vanished = true
 				for i, s := range m.filteredServices() {
 					if s.UID == selected.UID {
 						m.sel[panelServices] = i
+						m.vanished = false
 						break
 					}
 				}
@@ -240,8 +273,39 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if m.showUpdates {
+		switch msg.String() {
+		case "q", "ctrl+c":
+			return m, tea.Quit
+		case "u", "esc":
+			m.showUpdates = false
+		case "r":
+			if !m.loadingUpdates && !m.cl.Mock {
+				m.loadingUpdates = true
+				return m, loadUpdates
+			}
+		case "down", "j":
+			m.proposalOffset = min(m.proposalOffset+1, max(0, len(m.proposals)-1))
+		case "up", "k":
+			m.proposalOffset = max(0, m.proposalOffset-1)
+		}
+		return m, nil
+	}
 	// search input mode (services panel)
 	if m.searching {
+		selected, had := m.selectedService()
+		defer func() {
+			m.sel[panelServices] = -1
+			for i, item := range m.filteredServices() {
+				if had && item.UID == selected.UID {
+					m.sel[panelServices] = i
+					break
+				}
+				if !had && !m.vanished && i == 0 {
+					m.sel[panelServices] = i
+				}
+			}
+		}()
 		switch msg.String() {
 		case "esc":
 			m.searching, m.query = false, ""
@@ -274,6 +338,12 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 		m.fetching = true
 		return m, m.fetch()
+	case "u":
+		m.showUpdates = true
+		if !m.loadingUpdates && !m.cl.Mock {
+			m.loadingUpdates = true
+			return m, loadUpdates
+		}
 	case "?":
 		m.showHelp = !m.showHelp
 	case "esc":
@@ -294,6 +364,9 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.sel[m.focus]--
 		}
 	case "down", "j":
+		if m.focus == panelServices {
+			m.vanished = false
+		}
 		m.sel[m.focus]++
 		m.clampSelections()
 	case "g":
@@ -302,9 +375,11 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.grouping = (m.grouping + 1) % 4
 			if ok {
 				m.sel[panelServices] = -1
+				m.vanished = true
 				for i, s := range m.filteredServices() {
 					if s.UID != "" && s.UID == selected.UID {
 						m.sel[panelServices] = i
+						m.vanished = false
 						break
 					}
 				}
@@ -335,11 +410,36 @@ func (m *model) View() string {
 		return "loading…"
 	}
 	header := titleSty.Render(" ⎈ selfhost monitor ") + dimSty.Render(
-		fmt.Sprintf(" %s  [tab] focus  [enter] expand  [/] search  [g] group  [d] detail  [?] help  [q] quit",
+		fmt.Sprintf(" %s  [tab] focus  [enter] expand  [/] search  [g] group  [u] updates  [d] detail  [?] help  [q] quit",
 			m.lastUpdate.Format("15:04:05")))
 
 	if m.cl.Mock {
 		header += dimSty.Render(" [mock]")
+	}
+	header = ansi.Truncate(header, max(1, m.w), "…")
+	if m.showUpdates {
+		lines := []string{titleSty.Render("Updates · GitLab"), dimSty.Render("[r] refresh  [↑↓] scroll  [esc] back")}
+		if m.cl.Mock {
+			lines = append(lines, "Mock mode · GitLab is disconnected")
+		} else if m.loadingUpdates {
+			lines = append(lines, "Loading proposals…")
+		} else if m.proposalError != nil {
+			lines = append(lines, critSty.Render("Updates unavailable · "+m.proposalError.Error()))
+		}
+		if !m.updatesAt.IsZero() {
+			label := m.updatesAt.Format("15:04:05")
+			if m.proposalError != nil || time.Since(m.updatesAt) > 5*time.Minute {
+				label += " · stale"
+			}
+			lines = append(lines, fmt.Sprintf("%d open proposals · %s", len(m.proposals), label))
+		}
+		for _, item := range m.proposals[m.proposalOffset:] {
+			if len(lines) >= m.h-3 {
+				break
+			}
+			lines = append(lines, ansi.Truncate(fmt.Sprintf("!%d · %s · %s", item.ID, item.MergeStatus, item.Title), max(m.w-4, 1), "…"))
+		}
+		return strings.Join(lines, "\n")
 	}
 	if m.err != nil && m.lastUpdate.IsZero() {
 		return header + "\n\n" + critSty.Render("observation unavailable: "+m.err.Error()) + dimSty.Render("\n\ntry: selfhost monitor --mock")
@@ -384,7 +484,24 @@ func (m *model) panelView(p, w, hgt int, focused bool) string {
 	if focused {
 		style = focusBorder
 	}
-	return style.Width(w).Height(hgt).Render(body)
+	w = max(1, w-2)
+	hgt = max(2, hgt-2)
+	lines := strings.Split(strings.TrimSuffix(body, "\n"), "\n")
+	if len(lines) > hgt {
+		at := 0
+		for i, line := range lines {
+			if strings.Contains(line, "›") {
+				at = i
+				break
+			}
+		}
+		start := max(1, min(at-hgt+2, len(lines)-hgt+1))
+		lines = append([]string{lines[0]}, lines[start:start+hgt-1]...)
+	}
+	for i, line := range lines {
+		lines[i] = ansi.Truncate(line, w, "…")
+	}
+	return style.Width(w).Height(hgt).Render(strings.Join(lines, "\n"))
 }
 
 func (m *model) nodesBody() string {
@@ -423,7 +540,10 @@ func (m *model) summaryBody() string {
 
 func (m *model) servicesBody() string {
 	var b strings.Builder
-	title := "Services"
+	title := "Services · pods"
+	if m.vanished {
+		title += " · selection disappeared"
+	}
 	if m.grouping > 0 {
 		title += dimSty.Render(" by " + []string{"", "namespace", "node", "status"}[m.grouping])
 	}
@@ -454,7 +574,7 @@ func (m *model) servicesBody() string {
 }
 
 func (m *model) svcLine(s cluster.ServiceMetrics, sel bool) string {
-	line := fmt.Sprintf("%s %-20s %-12s r:%d", healthStyle(s.Health).Render("●"), trunc(s.Name, 20), trunc(s.Namespace, 12), s.Restarts)
+	line := fmt.Sprintf("%s %-20s %-12s r:%d", healthStyle(s.Health).Render("●"), trunc(s.PodName, 20), trunc(s.Namespace, 12), s.Restarts)
 	if sel {
 		return selSty.Render("›" + line)
 	}
@@ -483,7 +603,7 @@ func (m *model) alertsBody() string {
 func (m *model) helpView() string {
 	rows := [][2]string{
 		{"q / ctrl+c", "quit"}, {"r", "refresh"}, {"?", "toggle help"},
-		{"tab / 1-4", "focus panel"}, {"↑↓ / j k", "select in panel"},
+		{"u", "GitLab updates"}, {"tab / 1-4", "focus panel"}, {"↑↓ / j k", "select in panel"},
 		{"enter", "expand / collapse panel"}, {"esc", "collapse / close overlay"},
 		{"/", "search services"}, {"g", "cycle services grouping"}, {"d", "pod detail"},
 		{"1/2/3 / tab", "detail: overview / events / logs tabs"},
@@ -599,12 +719,4 @@ func miniSpark(vals []float64) string {
 	return dimSty.Render(b.String())
 }
 
-func trunc(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	if n <= 1 {
-		return s[:n]
-	}
-	return s[:n-1] + "…"
-}
+func trunc(s string, n int) string { return ansi.Truncate(s, max(1, n), "…") }
