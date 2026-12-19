@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import yaml
+from chart_review import verify_chart_review
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -66,6 +68,13 @@ def main():
         name, namespace = item["name"], item["namespace"]
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
             raise ValueError("Invalid release name or namespace")
+        descriptor = root / "catalog" / name / "selfhost.yaml"
+        if descriptor.exists():
+            if descriptor.is_symlink() or not descriptor.resolve().is_relative_to((root / "catalog").resolve()):
+                raise ValueError("Catalog descriptor escapes catalog")
+            manifest = yaml.safe_load(descriptor.read_text(encoding="utf-8"))
+            if (manifest.get("metadata") or {}).get("imported") is True:
+                verify_chart_review(descriptor.parent)
         key = namespace + "/" + name
         needs = item["needs"]
         if key in keys or not isinstance(needs, list) or not all(isinstance(n, str) and n in keys for n in needs):
@@ -150,6 +159,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, yaml.YAMLError) as error:
         print("Plan stopped: " + str(error), file=sys.stderr)
         sys.exit(1)

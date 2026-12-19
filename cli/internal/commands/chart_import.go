@@ -8,15 +8,31 @@ import (
 )
 
 func chartInspectionCommands() []*cobra.Command {
-	inspect := &cobra.Command{Use: "inspect <chart-directory>", Short: "Inspect a chart without executing it", Args: cobra.ExactArgs(1), RunE: func(_ *cobra.Command, args []string) error {
-		r, e := chartimport.Inspect(args[0])
+	var inspectImage, validateImage, importImage string
+	inspect := &cobra.Command{Use: "inspect <chart-directory>", Short: "Inspect a chart and optionally render in isolation", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		var r chartimport.Report
+		var e error
+		if inspectImage == "" {
+			r, e = chartimport.Inspect(args[0])
+		} else {
+			p, err := repoRoot()
+			if err != nil {
+				return err
+			}
+			r, e = chartimport.Render(cmd.Context(), p.Root, args[0], inspectImage)
+		}
 		if e != nil {
 			return e
 		}
 		return printJSON(r)
 	}}
-	validate := &cobra.Command{Use: "validate <chart-directory>", Short: "Assess chart import blockers", Args: cobra.ExactArgs(1), RunE: func(_ *cobra.Command, args []string) error {
-		r, e := chartimport.Inspect(args[0])
+	inspect.Flags().StringVar(&inspectImage, "sandbox-image", "", "Preloaded trusted digest-pinned Helm sandbox image")
+	validate := &cobra.Command{Use: "validate <chart-directory>", Short: "Render and assess chart import blockers", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+		p, e := repoRoot()
+		if e != nil {
+			return e
+		}
+		r, e := chartimport.Render(cmd.Context(), p.Root, args[0], validateImage)
 		if e != nil {
 			return e
 		}
@@ -28,14 +44,18 @@ func chartInspectionCommands() []*cobra.Command {
 		}
 		return nil
 	}}
+	validate.Flags().StringVar(&validateImage, "sandbox-image", "", "Preloaded trusted digest-pinned Helm sandbox image")
 	var approved bool
-	register := &cobra.Command{Use: "import <chart-directory>", Aliases: []string{"add"}, Short: "Register a manually reviewed local chart", Args: cobra.ExactArgs(1), RunE: func(_ *cobra.Command, args []string) error {
+	register := &cobra.Command{Use: "import <chart-directory>", Aliases: []string{"add"}, Short: "Register an isolated and manually reviewed local chart", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		p, e := repoRoot()
 		if e != nil {
 			return e
 		}
-		report, e := chartimport.Inspect(args[0])
+		report, e := chartimport.Render(cmd.Context(), p.Root, args[0], importImage)
 		if e != nil {
+			return e
+		}
+		if e = printJSON(report); e != nil {
 			return e
 		}
 		known, e := catalog.Load(p.Root)
@@ -47,13 +67,14 @@ func chartInspectionCommands() []*cobra.Command {
 				return fmt.Errorf("package %q already exists", report.Name)
 			}
 		}
-		path, e := chartimport.Register(p.Root, args[0], approved)
+		path, e := chartimport.Register(p.Root, args[0], report, approved)
 		if e != nil {
 			return e
 		}
-		fmt.Printf("Registered chart at %s; deployment requires separate policy review.\n", path)
+		fmt.Printf("Registered reviewed chart at %s.\n", path)
 		return nil
 	}}
-	register.Flags().BoolVar(&approved, "approve-review", false, "Confirm manual review of the chart")
+	register.Flags().BoolVar(&approved, "approve-review", false, "Confirm review of chart risks")
+	register.Flags().StringVar(&importImage, "sandbox-image", "", "Preloaded trusted digest-pinned Helm sandbox image")
 	return []*cobra.Command{inspect, validate, register}
 }
