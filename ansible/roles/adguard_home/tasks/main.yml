@@ -126,16 +126,22 @@
   become: true
   no_log: true
 
+- name: Decode the latest available configuration
+  ansible.builtin.set_fact:
+    adguard_home_current: "{{ adguard_home_stopped_content.content | default(adguard_home_existing_content.content | default('e30=')) | b64decode | from_yaml | default({}, true) }}"
+  when: adguard_home_configuration_changed | bool
+  no_log: true
+
 - name: Merge managed policy without deleting other settings
   ansible.builtin.set_fact:
     adguard_home_merged: >-
-      {{ (adguard_home_stopped_content.content | default(adguard_home_existing_content.content | default('e30=')) | b64decode | from_yaml | default({}, true))
-         | combine({'schema_version': adguard_home_existing.get('schema_version', 29),
+      {{ adguard_home_current
+         | combine({'schema_version': adguard_home_current.get('schema_version', 29),
                     'http': {'address': '127.0.0.1:3000'},
                     'dns': {'bind_hosts': [adguard_home_bind_address], 'port': 53,
                             'allowed_clients': adguard_home_allowed_clients,
                             'upstream_dns': adguard_home_upstreams, 'fallback_dns': adguard_home_fallback_dns},
-                    'users': ((adguard_home_existing.get('users', []) | rejectattr('name', 'equalto', adguard_home_admin_user) | list)
+                    'users': ((adguard_home_current.get('users', []) | rejectattr('name', 'equalto', adguard_home_admin_user) | list)
                               + [{'name': adguard_home_admin_user, 'password': adguard_home_admin_password_hash}])}, recursive=True) }}
   when: adguard_home_configuration_changed | bool
   no_log: true
