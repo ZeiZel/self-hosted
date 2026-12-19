@@ -83,17 +83,36 @@ def main():
         chart = (manifest.parent / source.get("path", ".")).resolve()
         if not chart.is_relative_to(manifest.parent.resolve()) or not (chart / "Chart.yaml").is_file():
             raise ValueError("Local chart must be inside package: " + name)
-        chart_data = yaml.safe_load((chart / "Chart.yaml").read_text(encoding="utf-8-sig"))
-        if str(chart_data.get("version")) != str(metadata["version"]):
-            raise ValueError("Package and chart versions differ: " + name)
         for item, record in selected[name]:
             release = item["name"]
-            if str(record["version"]) != str(metadata["version"]):
+            selected_chart = chart
+            if item.get("chart"):
+                digest = item.get("chartDigest", "")
+                if not re.fullmatch(r"[a-f0-9]{64}", digest):
+                    raise ValueError("Invalid reviewed chart digest")
+                selected_chart = (root / item["chart"]).resolve(strict=True)
+                expected = (manifest.parent / "versions" / digest).resolve(strict=True)
+                if selected_chart != expected or not selected_chart.is_relative_to(manifest.parent.resolve()):
+                    raise ValueError("Invalid reviewed chart path")
+                verify_chart_review(selected_chart)
+                review = json.loads((selected_chart / ".selfhost-review.json").read_text(encoding="utf-8"))
+                if review.get("digest") != digest:
+                    raise ValueError("Reviewed chart digest does not match the plan")
+                origin = item.get("chartOrigin")
+                if origin is not None:
+                    path = (root / origin["path"]).resolve(strict=True)
+                    expected_origin = (manifest.parent / "origins" / (digest + ".json")).resolve(strict=True)
+                    if path != expected_origin or not path.is_relative_to(manifest.parent.resolve()) or hashlib.sha256(path.read_bytes()).hexdigest() != origin["checksum"]:
+                        raise ValueError("Signed source origin differs from the plan")
+            elif str(record["version"]) != str(metadata["version"]):
                 raise ValueError("The exact chart version is not available for " + release)
+            chart_data = yaml.safe_load((selected_chart / "Chart.yaml").read_text(encoding="utf-8-sig"))
+            if str(chart_data.get("version")) != str(record["version"]):
+                raise ValueError("Selected chart version differs from the lock: " + release)
             if release in legacy and (name != release or item["namespace"] != legacy[release]["namespace"]):
                 raise ValueError("Catalog release collides with a managed legacy app")
-            values = {"repo": "catalog", "chart": "./" + chart.relative_to(root).as_posix(),
-                      "namespace": item["namespace"], "version": str(metadata["version"]), "needs": item["needs"]}
+            values = {"repo": "catalog", "chart": "./" + selected_chart.relative_to(root).as_posix(),
+                      "namespace": item["namespace"], "version": str(record["version"]), "needs": item["needs"]}
             if release in legacy:
                 apps[release] = values
             else:

@@ -21,6 +21,9 @@ var chartVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]
 // Fetch invokes only the isolated Ansible fetch workflow; raw source credentials
 // are never placed in arguments, environment variables, or local index files.
 func Fetch(ctx context.Context, root string, s Source, reference, artifact, image, subdir string, approve bool) (Index, error) {
+	return fetch(ctx, root, s, reference, artifact, image, subdir, approve, nil)
+}
+func fetch(ctx context.Context, root string, s Source, reference, artifact, image, subdir string, approve bool, expected *signedExpectation) (Index, error) {
 	if err := Validate(s); err != nil {
 		return Index{}, err
 	}
@@ -100,6 +103,10 @@ func Fetch(ctx context.Context, root string, s Source, reference, artifact, imag
 	}
 	if !info.Mode().IsRegular() || info.Size() > maxArchiveBytes {
 		return Index{}, fmt.Errorf("invalid fetched archive")
+	}
+	if expected != nil {
+		local := Source{ID: s.ID, Kind: "local", Type: "local", Location: archive}
+		return updateLocal(root, local, approve, s.Type, reference, subdir, expected)
 	}
 	return UpdateFetched(root, s, archive, reference, subdir, approve)
 }

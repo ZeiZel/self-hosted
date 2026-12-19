@@ -1,0 +1,59 @@
+---
+- name: Verify a pinned OCI catalog artifact
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Validate sandbox inputs
+      ansible.builtin.assert:
+        that:
+          - selfhost_verify_image is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
+          - selfhost_verify_ref is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
+          - selfhost_verify_key is match('^/[^,\n]+$')
+          - selfhost_verify_output is match('^/[^,\n]+$')
+      no_log: true
+    - name: Verify artifact signature using the configured public key
+      ansible.builtin.command:
+        argv: [docker, run, --rm, --pull=never, --read-only, --cap-drop=ALL, --security-opt=no-new-privileges, '--memory=256m', '--cpus=1', '--pids-limit=64', '--user=65534:65534', '--tmpfs=/tmp:rw,noexec,nosuid,size=32m', '--mount=type=bind,source={{ selfhost_verify_key }},target=/trust/key.pub,readonly', '--entrypoint=cosign', '{{ selfhost_verify_image }}', verify, --key, /trust/key.pub, '{{ selfhost_verify_ref }}']
+      async: 180
+      poll: 2
+      no_log: true
+      changed_when: false
+    - name: Fetch verified index payload
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --pull=never
+          - --read-only
+          - --cap-drop=ALL
+          - --security-opt=no-new-privileges
+          - --memory=256m
+          - --cpus=1
+          - --pids-limit=64
+          - --user=65534:65534
+          - --tmpfs=/tmp:rw,noexec,nosuid,size=32m
+          - --tmpfs=/work:rw,noexec,nosuid,size=2m,uid=65534,gid=65534,mode=0700
+          - '--mount=type=bind,source={{ selfhost_verify_output }},target=/output'
+          - --entrypoint=python3
+          - '{{ selfhost_verify_image }}'
+          - -I
+          - -c
+          - |
+            import os, pathlib, stat, subprocess, sys
+            subprocess.run(['oras', 'pull', sys.argv[1], '--output', '/work'], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=160)
+            entries = list(pathlib.Path('/work').iterdir())
+            if len(entries) != 1 or entries[0].name != 'index.json':
+                raise SystemExit('invalid index payload')
+            info = entries[0].lstat()
+            if not stat.S_ISREG(info.st_mode) or info.st_size > 1048576:
+                raise SystemExit('invalid index payload')
+            with open('/output/index.json', 'xb') as target:
+                target.write(entries[0].read_bytes())
+          - '{{ selfhost_verify_ref }}'
+      async: 180
+      poll: 2
+      no_log: true
+      changed_when: false
+      when: selfhost_verify_pull | bool

@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/chartimport"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/settings"
 	"gopkg.in/yaml.v3"
@@ -44,6 +45,10 @@ func capability(name string) string {
 	return ""
 }
 func chartDirectory(c *catalog.Catalog, i instances.Instance) (string, error) {
+	base := filepath.Join(c.Root, "kubernetes", "catalog", i.PackageRef)
+	if path, versioned, err := chartimport.ResolveVersion(base, i.Version); versioned || err != nil {
+		return path, err
+	}
 	if e, ok := c.Legacy[i.PackageRef]; ok {
 		if e.Repo != "charts" || filepath.Base(e.Chart) != e.Chart {
 			return "", nil

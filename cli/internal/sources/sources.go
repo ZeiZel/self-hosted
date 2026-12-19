@@ -199,19 +199,21 @@ type ChartDependency struct {
 	Repository string `yaml:"repository" json:"repository,omitempty"`
 }
 type Index struct {
-	Source     string      `json:"source"`
-	Digest     string      `json:"digest"`
-	Files      int         `json:"files"`
-	Charts     []ChartLock `json:"charts,omitempty"`
-	Cache      string      `json:"cache"`
-	SourceType string      `json:"sourceType"`
-	Reference  string      `json:"reference,omitempty"`
-	Subdir     string      `json:"subdir,omitempty"`
+	Source         string      `json:"source"`
+	Digest         string      `json:"digest"`
+	Files          int         `json:"files"`
+	Charts         []ChartLock `json:"charts,omitempty"`
+	Cache          string      `json:"cache"`
+	SourceType     string      `json:"sourceType"`
+	Reference      string      `json:"reference,omitempty"`
+	Subdir         string      `json:"subdir,omitempty"`
+	SignedIndex    string      `json:"signedIndex,omitempty"`
+	TrustKeyDigest string      `json:"trustKeyDigest,omitempty"`
 }
 
 // UpdateLocal indexes a bounded directory, refusing symlinks and unapproved changes.
 func UpdateLocal(root string, s Source, approve bool) (Index, error) {
-	return updateLocal(root, s, approve, s.Type, "", "")
+	return updateLocal(root, s, approve, s.Type, "", "", nil)
 }
 
 // UpdateFetched indexes an Ansible-fetched archive, preserving its immutable origin.
@@ -220,9 +222,12 @@ func UpdateFetched(root string, origin Source, archive, reference, subdir string
 		return Index{}, err
 	}
 	local := Source{ID: origin.ID, Kind: "local", Type: "local", Location: archive}
-	return updateLocal(root, local, approve, origin.Type, reference, subdir)
+	return updateLocal(root, local, approve, origin.Type, reference, subdir, nil)
 }
-func updateLocal(root string, s Source, approve bool, sourceType, reference, subdir string) (Index, error) {
+
+type signedExpectation struct{ name, version, indexDigest, keyDigest string }
+
+func updateLocal(root string, s Source, approve bool, sourceType, reference, subdir string, expected *signedExpectation) (Index, error) {
 	if err := ValidateLocal(root, s); err != nil {
 		return Index{}, err
 	}
@@ -382,6 +387,12 @@ func updateLocal(root string, s Source, approve bool, sourceType, reference, sub
 		return Index{}, err
 	}
 	index := Index{Source: s.ID, Digest: hex.EncodeToString(h.Sum(nil)), Files: count, Charts: charts, SourceType: sourceType, Reference: reference, Subdir: subdir}
+	if expected != nil {
+		if len(charts) != 1 || charts[0].Name != expected.name || charts[0].Version != expected.version {
+			return Index{}, fmt.Errorf("signed index does not match fetched chart")
+		}
+		index.SignedIndex, index.TrustKeyDigest = expected.indexDigest, expected.keyDigest
+	}
 	dir := filepath.Join(root, "kubernetes", ".selfhost-cache")
 	dest := filepath.Join(dir, s.ID+".json")
 	if old, e := os.ReadFile(dest); e == nil {
