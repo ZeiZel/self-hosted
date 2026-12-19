@@ -13,7 +13,7 @@ apps:
     repo: traefik
     chart: traefik
     namespace: ingress
-    version: v37.2.0
+    version: v41.6.1
     createNamespace: true
 
   cert-manager:

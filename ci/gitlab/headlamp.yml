@@ -1,0 +1,39 @@
+# Register the selfhost-deploy tag only on a protected, isolated runner that
+# permits rootless BuildKit user namespaces and has registry egress.
+selfhost:headlamp-image:
+  stage: deploy
+  image:
+    name: moby/buildkit:v0.20.1-rootless@sha256:3efda57e579d25d3260f04bcd772be6d7418cfb3fae0953c8c36c0bb842db227
+    entrypoint: [""]
+  tags: [selfhost-deploy]
+  rules:
+    - if: '$SELFHOST_ACTION == "publish-headlamp" && $CI_COMMIT_REF_PROTECTED == "true" && $CI_DEBUG_TRACE != "true"'
+    - when: never
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  script:
+    - |
+      set +x
+      set -eu
+      umask 077
+      auth_dir=$(mktemp -d)
+      trap 'rm -rf "$auth_dir"' EXIT HUP INT TERM
+      export DOCKER_CONFIG="$auth_dir"
+      auth=$(printf '%s:%s' gitlab-ci-token "$CI_JOB_TOKEN" | base64 | tr -d '\n')
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$CI_REGISTRY" "$auth" > "$DOCKER_CONFIG/config.json"
+      unset auth
+      image="$CI_REGISTRY_IMAGE/headlamp:$CI_COMMIT_SHA"
+      buildctl-daemonless.sh build --frontend dockerfile.v0 \
+        --local context=plugins/headlamp --local dockerfile=plugins/headlamp \
+        --output "type=image,name=$image,push=true" --metadata-file "$auth_dir/metadata.json"
+      digest=$(sed -n 's/.*"containerimage.digest"[[:space:]]*:[[:space:]]*"\(sha256:[0-9a-f]*\)".*/\1/p' "$auth_dir/metadata.json")
+      printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$'
+      printf '%s@%s\n' "$CI_REGISTRY_IMAGE/headlamp" "$digest" > headlamp-image.txt
+      printf 'SELFHOST_HEADLAMP_PLUGIN_IMAGE=%s@%s\n' "$CI_REGISTRY_IMAGE/headlamp" "$digest" > headlamp-image.env
+  artifacts:
+    access: maintainer
+    expire_in: 30 days
+    reports:
+      dotenv: headlamp-image.env
+    paths:
+      - headlamp-image.txt
