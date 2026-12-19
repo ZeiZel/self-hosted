@@ -1,0 +1,126 @@
+chart-base:
+  podSecurityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  workloads:
+    - name: identity
+      kind: Deployment
+      replicas: 1
+      strategy: {type: Recreate}
+      podAnnotations: &vaultAnnotations
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: notesnook
+        vault.hashicorp.com/agent-inject-secret-api_secret: secret/data/notesnook/runtime
+        vault.hashicorp.com/agent-inject-template-api_secret: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.api_secret }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-identity_mongo: secret/data/notesnook/runtime
+        vault.hashicorp.com/agent-inject-template-identity_mongo: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.identity_mongo }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-sync_mongo: secret/data/notesnook/runtime
+        vault.hashicorp.com/agent-inject-template-sync_mongo: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.sync_mongo }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-s3_access_key: secret/data/notesnook/runtime
+        vault.hashicorp.com/agent-inject-template-s3_access_key: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.s3_access_key }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-s3_secret_key: secret/data/notesnook/runtime
+        vault.hashicorp.com/agent-inject-template-s3_secret_key: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.s3_secret_key }}{{ end }}'
+      containers:
+        - name: identity
+          image: streetwriters/identity:v1.0-beta.38
+          workingDir: /app
+          command: [/bin/sh, -ec]
+          args: ['export NOTESNOOK_API_SECRET="$(cat /vault/secrets/api_secret)" MONGODB_CONNECTION_STRING="$(cat /vault/secrets/identity_mongo)"; exec ./Streetwriters.Identity']
+          env: &discovery
+            - {name: ASPNETCORE_URLS, value: "http://0.0.0.0:8264"}
+            - {name: HOME, value: /work}
+            - {name: SELF_HOSTED, value: "1"}
+            - {name: DISABLE_SIGNUPS, value: "1"}
+            - {name: NOTESNOOK_SERVER_HOST, value: notesnook-sync}
+            - {name: NOTESNOOK_SERVER_PORT, value: "5264"}
+            - {name: IDENTITY_SERVER_HOST, value: notesnook-identity}
+            - {name: IDENTITY_SERVER_PORT, value: "8264"}
+            - {name: SSE_SERVER_HOST, value: notesnook-sse}
+            - {name: SSE_SERVER_PORT, value: "7264"}
+            - {name: MONGODB_DATABASE_NAME, value: identity}
+          ports: [{name: http, containerPort: 8264}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: keys, mountPath: /work/.aspnet/DataProtection-Keys}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /health, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /health, port: http}}
+          livenessProbe: {httpGet: {path: /health, port: http}}
+      volumes:
+        - {name: keys, persistentVolumeClaim: {claimName: notesnook-identity-keys}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+    - name: sync
+      kind: Deployment
+      replicas: 1
+      podAnnotations: *vaultAnnotations
+      containers:
+        - name: sync
+          image: streetwriters/notesnook-sync:v1.0-beta.38
+          workingDir: /app
+          command: [/bin/sh, -ec]
+          args: ['export NOTESNOOK_API_SECRET="$(cat /vault/secrets/api_secret)" MONGODB_CONNECTION_STRING="$(cat /vault/secrets/sync_mongo)" S3_ACCESS_KEY_ID="$(cat /vault/secrets/s3_access_key)" S3_ACCESS_KEY="$(cat /vault/secrets/s3_secret_key)"; exec ./Notesnook.API']
+          env:
+            - {name: ASPNETCORE_URLS, value: "http://0.0.0.0:5264"}
+            - {name: HOME, value: /tmp}
+            - {name: SELF_HOSTED, value: "1"}
+            - {name: DISABLE_SIGNUPS, value: "1"}
+            - {name: NOTESNOOK_SERVER_HOST, value: notesnook-sync}
+            - {name: NOTESNOOK_SERVER_PORT, value: "5264"}
+            - {name: IDENTITY_SERVER_HOST, value: notesnook-identity}
+            - {name: IDENTITY_SERVER_PORT, value: "8264"}
+            - {name: SSE_SERVER_HOST, value: notesnook-sse}
+            - {name: SSE_SERVER_PORT, value: "7264"}
+            - {name: MONGODB_DATABASE_NAME, value: notesnook}
+            - {name: S3_INTERNAL_SERVICE_URL, value: "http://minio.db.svc.cluster.local:9000"}
+            - {name: S3_INTERNAL_BUCKET_NAME, value: attachments}
+            - {name: S3_BUCKET_NAME, value: attachments}
+            - {name: S3_REGION, value: us-east-1}
+          ports: [{name: http, containerPort: 5264}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /health, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /health, port: http}}
+          livenessProbe: {httpGet: {path: /health, port: http}}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 256Mi}}]
+    - name: sse
+      kind: Deployment
+      replicas: 1
+      podAnnotations: *vaultAnnotations
+      containers:
+        - name: sse
+          image: streetwriters/sse:v1.0-beta.38
+          workingDir: /app
+          command: [/bin/sh, -ec]
+          args: ['export NOTESNOOK_API_SECRET="$(cat /vault/secrets/api_secret)"; exec ./Streetwriters.Messenger']
+          env:
+            - {name: ASPNETCORE_URLS, value: "http://0.0.0.0:7264"}
+            - {name: HOME, value: /tmp}
+            - {name: SELF_HOSTED, value: "1"}
+            - {name: NOTESNOOK_SERVER_HOST, value: notesnook-sync}
+            - {name: NOTESNOOK_SERVER_PORT, value: "5264"}
+            - {name: IDENTITY_SERVER_HOST, value: notesnook-identity}
+            - {name: IDENTITY_SERVER_PORT, value: "8264"}
+            - {name: SSE_SERVER_HOST, value: notesnook-sse}
+            - {name: SSE_SERVER_PORT, value: "7264"}
+          ports: [{name: http, containerPort: 7264}]
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: 500m, memory: 512Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /health, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /health, port: http}}
+          livenessProbe: {httpGet: {path: /health, port: http}}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 128Mi}}]
+  services:
+    - {name: identity, component: identity, ports: [{name: http, port: 8264, targetPort: http}]}
+    - {name: sync, component: sync, ports: [{name: http, port: 5264, targetPort: http}]}
+    - {name: sse, component: sse, ports: [{name: http, port: 7264, targetPort: http}]}
+  pvcs: [{name: identity-keys, accessModes: [ReadWriteOnce], size: 1Gi}]
+  networkPolicy:
+    enabled: true
+    extraIngress:
+      - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: notesnook}}}]
+        ports: [{protocol: TCP, port: 5264}, {protocol: TCP, port: 8264}, {protocol: TCP, port: 7264}]
+    extraEgress:
+      - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: notesnook}}}]
+        ports: [{protocol: TCP, port: 5264}, {protocol: TCP, port: 8264}, {protocol: TCP, port: 7264}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 27017}, {protocol: TCP, port: 9000}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
