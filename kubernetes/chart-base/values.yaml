@@ -48,6 +48,8 @@ securityContext:
 workloads: []
 workloadPodAnnotations: {}
 kubernetesDiscoveryOnly: false
+logging:
+  mode: elastic
 
 # Standalone Services (each may select a workload component via `component`).
 # - name: ""                 # suffix (omit for the main service)

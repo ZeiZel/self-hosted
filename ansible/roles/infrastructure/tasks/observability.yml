@@ -7,7 +7,7 @@
       - "{{ kubernetes_path }}/providers/observability-helmfile.yaml.gotmpl"
       - "{{ 'diff' if ansible_check_mode else 'apply' }}"
       - --suppress-secrets
-  environment: "{{ observability_environment | combine({'KUBECONFIG': kubeconfig_path}) }}"
+  environment: "{{ observability_environment | combine({'KUBECONFIG': kubeconfig_path, 'SELFHOST_LOG_MODE': (elastic_logging_mode if elastic_logging_enabled else 'grafana')}) }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode

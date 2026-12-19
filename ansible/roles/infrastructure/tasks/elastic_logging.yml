@@ -5,6 +5,9 @@
       - elastic_logging_mode in ['elastic', 'hybrid']
       - elastic_logging_values_file | length > 0
       - elastic_logging_mode != 'hybrid' or elastic_logging_hybrid_routes_reviewed | bool
+      - elastic_logging_mode != 'hybrid' or observability_enabled | bool
+      - elastic_logging_mode != 'hybrid' or observability_environment.get('SELFHOST_ALLOY_ENABLED', '') == 'true'
+      - elastic_logging_mode != 'hybrid' or observability_environment.get('SELFHOST_LOKI_ENABLED', '') == 'true'
     fail_msg: "Provide reviewed Elastic values; hybrid requires reviewed, non-overlapping event routes."
 
 - name: Deploy independent Elastic logging release
@@ -18,6 +21,7 @@
   environment:
     KUBECONFIG: "{{ kubeconfig_path }}"
     SELFHOST_LOGGING_VALUES: "{{ elastic_logging_values_file }}"
+    SELFHOST_LOG_MODE: "{{ elastic_logging_mode }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode
