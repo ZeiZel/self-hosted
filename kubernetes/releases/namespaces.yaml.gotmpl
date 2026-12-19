@@ -1,8 +1,19 @@
 {{- $domain := required "Set infra.host to your deployment domain" .Values.infra.host }}
 {{- $selection := env "SELFHOST_PLAN_SELECTION" | default "{}" | mustFromJson }}
+{{- $tls := .Values | getOrNil "gatewayTLS" | default dict }}
+{{- $fresh := eq (env "SELFHOST_FRESH_INSTALLATION") "true" }}
+{{- $issuer := $tls.clusterIssuer | default "" }}
+{{- if and $fresh (has $issuer (list "letsencrypt" "letsencrypt-staging")) }}
+{{- fail "The built-in HTTP-01 issuers cannot issue wildcard certificates. Use a DNS-01 ClusterIssuer or existing certificates." }}
+{{- end }}
 gateway:
   domain: {{ $domain | quote }}
   tls:
+    existingCertificates: {{ or ($tls.existingCertificates | default false) (and $fresh (empty $issuer)) }}
+    {{- if $issuer }}
+    clusterIssuer: {{ $issuer | quote }}
+    {{- end }}
+    secretName: {{ $tls.secretName | default "shared-gateway-tls" | quote }}
     extraListeners:
       {{- if hasKey $selection "gitlab-ingress" }}
       - name: gitlab-registry

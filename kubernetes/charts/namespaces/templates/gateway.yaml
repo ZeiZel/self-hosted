@@ -21,7 +21,7 @@ metadata:
   namespace: {{ .Values.gateway.namespace | default "ingress" }}
   labels:
     app.kubernetes.io/part-of: self-hosted
-  {{- if .Values.gateway.tls.enabled }}
+  {{- if and .Values.gateway.tls.enabled (not .Values.gateway.tls.existingCertificates) }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.gateway.tls.clusterIssuer | default "letsencrypt" | quote }}
   {{- end }}
