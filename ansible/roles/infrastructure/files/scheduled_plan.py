@@ -50,7 +50,7 @@ def main():
     extra = json.dumps({"selfhost_plan_path": str(plan_path), "selfhost_plan_state_path": state,
                         "selfhost_plan_digest": digest,
                         "catalog_adapter_enabled": c.get("catalogAdapter") is True})
-    lock_path = Path(state + ".lock")
+    lock_path = Path(state + ".schedule.lock")
     lock_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as lock:
