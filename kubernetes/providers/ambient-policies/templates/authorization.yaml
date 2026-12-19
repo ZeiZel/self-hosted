@@ -9,6 +9,9 @@
 {{- range $principal := $policy.principals }}
 {{- if not (regexMatch "^[a-z0-9.-]+/ns/[a-z0-9-]+/sa/[a-z0-9-]+$" $principal) }}{{ fail "Invalid ambient source identity" }}{{ end }}
 {{- end }}
+{{- range $port := $policy.ports }}
+{{- if or (not (regexMatch "^[0-9]+$" (toString $port))) (lt (int $port) 1) (gt (int $port) 65535) }}{{ fail "Invalid ambient destination port" }}{{ end }}
+{{- end }}
 ---
 apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
