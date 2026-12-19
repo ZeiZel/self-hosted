@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/cluster"
 	"github.com/ZeiZel/self-hosted/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -89,24 +90,18 @@ func newCertsCmd(g *Global) *cobra.Command {
 	setup.Flags().BoolVar(&staging, "staging", false, "Use Let's Encrypt staging")
 
 	var listNS, statusNS string
-	nsArgs := func(ns string) []string {
-		if ns != "" {
-			return []string{"-n", ns}
-		}
-		return []string{"-A"}
-	}
 	list := &cobra.Command{Use: "list", Short: "List certificates",
 		RunE: func(c *cobra.Command, _ []string) error {
-			return kubectlPassthrough(append([]string{"get", "certificates"}, nsArgs(listNS)...)...)
+			return printObservation(cluster.New().Certificates(listNS, "", false))
 		}}
 	list.Flags().StringVarP(&listNS, "namespace", "n", "", "Namespace (default: all)")
 	status := &cobra.Command{Use: "status [name]", Short: "Show certificate status", Args: cobra.MaximumNArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			a := []string{"describe", "certificate"}
+			name := ""
 			if len(args) == 1 {
-				a = append(a, args[0])
+				name = args[0]
 			}
-			return kubectlPassthrough(append(a, nsArgs(statusNS)...)...)
+			return printObservation(cluster.New().Certificates(statusNS, name, true))
 		}}
 	status.Flags().StringVarP(&statusNS, "namespace", "n", "", "Namespace (default: all)")
 	cmd.AddCommand(setup, list, status)
@@ -129,14 +124,16 @@ func newGatewayCmd(g *Global) *cobra.Command {
 	setup.Flags().StringVar(&inventory, "inventory", "", "Inventory file under inventory/")
 	status := &cobra.Command{Use: "status", Short: "Show gateway status",
 		RunE: func(c *cobra.Command, _ []string) error {
-			return kubectlPassthrough("get", "pods", "-n", "infrastructure", "-l", "app.kubernetes.io/name=pangolin")
+			return printObservation(cluster.New().GatewayStatus())
 		}}
 	cmd.AddCommand(setup, status)
 	return cmd
 }
 
-func kubectlPassthrough(args ...string) error {
-	cmd := exec.Command("kubectl", args...)
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	return cmd.Run()
+func printObservation(output string, err error) error {
+	if err != nil {
+		return err
+	}
+	fmt.Println(output)
+	return nil
 }

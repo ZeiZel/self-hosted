@@ -3,12 +3,11 @@ package tui
 // poddetail.go implements the tabbed pod-detail overlay for the monitor TUI:
 // an Overview tab (static fields), plus live Events and Logs tabs backed by
 // bubbles/viewport for scrolling. Events/logs are fetched asynchronously via
-// kubectl (or sample text when the client is in --mock mode).
+// the observation adapter or the explicit mock client.
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
+
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/cluster"
@@ -149,14 +148,8 @@ func (m *model) fetchDetail(kind int, ns, name, uid string, generation uint64) t
 		if mock {
 			return detailDataMsg{uid: uid, generation: generation, kind: kind, content: mockDetailText(kind, ns, name)}
 		}
-		var args []string
-		switch kind {
-		case detTabEvents:
-			args = []string{"get", "events", "-n", ns, "--field-selector=involvedObject.uid=" + uid, "--sort-by=.lastTimestamp"}
-		case detTabLogs:
-			args = []string{"logs", "-n", ns, name, "--tail=200"}
-		}
-		out, err := runKubectl(kubeconfig, args...)
+		client := cluster.Client{Kubeconfig: kubeconfig}
+		out, err := client.PodDetail(ns, name, uid, kind == detTabEvents)
 		return detailDataMsg{uid: uid, generation: generation, kind: kind, content: out, err: err}
 	}
 }
@@ -247,25 +240,6 @@ func (m *model) detailOverview(s cluster.ServiceMetrics) string {
 		s.Namespace, s.Node, healthStyle(s.Health).Render(string(s.Status)), s.Health,
 		s.Replicas.Ready, s.Replicas.Desired, s.Restarts, s.Age,
 		cpu, memory)
-}
-
-// runKubectl shells out to kubectl, mirroring cluster.Client.kubectl's proxy
-// handling (we avoid editing the cluster package per the task constraints).
-func runKubectl(kubeconfig string, args ...string) (string, error) {
-	full := args
-	if kubeconfig != "" {
-		full = append([]string{"--kubeconfig", kubeconfig}, args...)
-	}
-	cmd := exec.Command("kubectl", full...)
-	cmd.Env = append(os.Environ(), "NO_PROXY=*", "no_proxy=*")
-	out, err := cmd.Output()
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			return "", fmt.Errorf("kubectl %s: %s", strings.Join(args, " "), strings.TrimSpace(string(ee.Stderr)))
-		}
-		return "", fmt.Errorf("kubectl %s: %w", strings.Join(args, " "), err)
-	}
-	return strings.TrimSpace(string(out)), nil
 }
 
 // mockDetailText produces sample events/logs for --mock mode.

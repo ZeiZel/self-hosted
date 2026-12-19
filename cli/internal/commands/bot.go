@@ -48,15 +48,9 @@ func newBotCmd(g *Global) *cobra.Command {
 			if err := telegram.SaveConfig(d, token, chatID, force); err != nil {
 				return err
 			}
-			// Register command list + send a confirmation message.
-			_ = tc.SetMyCommands([]telegram.BotCommandInfo{
-				{Command: "status", Description: "Cluster health summary"},
-				{Command: "resources", Description: "Resource usage by node"},
-				{Command: "restart", Description: "Restart a service"},
-				{Command: "settings", Description: "View alert settings"},
-				{Command: "help", Description: "Show help"},
-			})
-			_ = tc.SendText(chatID, "✅ <b>selfhost</b> bot configured. Send /help for commands.")
+			// Clear command menus left by earlier releases.
+			_ = tc.SetMyCommands([]telegram.BotCommandInfo{})
+			_ = tc.SendText(chatID, "<b>selfhost</b> notifications configured.")
 			ui.OK("telegram bot configured")
 			return nil
 		}}
