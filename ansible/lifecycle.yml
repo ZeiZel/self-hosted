@@ -17,6 +17,7 @@
         argv:
           - python3
           - "{{ playbook_dir }}/roles/infrastructure/files/lifecycle.py"
+          - "{{ selfhost_operation_id }}"
           - "{{ selfhost_action }}"
           - "{{ selfhost_context }}"
           - "{{ selfhost_identity }}"

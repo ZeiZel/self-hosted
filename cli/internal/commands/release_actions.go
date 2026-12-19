@@ -22,7 +22,7 @@ func releaseActions(g *Global) []*cobra.Command {
 	var commands []*cobra.Command
 	for _, verb := range []string{"install", "dependencies", "restart", "update", "rollback", "backup", "restore", "uninstall", "purge"} {
 		action := verb
-		var kubecontext, backup, destination, digest, confirmation string
+		var operationID, kubecontext, backup, destination, digest, confirmation string
 		var compatible bool
 		n := 1
 		use := verb + " RELEASE"
@@ -96,7 +96,7 @@ func releaseActions(g *Global) []*cobra.Command {
 				if yaml.Unmarshal(data, &old) != nil || instances.Validate(&old, g.Environment) != nil {
 					return fmt.Errorf("invalid historical state")
 				}
-				previous, e := instances.Find(&old, g.Cluster, item.Release)
+				previous, e := instances.Find(&old, g.Cluster, id)
 				if e != nil || previous.Namespace != item.Namespace || previous.PackageRef != item.PackageRef {
 					return fmt.Errorf("historical identity mismatch")
 				}
@@ -162,7 +162,10 @@ func releaseActions(g *Global) []*cobra.Command {
 			if e != nil {
 				return e
 			}
-			vars := map[string]any{"selfhost_action": action, "selfhost_context": kubecontext, "selfhost_identity": target, "selfhost_backup": backup, "selfhost_destination": destination, "selfhost_digest": digest, "selfhost_revision": strings.TrimSpace(string(rev))}
+			if !regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,62}$").MatchString(operationID) {
+				return fmt.Errorf("provide a unique --operation-id, reusing it for the preview and execution")
+			}
+			vars := map[string]any{"selfhost_operation_id": operationID, "selfhost_action": action, "selfhost_context": kubecontext, "selfhost_identity": target, "selfhost_backup": backup, "selfhost_destination": destination, "selfhost_digest": digest, "selfhost_revision": strings.TrimSpace(string(rev))}
 			input, _ := json.Marshal(vars)
 			flags := []string{"-i", "inventory/hosts.ini", "--tags", "selfhost_lifecycle", "--extra-vars", string(input)}
 			if digest == "" {
@@ -170,6 +173,7 @@ func releaseActions(g *Global) []*cobra.Command {
 			}
 			return runPlaybook("all.yml", flags...)
 		}}
+		cmd.Flags().StringVar(&operationID, "operation-id", "", "Stable operation identifier for preview and execution")
 		cmd.Flags().StringVar(&kubecontext, "context", "", "Expected controller context")
 		cmd.Flags().StringVar(&backup, "backup", "", "Completed backup ID")
 		cmd.Flags().StringVar(&destination, "destination", "", "New recovery namespace")

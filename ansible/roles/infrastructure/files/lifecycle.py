@@ -18,7 +18,9 @@ def run(*args, stdin=None):
     return cmd.stdout.strip()
 
 
-def main(action, context, identity, revision, backup, destination, approval):
+def main(operation, action, context, identity, revision, backup, destination, approval):
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", operation):
+        raise ValueError("Invalid operation ID")
     cluster, environment, namespace, release = identity.split("/")
     if not all(re.fullmatch(r"[a-z0-9][a-z0-9-]*", v) for v in identity.split("/")):
         raise ValueError("Invalid scope")
@@ -75,7 +77,7 @@ def main(action, context, identity, revision, backup, destination, approval):
         if run("kubectl", "get", "namespace", destination, "--ignore-not-found", "-o", "name"):
             raise ValueError("The recovery namespace is already in use")
     if action == "backup":
-        backup = backup or release[:32] + "-" + revision[:10] + "-" + identity_hash[:6]
+        backup = backup or release[:32] + "-" + revision[:10] + "-" + hashlib.sha256((identity + operation).encode()).hexdigest()[:10]
     if deleting or action == "restore":
         if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", backup):
             raise ValueError("Select a completed backup")
@@ -94,7 +96,7 @@ def main(action, context, identity, revision, backup, destination, approval):
                  key in (registry.get(i["packageRef"], {}).get("needs") or [])]
     if consumers and deleting:
         raise ValueError("Detach dependent releases before removal")
-    report = {"identity": identity, "action": action, "revision": revision, "context": context,
+    report = {"operation": operation, "identity": identity, "action": action, "revision": revision, "context": context,
               "backup": backup, "destination": destination, "instanceHash": identity_hash,
               "affected": sorted(affected, key=lambda x: (x["kind"], x["name"])), "consumers": sorted(consumers),
               "hooks": sorted(hooks), "dependenciesRetained": registry.get(item["packageRef"], {}).get("needs", []),
@@ -105,10 +107,10 @@ def main(action, context, identity, revision, backup, destination, approval):
         return
     if approval != digest:
         raise ValueError("Scope changed since preview")
-    receipt = directory / (digest + ".receipt")
+    receipt = directory / (identity_hash + "-" + operation + ".receipt")
     try:
         with receipt.open("x") as stream:
-            stream.write("started")
+            stream.write("started " + digest)
     except FileExistsError:
         raise ValueError("Operation was previously started. Reconcile its outcome before retrying.") from None
     if action == "backup":
@@ -124,7 +126,9 @@ def main(action, context, identity, revision, backup, destination, approval):
     elif action == "restart":
         for resource in workloads:
             ref = resource["kind"].lower() + "/" + resource["name"]
-            run("kubectl", "-n", namespace, "rollout", "restart", ref)
+            if get(ref)["metadata"]["uid"] != resource["uid"]:
+                raise ValueError("The reviewed workload has been replaced")
+            run("kubectl", "--context", context, "-n", namespace, "rollout", "restart", ref)
             run("kubectl", "-n", namespace, "rollout", "status", ref, "--timeout=5m")
     elif action == "uninstall":
         if release not in registry or registry[release]["namespace"] != namespace:
@@ -134,7 +138,12 @@ def main(action, context, identity, revision, backup, destination, approval):
         for volume in volumes:
             if get("pvc", volume["name"])["metadata"]["uid"] != volume["uid"]:
                 raise ValueError("Volume was replaced")
-            run("kubectl", "-n", namespace, "delete", "pvc", volume["name"])
+            from kubernetes import client, config
+            config.load_kube_config(context=context)
+            api = client.CoreV1Api()
+            api.delete_namespaced_persistent_volume_claim(
+                volume["name"], namespace,
+                body=client.V1DeleteOptions(preconditions=client.V1Preconditions(uid=volume["uid"])))
     else:
         raise ValueError("Unsupported action")
     receipt.write_text("completed")

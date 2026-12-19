@@ -12,6 +12,7 @@ func serviceLifecycleCommands(g *Global) []*cobra.Command {
 	for _, action := range []string{"status", "diff", "scale", "stop", "start"} {
 		action := action
 		var noHPA bool
+		var observedFile, context string
 		args := cobra.ExactArgs(1)
 		use := action + " <release>"
 		if action == "scale" {
@@ -28,7 +29,25 @@ func serviceLifecycleCommands(g *Global) []*cobra.Command {
 				return e
 			}
 			if action == "status" || action == "diff" {
-				return printJSON(map[string]any{"cluster": item.Cluster, "environment": item.Environment, "namespace": item.Namespace, "release": item.Release, "enabled": item.Enabled, "replicas": item.Replicas, "stoppedReplicas": item.StoppedReplicas, "observed": "unknown", "deployment": "not observed"})
+				if observedFile == "" || context == "" {
+					return fmt.Errorf("provide --file and --context from selfhost services observe")
+				}
+				snapshot, e := instances.ReadObservation(observedFile, g.Cluster, g.Environment, context)
+				if e != nil {
+					return e
+				}
+				for _, row := range instances.Compare(state, g.Cluster, snapshot) {
+					if row.Namespace != item.Namespace || row.Release != item.Release {
+						continue
+					}
+					details := map[string]any{"observedAt": snapshot.ObservedAt, "cluster": item.Cluster, "environment": item.Environment, "context": context, "drift": row, "replicas": item.Replicas, "stoppedReplicas": item.StoppedReplicas}
+					if action == "diff" {
+						details["retainedData"] = true
+						details["configurationDrift"] = "requires a rendered deployment plan"
+					}
+					return printJSON(details)
+				}
+				return fmt.Errorf("release absent from comparison")
 			}
 			if noHPA && item.HPAOwned != nil && *item.HPAOwned {
 				return fmt.Errorf("HPA-owned replicas cannot be overridden by attestation")
@@ -73,6 +92,10 @@ func serviceLifecycleCommands(g *Global) []*cobra.Command {
 			fmt.Println("Desired state updated. Commit it and run selfhost deployment-plan --context TARGET before deployment.")
 			return nil
 		}}
+		if action == "status" || action == "diff" {
+			cmd.Flags().StringVar(&observedFile, "file", "", "Recent release observation JSON")
+			cmd.Flags().StringVar(&context, "context", "", "Expected Kubernetes context")
+		}
 		if action == "scale" || action == "stop" || action == "start" {
 			cmd.Flags().BoolVar(&noHPA, "confirm-no-hpa", false, "Confirm this instance is not managed by an HPA")
 		}
