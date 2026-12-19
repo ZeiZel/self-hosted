@@ -83,8 +83,15 @@ def main():
             raise ValueError("Missing license evidence for " + name)
         manifest["metadata"].update(evidence[name])
         spec = manifest["spec"]
-        spec.setdefault("authentication", {"nativeSSO": "unreviewed", "reviewReason": "Owner must review application and machine-client authentication."})
-        spec.setdefault("backup", {"assets": [], "status": "unreviewed", "reviewReason": "Owner must identify persistent state and verify restore procedures."})
+        gateway = {"nextcloud", "n8n", "hoppscotch", "backstage", "dependency-track", "plane", "flipt-dev", "flipt-staging", "flipt-prod", "defectdojo", "sonarqube", "notesnook"}
+        if name in gateway:
+            spec.setdefault("authentication", {"requiredGateway": "authentik", "nativeSSO": "unreviewed", "reviewReason": "Browser middleware does not establish native or machine-client authentication."})
+        else:
+            spec.setdefault("authentication", {"nativeSSO": "unreviewed", "reviewReason": "Owner must review application and machine-client authentication."})
+        # Dependency names identify possible backup sources, not a complete restore plan.
+        persistent = {"db/postgres": "postgres", "db/mysql": "mysql", "db/mongodb": "mongodb", "db/clickhouse": "clickhouse", "db/minio": "objects"}
+        candidates = sorted({persistent[dep] for dep in needs if dep in persistent})
+        spec.setdefault("backup", {"assets": [], "status": "unreviewed", "candidateDependencies": candidates, "reviewReason": "Owner must identify persistent state and verify restore procedures."})
         # Record public service DNS names only. Do not copy connection strings,
         # chart literals or credential-bearing values to the migration log.
         paths = [root / "releases" / v for v in (entry.get("valueFiles") or [name + ".yaml.gotmpl"])]
