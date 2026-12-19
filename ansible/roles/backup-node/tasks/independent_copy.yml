@@ -1,0 +1,33 @@
+﻿---
+- name: Validate independent backup copy settings
+  ansible.builtin.assert:
+    that:
+      - independent_copy_domain_reviewed | bool
+      - independent_copy_source | length > 0
+      - independent_copy_target | length > 0
+      - independent_copy_source != independent_copy_target
+      - independent_copy_source is not search('[@?]')
+      - independent_copy_target is not search('[@?]')
+      - independent_copy_source_password_file is match('^/')
+      - independent_copy_target_password_file is match('^/')
+      - independent_copy_environment_file is match('^/')
+    fail_msg: "Provide separate reviewed repositories and absolute credential file paths."
+
+- name: Install independent copy runner
+  ansible.builtin.copy:
+    src: independent-copy.sh
+    dest: /usr/local/bin/selfhost-independent-copy
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Schedule encrypted independent repository copy
+  ansible.builtin.cron:
+    name: selfhost-independent-backup-copy
+    user: "{{ backup_user }}"
+    minute: "{{ independent_copy_minute }}"
+    hour: "{{ independent_copy_hour }}"
+    job: "{{ '/usr/bin/flock' | quote }} -n /tmp/selfhost-independent-copy.lock /usr/local/bin/selfhost-independent-copy {{ independent_copy_source | quote }} {{ independent_copy_target | quote }} {{ independent_copy_source_password_file | quote }} {{ independent_copy_target_password_file | quote }} {{ independent_copy_environment_file | quote }}"
+  become: true
+  no_log: true

@@ -123,3 +123,10 @@ istio_cni_compatibility_reviewed: false
 
 observability_enabled: false
 observability_environment: {}
+
+recovery_enabled: false
+recovery_confirm_isolated: false
+recovery_backup: ""
+recovery_source_namespace: ""
+recovery_target_namespace: ""
+recovery_network_policy_enforced: false
