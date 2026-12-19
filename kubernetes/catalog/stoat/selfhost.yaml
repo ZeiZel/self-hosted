@@ -30,6 +30,28 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Chat uses its native account after browser authentication.",
+      "grants": [
+        "chat.read",
+        "chat.send",
+        "chat.moderate"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mongodb",
+        "objects",
+        "chat-config"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

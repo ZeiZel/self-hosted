@@ -25,6 +25,29 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Mail clients require per-user protocol credentials. SMTP submission does not grant IMAP access.",
+      "grants": [
+        "mail.read",
+        "mail.submit",
+        "mail.administration"
+      ],
+      "protocols": [
+        "imaps",
+        "submission",
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mail-store",
+        "directory",
+        "dkim-refs"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

@@ -25,6 +25,26 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Community Edition retains its native login. Bind automation credentials to approved workflows.",
+      "grants": [
+        "workflow.read",
+        "workflow.execute"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "encryption-key-ref",
+        "workflow-files"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

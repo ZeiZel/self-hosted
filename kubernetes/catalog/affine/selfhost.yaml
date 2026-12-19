@@ -27,6 +27,27 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Workspace and document authorization remains with AFFiNE.",
+      "grants": [
+        "workspace.read",
+        "workspace.edit",
+        "document.share"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "objects"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

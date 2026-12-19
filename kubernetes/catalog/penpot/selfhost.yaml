@@ -24,6 +24,26 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Enforce project membership inside Penpot.",
+      "grants": [
+        "design.view",
+        "design.edit"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "design-assets"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }
