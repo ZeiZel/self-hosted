@@ -25,6 +25,35 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vaultEnabled": {
+            "type": "boolean"
+          },
+          "vaultRole": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "vaultPath": {
+            "type": "string",
+            "pattern": "^secret/data/[a-zA-Z0-9_/-]+$"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "vaultEnabled": {
+        "target": "/chart-base/vaultMigration/enabled"
+      },
+      "vaultRole": {
+        "target": "/chart-base/vaultMigration/role"
+      },
+      "vaultPath": {
+        "target": "/chart-base/vaultMigration/path"
+      }
     }
   }
 }

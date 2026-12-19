@@ -58,7 +58,15 @@ def main():
         }
         if name in REPLACEMENTS:
             manifest["spec"]["migration"]["replacement"] = REPLACEMENTS[name]
-        outputs[root / "catalog" / name / "selfhost.yaml"] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+        target = root / "catalog" / name / "selfhost.yaml"
+        if target.exists():
+            existing = yaml.safe_load(target.read_text(encoding="utf-8-sig"))
+            if not isinstance(existing, dict) or existing.get("metadata", {}).get("legacyOrigin") != name:
+                raise ValueError("Existing metadata is not linked to the expected legacy release")
+            for key in ("settings", "bindings"):
+                if key in existing.get("spec", {}):
+                    manifest["spec"][key] = existing["spec"][key]
+        outputs[target] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         if reasons:
             exceptions.append({"id": name, "status": "legacy-authoritative", "reasons": reasons})
     status = {"schemaVersion": 1, "registryEntries": len(legacy), "linked": len(outputs), "exceptions": exceptions}

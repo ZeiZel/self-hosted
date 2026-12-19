@@ -26,6 +26,35 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "disableSignup": {
+            "type": "boolean"
+          },
+          "postgresDatabase": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          },
+          "postgresUser": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "disableSignup": {
+        "target": "/chart-base/containerEnvOverrides/backend/DISABLE_SIGNUP"
+      },
+      "postgresDatabase": {
+        "target": "/chart-base/containerEnvOverrides/backend/POSTGRES_DB"
+      },
+      "postgresUser": {
+        "target": "/chart-base/containerEnvOverrides/backend/POSTGRES_USER"
+      }
     }
   }
 }
