@@ -10,7 +10,5 @@
 {{- range $name, $value := dict "SPARKY_FITNESS_DISABLE_SIGNUP" "true" "SPARKY_FITNESS_DISABLE_EMAIL_LOGIN" "true" "SPARKY_FITNESS_FORCE_EMAIL_LOGIN" "false" "SPARKY_FITNESS_DISABLE_PASSKEY_LOGIN" "true" "SPARKY_FITNESS_FORCE_PASSKEY_LOGIN" "false" "SPARKY_FITNESS_DISABLE_MAGIC_LINK_LOGIN" "true" "SPARKY_FITNESS_FORCE_MAGIC_LINK_LOGIN" "false" "SPARKY_FITNESS_OIDC_AUTH_ENABLED" "true" "SPARKY_FITNESS_OIDC_AUTO_REGISTER" "false" "SPARKY_FITNESS_LOG_LEVEL" "ERROR" -}}
 {{- if and (hasKey $overrides $name) (ne (toString (index $overrides $name)) $value) -}}{{ fail (printf "%s cannot be relaxed" $name) }}{{- end -}}
 {{- end -}}
+{{- if not (index ($base.routing.identity | default dict) "enabled") -}}{{ fail "SparkyFitness requires managed Authentik identity" }}{{- end -}}
 {{- if not $base.routing.httpRoutes -}}{{ fail "SparkyFitness requires an Authentik-protected route" }}{{- end -}}
-{{- range $route := $base.routing.httpRoutes -}}
-{{- if not (index ($route.authentik | default dict) "enabled") -}}{{ fail "Every SparkyFitness route must use Authentik" }}{{- end -}}
-{{- end -}}
