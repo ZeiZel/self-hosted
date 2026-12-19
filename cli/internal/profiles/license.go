@@ -23,7 +23,7 @@ func atomLicense(token string) LicenseClass {
 		return LicenseOpen
 	}
 	switch strings.ToLower(token) {
-	case "noncommercial", "proprietary", "unlicensed", "sspl-1.0", "elastic-2.0", "busl-1.1", "license-ref-proprietary":
+	case "licenseref-flipt-fcl", "noncommercial", "proprietary", "unlicensed", "sspl-1.0", "elastic-2.0", "busl-1.1", "license-ref-proprietary":
 		return LicenseRestricted
 	}
 	if strings.HasPrefix(token, "LicenseRef-") {

@@ -15,6 +15,7 @@ import (
 	"github.com/ZeiZel/self-hosted/cli/internal/chartimport"
 	"github.com/ZeiZel/self-hosted/cli/internal/dependencies"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
+	"github.com/ZeiZel/self-hosted/cli/internal/profiles"
 	"github.com/ZeiZel/self-hosted/cli/internal/settings"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
@@ -113,11 +114,25 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				pending[i.Namespace+"/"+i.Release] = i
 			}
 		}
+		licenses, e := profiles.Catalog(c)
+		if e != nil {
+			return e
+		}
+		approvals := map[string]profiles.Info{}
+		for _, info := range licenses {
+			approvals[info.ID] = info
+		}
 		catalogRequired := false
 		for _, release := range ordered {
 			i, ok := pending[release.ID]
 			if !ok || i.PackageRef != release.Package {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
+			}
+			info, known := approvals[i.PackageRef]
+			legacy, linked := c.Legacy[i.PackageRef]
+			unchanged := linked && i.Profile == "" && i.LicenseApproval == "" && i.Release == i.PackageRef && i.Namespace == legacy.Namespace && i.Version == legacy.Version && (legacy.Installed == nil || *legacy.Installed)
+			if !unchanged && (!known || !profiles.Approved(info, i.LicenseApproval) || (info.LicenseClass != profiles.LicenseOpen && i.Version != info.Version)) {
+				return fmt.Errorf("review the license and version of %s in the installation wizard before exporting", release.ID)
 			}
 			descriptor := filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")
 			if data, err := os.ReadFile(descriptor); err == nil {

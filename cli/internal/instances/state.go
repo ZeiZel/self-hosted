@@ -24,7 +24,8 @@ type Optimization struct {
 	MaxMilliCPU        int64    `yaml:"maxMilliCPU" json:"maxMilliCPU"`
 }
 type Instance struct {
-	Optimization *Optimization `yaml:"optimization,omitempty" json:"optimization,omitempty"`
+	LicenseApproval string        `yaml:"licenseApproval,omitempty" json:"licenseApproval,omitempty"`
+	Optimization    *Optimization `yaml:"optimization,omitempty" json:"optimization,omitempty"`
 
 	Cluster         string            `yaml:"cluster" json:"cluster"`
 	Environment     string            `yaml:"environment" json:"environment"`
