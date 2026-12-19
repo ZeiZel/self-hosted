@@ -1,0 +1,20 @@
+chart-base:
+  serviceAccount: {create: true, automount: false}
+  serviceAccounts:
+    - {name: backend, automount: true}
+    - {name: app, automount: false}
+    - {name: admin, automount: false}
+  rbac: {create: true, rules: []}
+  services:
+    - {name: backend, component: backend, ports: [{name: http, port: 3170, targetPort: http}]}
+    - {name: app, component: app, ports: [{name: http, port: 3000, targetPort: http}]}
+    - {name: admin, component: admin, ports: [{name: http, port: 3100, targetPort: http}]}
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}, {protocol: TCP, port: 443}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}}]
+        ports: [{protocol: TCP, port: 443}]

@@ -1,0 +1,32 @@
+{{- $cfg := .Values.flipt | default dict -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-management
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs: [{name: shared-gateway, namespace: ingress}]
+  hostnames: [{{ $cfg.host | quote }}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      filters:
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: {{ .Release.Name }}-identity}
+      backendRefs: [{name: {{ .Release.Name }}, port: 8080}]
+{{- if $cfg.sdkMiddleware }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .Release.Name }}-sdk
+  namespace: {{ .Release.Namespace }}
+spec:
+  parentRefs: [{name: shared-gateway, namespace: ingress}]
+  hostnames: [{{ $cfg.host | quote }}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /evaluate/}}]
+      filters:
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: {{ $cfg.sdkMiddleware | quote }}}
+      backendRefs: [{name: {{ .Release.Name }}, port: 8080}]
+{{- end }}

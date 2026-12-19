@@ -1,0 +1,87 @@
+{{- $cfg := .Values.hoppscotch | default dict -}}
+{{- $auth := required "Set hoppscotch.authentikAddress" $cfg.authentikAddress -}}
+{{- $hosts := required "Set hoppscotch.hosts for app, admin and backend" $cfg.hosts -}}
+{{- $images := required "Set hoppscotch.images for app, admin and backend" $cfg.images -}}
+{{- $commands := required "Set hoppscotch.commands for app, admin and backend" $cfg.commands -}}
+{{- if ne ($cfg.enterpriseLicenseApproved | default false) true -}}{{ fail "Hoppscotch native OIDC requires an approved Enterprise Edition license" }}{{- end -}}
+{{- if ne ($cfg.oidcStoredConfigManaged | default false) true -}}{{ fail "Manage Hoppscotch stored authentication settings and restrict them to Authentik OIDC" }}{{- end -}}
+{{- $oidc := required "Set hoppscotch.oidc" $cfg.oidc -}}
+{{- range $name := list "issuer" "authorizationURL" "tokenURL" "userInfoURL" -}}
+{{- $url := required (printf "Set hoppscotch.oidc.%s" $name) (index $oidc $name) -}}
+{{- if not (hasPrefix "https://" $url) -}}{{ fail "Hoppscotch OIDC endpoints must use HTTPS" }}{{- end -}}
+{{- end -}}
+{{- $client := required "Set hoppscotch.oidc.clientID" $oidc.clientID -}}
+{{- range $name := list "app" "admin" "backend" -}}
+{{- $host := required (printf "Set hoppscotch.hosts.%s" $name) (index $hosts $name) -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "Hoppscotch hosts must be DNS names" }}{{- end -}}
+{{- $image := required (printf "Set hoppscotch.images.%s" $name) (index $images $name) -}}
+{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "Hoppscotch images must be pinned by digest" }}{{- end -}}
+{{- $_ := required (printf "Set hoppscotch.commands.%s" $name) (index $commands $name) -}}
+{{- end }}
+hoppscotch:
+  hosts: {{ $hosts | toYaml | nindent 4 }}
+  backendImage: {{ index $images "backend" | quote }}
+chart-base:
+  workloads:
+{{- range $name := list "backend" "app" "admin" }}
+    - name: {{ $name }}
+      kind: Deployment
+      replicas: 1
+      serviceAccountName: hoppscotch-{{ $name }}
+{{- if eq $name "backend" }}
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: hoppscotch-backend
+        vault.hashicorp.com/agent-inject-secret-database_url: secret/data/hoppscotch/backend
+        vault.hashicorp.com/agent-inject-template-database_url: '{{`{{ with secret "secret/data/hoppscotch/backend" }}{{ .Data.data.database_url }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-oidc_client_secret: secret/data/hoppscotch/backend
+        vault.hashicorp.com/agent-inject-template-oidc_client_secret: '{{`{{ with secret "secret/data/hoppscotch/backend" }}{{ .Data.data.oidc_client_secret }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-encryption_key: secret/data/hoppscotch/backend
+        vault.hashicorp.com/agent-inject-template-encryption_key: '{{`{{ with secret "secret/data/hoppscotch/backend" }}{{ .Data.data.encryption_key }}{{ end }}`}}'
+{{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ index $images $name | quote }}
+          command: [/bin/sh, -ec]
+          args:
+{{- if eq $name "backend" }}
+            - 'export DATABASE_URL="$(cat /vault/secrets/database_url)" DATA_ENCRYPTION_KEY="$(cat /vault/secrets/encryption_key)" OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_client_secret)"; test -n "$DATABASE_URL" && test -n "$DATA_ENCRYPTION_KEY" && test -n "$OIDC_CLIENT_SECRET"; exec "$@"'
+{{- else }}
+            - 'exec "$@"'
+{{- end }}
+            - selfhost
+{{- range $arg := index $commands $name }}
+            - {{ $arg | quote }}
+{{- end }}
+          env:
+            - {name: VITE_ALLOWED_AUTH_PROVIDERS, value: "OIDC"}
+            - {name: OIDC_PROVIDER_NAME, value: "Authentik"}
+            - {name: OIDC_ISSUER, value: {{ $oidc.issuer | quote }}}
+            - {name: OIDC_AUTH_URL, value: {{ $oidc.authorizationURL | quote }}}
+            - {name: OIDC_TOKEN_URL, value: {{ $oidc.tokenURL | quote }}}
+            - {name: OIDC_USER_INFO_URL, value: {{ $oidc.userInfoURL | quote }}}
+            - {name: OIDC_CLIENT_ID, value: {{ $client | quote }}}
+            - {name: OIDC_SCOPE, value: "openid profile email"}
+            - {name: OIDC_CALLBACK_URL, value: {{ printf "https://%s/v1/auth/oidc/callback" (index $hosts "backend") | quote }}}
+            - {name: PROXY_APP_URL, value: "https://proxy.invalid"}
+            - {name: TRUST_PROXY, value: "false"}
+            - {name: HOPP_ALTERNATE_PORT, value: "8000"}
+            - {name: VITE_BASE_URL, value: {{ printf "https://%s" (index $hosts "app") | quote }}}
+            - {name: VITE_SHORTCODE_BASE_URL, value: {{ printf "https://%s" (index $hosts "app") | quote }}}
+            - {name: VITE_ADMIN_URL, value: {{ printf "https://%s" (index $hosts "admin") | quote }}}
+            - {name: VITE_BACKEND_GQL_URL, value: {{ printf "https://%s/graphql" (index $hosts "backend") | quote }}}
+            - {name: VITE_BACKEND_WS_URL, value: {{ printf "wss://%s/graphql" (index $hosts "backend") | quote }}}
+            - {name: VITE_BACKEND_API_URL, value: {{ printf "https://%s/v1" (index $hosts "backend") | quote }}}
+            - {name: WHITELISTED_ORIGINS, value: {{ printf "https://%s,https://%s" (index $hosts "app") (index $hosts "admin") | quote }}}
+          ports: [{name: http, containerPort: {{ if eq $name "backend" }}3170{{ else if eq $name "admin" }}3100{{ else }}3000{{ end }}}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 256Mi}}]
+{{- end }}
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}

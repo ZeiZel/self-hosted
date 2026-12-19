@@ -1,0 +1,32 @@
+apps:
+  flipt-dev:
+    repo: charts
+    chart: flipt
+    namespace: code
+    version: 1.0.0
+    installed: false
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
+  flipt-staging:
+    repo: charts
+    chart: flipt
+    namespace: code
+    version: 1.0.0
+    installed: false
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
+  flipt-prod:
+    repo: charts
+    chart: flipt
+    namespace: code
+    version: 1.0.0
+    installed: false
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
+  hoppscotch:
+    repo: charts
+    chart: hoppscotch
+    namespace: code
+    version: 1.0.0
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres]
