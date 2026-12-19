@@ -1,0 +1,23 @@
+﻿---
+- name: Validate OpenBao staged installation settings
+  ansible.builtin.assert:
+    that:
+      - openbao_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+      - openbao_tls_secret is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+    fail_msg: "Set a pinned OpenBao chart version and existing TLS secret name."
+
+- name: Deploy optional OpenBao stack
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/openbao/helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_OPENBAO_CHART_VERSION: "{{ openbao_chart_version }}"
+    SELFHOST_OPENBAO_TLS_SECRET: "{{ openbao_tls_secret }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

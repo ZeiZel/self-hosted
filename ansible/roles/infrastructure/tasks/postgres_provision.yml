@@ -1,0 +1,8 @@
+﻿---
+- name: Provision isolated PostgreSQL application roles and databases
+  ansible.builtin.command:
+    argv: "{{ ['python3', role_path ~ '/files/provision_postgres.py', '--credentials', postgres_provision_credentials, '--passfile', postgres_provision_passfile, '--ca', postgres_provision_ca, '--admin', postgres_provision_admin, '--host', postgres_provision_host, '--port', postgres_provision_port | string] + (['--check'] if ansible_check_mode else []) }}"
+  register: postgres_provision_result
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode and (postgres_provision_result.stdout | from_json).changed
