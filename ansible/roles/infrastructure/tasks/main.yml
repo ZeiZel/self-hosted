@@ -113,6 +113,11 @@
   when: openbao_enabled | bool
   tags: [infrastructure, openbao]
 
+- name: Include scoped OpenBao provisioning
+  ansible.builtin.include_tasks: openbao_provision.yml
+  when: openbao_provision_enabled | bool
+  tags: [infrastructure, openbao_provision]
+
 - name: Include optional security admission
   ansible.builtin.include_tasks: security.yml
   when: security_admission_enabled | bool

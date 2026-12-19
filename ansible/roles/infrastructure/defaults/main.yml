@@ -157,3 +157,9 @@ sparkyfitness_license_accepted: false
 sparkyfitness_usage: noncommercial
 sparkyfitness_commercial_authorization: ""
 sparkyfitness_values_file: ""
+
+openbao_provision_enabled: false
+openbao_provision_manifest: ""
+openbao_address: ""
+openbao_ca_file: ""
+openbao_admin_token: ""
