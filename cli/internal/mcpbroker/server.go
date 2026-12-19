@@ -12,6 +12,7 @@ import (
 
 	"github.com/ZeiZel/self-hosted/cli/internal/delegation"
 	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
+	"github.com/ZeiZel/self-hosted/cli/internal/oauthdelegate"
 )
 
 type Tool struct {
@@ -24,18 +25,21 @@ type Connection struct {
 	Audience         string   `json:"audience"`
 	URL              string   `json:"url"`
 	CredentialTarget string   `json:"credentialTarget"`
+	ProviderSubject  string   `json:"providerSubject"`
 	Tools            []Tool   `json:"tools"`
 }
 type Config struct {
-	Authentication identityverify.Config `json:"authentication"`
-	Vault          delegation.Config     `json:"vault"`
-	Socket         string                `json:"socket"`
-	Database       string                `json:"database"`
-	Grants         []Grant               `json:"grants"`
-	Connections    []Connection          `json:"connections"`
+	Authentication identityverify.Config    `json:"authentication"`
+	Vault          delegation.Config        `json:"vault"`
+	OAuthProviders []oauthdelegate.Provider `json:"oauthProviders"`
+	Socket         string                   `json:"socket"`
+	Database       string                   `json:"database"`
+	Grants         []Grant                  `json:"grants"`
+	Connections    []Connection             `json:"connections"`
 }
 type Server struct {
 	vault       *delegation.Vault
+	oauth       *oauthdelegate.Manager
 	broker      *Broker
 	connections []Connection
 	client      *http.Client
@@ -52,8 +56,8 @@ func NewServer(cfg Config) (*Server, error) {
 	seen := map[string]bool{}
 	for _, c := range cfg.Connections {
 		u, err := url.Parse(c.URL)
-		key := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Audience
-		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || seen[key] {
+		key := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Audience + "\x00" + c.CredentialTarget
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || c.ProviderSubject == "" || seen[key] {
 			return nil, errors.New("invalid personal connection")
 		}
 		seen[key] = true
@@ -69,9 +73,21 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{vault: vault, broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	oauth, err := oauthdelegate.Open(vault, cfg.Database, cfg.OAuthProviders)
+	if err != nil {
+		broker.Close()
+		return nil, err
+	}
+	return &Server{vault: vault, oauth: oauth, broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
-func (s *Server) Close() error { return s.broker.Close() }
+func (s *Server) Close() error {
+	err := s.oauth.Close()
+	other := s.broker.Close()
+	if err != nil {
+		return err
+	}
+	return other
+}
 func header(h http.Header, name string) string {
 	values := h.Values(name)
 	if len(values) != 1 {
@@ -80,7 +96,7 @@ func header(h http.Header, name string) string {
 	return strings.TrimSpace(values[0])
 }
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
+	if r.Method != http.MethodPost && !(r.Method == http.MethodGet && r.URL.Path == "/oauth/callback") {
 		http.Error(w, "method not allowed", 405)
 		return
 	}
@@ -90,12 +106,19 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/oauth/callback" {
+		s.oauthCallback(w, r, id)
+		return
+	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 	if err != nil {
 		http.Error(w, "invalid request", 400)
 		return
 	}
 	switch r.URL.Path {
+	case "/oauth/start":
+		s.oauthStart(w, r, id, body)
+		return
 	case "/session":
 		var req struct {
 			Audience string   `json:"audience"`
@@ -139,10 +162,15 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	audience := header(r.Header, "X-Selfhost-Audience")
 	session := header(r.Header, "X-Selfhost-Session")
+	target := header(r.Header, "X-Selfhost-Target")
+	if target == "" {
+		http.Error(w, "target required", 400)
+		return
+	}
 	var connection *Connection
 	for i := range s.connections {
 		c := &s.connections[i]
-		if c.Identity == id && c.Audience == audience {
+		if c.Identity == id && c.Audience == audience && c.CredentialTarget == target {
 			connection = c
 			break
 		}
@@ -185,7 +213,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	token, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, connection.CredentialTarget, audience)
+	token, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, audience, connection.CredentialTarget, connection.ProviderSubject)
 	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
