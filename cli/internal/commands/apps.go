@@ -63,5 +63,6 @@ func newAppsCmd() *cobra.Command {
 	_ = migrate.MarkFlagRequired("to")
 	cmd.AddCommand(list, migrate)
 	cmd.AddCommand(chartInspectionCommands()...)
+	cmd.AddCommand(scaffoldCmd())
 	return cmd
 }

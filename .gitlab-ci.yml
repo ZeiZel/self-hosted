@@ -1,0 +1,31 @@
+include:
+  - local: /ci/gitlab/updates.yml
+  - local: /ci/gitlab/backstage.yml
+    rules:
+      - if: '$SELFHOST_BACKSTAGE_INVENTORY_ENABLED == "true"'
+  - local: /ci/gitlab/security.yml
+    rules:
+      - if: '$SELFHOST_SECURITY_PIPELINE == "true"'
+
+workflow:
+  rules:
+    - if: '$SELFHOST_ACTION == "test" || $SELFHOST_ACTION == "package" || $SELFHOST_ACTION == "publish"'
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_UPDATE_DISCOVERY == "true"'
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//'
+    - if: '$CI_COMMIT_REF_PROTECTED == "true" && ($SELFHOST_SECURITY_PIPELINE == "true" || $SELFHOST_BACKSTAGE_INVENTORY_ENABLED == "true")'
+    - when: never
+
+stages: [test, catalog, deploy]
+
+selfhost-catalog:
+  stage: catalog
+  rules:
+    - if: '$SELFHOST_ACTION == "test" || $SELFHOST_ACTION == "package" || $SELFHOST_ACTION == "publish"'
+  image: "$SELFHOST_CI_IMAGE"
+  script:
+    - python3 kubernetes/ci/catalog_pipeline.py
+  artifacts:
+    when: on_success
+    expire_in: 7 days
+    paths:
+      - selfhost-artifacts/
