@@ -97,6 +97,7 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 	}
 	handle("GET /api/v1/operations", "operations:read", a.history)
 	handle("GET /api/v1/operations/{id}", "operations:read", a.history)
+	handle("GET /api/v1/observed", "observed:read", a.observed)
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
 	if err := a.mountTemporary(handle); err != nil {
 		a.Close()

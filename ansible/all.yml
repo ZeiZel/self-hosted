@@ -157,6 +157,9 @@
     - role: validate
       tags: [validate, verify, test]
 
+- name: Export workload observations
+  ansible.builtin.import_playbook: observe_workloads.yml
+
 - name: Approved Selfhost operation
   ansible.builtin.import_playbook: selfhost_restart.yml
 

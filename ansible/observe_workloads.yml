@@ -1,0 +1,35 @@
+---
+- name: Observe workloads with restricted read-only credentials
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_observe_workloads]
+  tasks:
+    - name: Require an explicit environment and namespace
+      ansible.builtin.assert:
+        that:
+          - selfhost_observer_context | length > 0
+          - selfhost_observer_kubeconfig is match('^/')
+          - selfhost_cluster is match('^[a-z0-9][a-z0-9-]*$')
+          - selfhost_environment is match('^[a-z0-9][a-z0-9-]*$')
+          - selfhost_namespace is match('^[a-z0-9][a-z0-9-]*$')
+          - selfhost_snapshot_dir is match('^/')
+    - name: Create a private observation directory
+      ansible.builtin.file:
+        path: "{{ selfhost_snapshot_dir }}"
+        state: directory
+        mode: "0700"
+    - name: Export workload status and read-only autoscaler recommendations
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ playbook_dir }}/../scripts/workload_snapshot.py"
+          - "{{ selfhost_observer_context }}"
+          - "{{ selfhost_cluster }}"
+          - "{{ selfhost_environment }}"
+          - "{{ selfhost_namespace }}"
+          - "{{ selfhost_snapshot_dir }}"
+      environment:
+        KUBECONFIG: "{{ selfhost_observer_kubeconfig }}"
+      changed_when: false
+      no_log: true

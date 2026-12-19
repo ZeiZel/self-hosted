@@ -19,6 +19,7 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
+	Observations     string            `json:"observations"`
 	InstancePolicies []InstancePolicy  `json:"instancePolicies"`
 	Directories      []DirectoryPolicy `json:"directories"`
 	Cost             CostConfig        `json:"cost"`
