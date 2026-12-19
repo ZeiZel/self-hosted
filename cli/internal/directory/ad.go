@@ -126,7 +126,7 @@ func (a *AD) inOU(raw string) bool {
 	}
 	for _, value := range a.config.AllowedOUs {
 		base, _ := ldap.ParseDN(value)
-		if base.AncestorOfFold(dn) {
+		if base.EqualFold(dn) || base.AncestorOfFold(dn) {
 			return true
 		}
 	}
@@ -171,7 +171,17 @@ func (a *AD) authorize(ctx context.Context, actor Actor, action, target string) 
 }
 
 // SearchPeople returns stable objectGUID identifiers. It never writes directory state.
-func (a *AD) SearchPeople(ctx context.Context, actor Actor, base, query string) ([]DirectoryPerson, error) {
+func (a *AD) SearchPeople(ctx context.Context, actor Actor, base, query string) (people []DirectoryPerson, err error) {
+	defer func() {
+		decision, reason := "success", "directory read completed"
+		if err != nil {
+			decision, reason = "error", "directory read failed or denied"
+		}
+		if auditErr := a.audit(ctx, actor, "directory:read", base, decision, reason); auditErr != nil {
+			people = nil
+			err = errors.New("audit unavailable")
+		}
+	}()
 	if !a.inOU(base) {
 		return nil, errors.New("search base outside delegated OU")
 	}
@@ -192,7 +202,7 @@ func (a *AD) SearchPeople(ctx context.Context, actor Actor, base, query string) 
 	if e != nil {
 		return nil, errors.New("directory search unavailable")
 	}
-	people := make([]DirectoryPerson, 0, len(result.Entries))
+	people = make([]DirectoryPerson, 0, len(result.Entries))
 	for _, entry := range result.Entries {
 		guid := entry.GetRawAttributeValue("objectGUID")
 		if len(guid) != 16 {
@@ -267,7 +277,16 @@ func (a *AD) verifyGroupChain(conn *ldap.Conn, root string) error {
 
 // SetMembership adds or removes only direct human-user membership in an allowed
 // group. The caller must enforce AD-side delegated ACLs as an independent boundary.
-func (a *AD) SetMembership(ctx context.Context, actor Actor, groupDN, userDN string, present bool) error {
+func (a *AD) SetMembership(ctx context.Context, actor Actor, groupDN, userDN string, present bool) (err error) {
+	defer func() {
+		decision, reason := "success", "provider confirmed"
+		if err != nil {
+			decision, reason = "error", "membership change failed or denied"
+		}
+		if auditErr := a.audit(ctx, actor, "directory:membership:write", groupDN, decision, reason); auditErr != nil {
+			err = errors.New("membership status or audit unavailable")
+		}
+	}()
 	if !a.config.WritesEnabled {
 		return errors.New("directory is read-only")
 	}
@@ -281,7 +300,6 @@ func (a *AD) SetMembership(ctx context.Context, actor Actor, groupDN, userDN str
 	defer a.mu.Unlock()
 	conn, e := a.connect(true)
 	if e != nil {
-		_ = a.audit(ctx, actor, "directory:membership:write", groupDN, "error", "directory unavailable")
 		return e
 	}
 	defer conn.Close()
@@ -310,17 +328,12 @@ func (a *AD) SetMembership(ctx context.Context, actor Actor, groupDN, userDN str
 			change.Delete("member", []string{userDN})
 		}
 		if e = conn.Modify(change); e != nil {
-			_ = a.audit(ctx, actor, "directory:membership:write", groupDN, "error", "provider write failed")
 			return errors.New("directory write failed")
 		}
 	}
 	after, e := conn.Search(request)
 	if e != nil || ((len(after.Entries) == 1) != present) {
-		_ = a.audit(ctx, actor, "directory:membership:write", groupDN, "error", "readback failed")
 		return errors.New("membership readback failed")
-	}
-	if e = a.audit(ctx, actor, "directory:membership:write", groupDN, "success", "provider confirmed"); e != nil {
-		return errors.New("membership changed but audit unavailable")
 	}
 	return nil
 }
