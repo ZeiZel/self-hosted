@@ -8,6 +8,9 @@ import json
 import os
 import subprocess
 import sys
+import urllib.request
+import urllib.parse
+import re
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -77,6 +80,24 @@ def main():
         except BlockingIOError:
             raise ValueError("Another scheduled deployment is already running")
         result = subprocess.run(["ansible-playbook", "-i", str(inventory), "all.yml", "--tags", "infrastructure,plan", "--extra-vars", extra], cwd=ansible_dir)
+        status = "applied" if result.returncode == 0 else "failed"
+        event = {"at": now.isoformat(), "status": status, "backup": snapshot_id,
+                 "plan": digest, "resume": state, "health": "pending independent observation"}
+        fd = os.open(state + ".history", os.O_CREAT | os.O_APPEND | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "a") as log:
+            log.write(json.dumps(event) + "\n")
+        if c.get("telegramTokenFile") and c.get("telegramChatID"):
+            try:
+                token = Path(c["telegramTokenFile"]).read_text().strip()
+                if not re.fullmatch(r"[0-9]+:[a-zA-Z0-9_-]+", token):
+                    raise ValueError("Invalid Telegram configuration")
+                form = urllib.parse.urlencode({"chat_id": c["telegramChatID"],
+                    "text": f"Maintenance {digest[:12]} {status}. Check workload health before proceeding."})
+                with urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage",
+                                            data=form.encode(), timeout=10) as response:
+                    response.read(1024)
+            except Exception:
+                print("Maintenance notification unavailable", file=sys.stderr)
         return result.returncode
 
 

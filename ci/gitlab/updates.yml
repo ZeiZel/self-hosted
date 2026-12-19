@@ -1,0 +1,35 @@
+selfhost:renovate:
+  stage: .pre
+  image: $SELFHOST_RENOVATE_IMAGE
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_UPDATE_DISCOVERY == "true"'
+  resource_group: selfhost-update-proposals
+  variables:
+    RENOVATE_PLATFORM: gitlab
+    RENOVATE_CONFIG_FILE: ci/gitlab/renovate-config.cjs
+    RENOVATE_ENDPOINT: $CI_API_V4_URL
+    RENOVATE_ONBOARDING: "false"
+    RENOVATE_REQUIRE_CONFIG: "required"
+    RENOVATE_ALLOW_SCRIPTS: "false"
+    RENOVATE_AUTODISCOVER: "false"
+  script:
+    - test -n "$RENOVATE_TOKEN"
+    - renovate "$CI_PROJECT_PATH"
+
+selfhost:review-update:
+  stage: .pre
+  image: $SELFHOST_UPDATE_REVIEW_IMAGE
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//'
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - test -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA"
+    - git diff --name-only "$CI_MERGE_REQUEST_DIFF_BASE_SHA" "$CI_COMMIT_SHA" > changes.txt
+    - selfhost deployment-plan --context "$SELFHOST_CONTEXT" > plan-info.json
+    - cp "$(jq -er .selfhost_plan_path plan-info.json)" plan.json
+    - conftest test --policy /etc/selfhost/policy plan.json
+    - python3 ci/gitlab/review_updates.py changes.txt
+  artifacts:
+    paths: [changes.txt, plan.json]
+    expire_in: 1 week

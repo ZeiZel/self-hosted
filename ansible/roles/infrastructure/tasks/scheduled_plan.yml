@@ -1,13 +1,19 @@
-﻿---
+---
 - name: Validate scheduled plan settings
+  tags: [scheduled_plan]
   ansible.builtin.assert:
     that:
       - scheduled_plan_config | length > 0
     fail_msg: "Provide a reviewed scheduled plan configuration."
 
 - name: Schedule reviewed plan runner
+  tags: [scheduled_plan]
   ansible.builtin.cron:
     name: selfhost-reviewed-plan
-    minute: "*/15"
+    minute: "{{ scheduled_plan_cron[0] | default('*/15') }}"
+    hour: "{{ scheduled_plan_cron[1] | default('*') }}"
+    day: "{{ scheduled_plan_cron[2] | default('*') }}"
+    month: "{{ scheduled_plan_cron[3] | default('*') }}"
+    weekday: "{{ scheduled_plan_cron[4] | default('*') }}"
     job: "{{ 'python3' | quote }} {{ (role_path ~ '/files/scheduled_plan.py') | quote }} {{ scheduled_plan_config | quote }}"
   no_log: true
