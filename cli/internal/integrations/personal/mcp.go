@@ -93,6 +93,9 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, id mcpbroker.I
 		for _, entry := range entries {
 			description := "Read an explicitly authorized " + entry.Service + " resource"
 			required := []string{"resource"}
+			if entry.Name == "plane.work_item" || entry.Name == "gitlab.merge_request" || entry.Name == "affine.document" {
+				required = append(required, "item")
+			}
 			if entry.Name == "n8n.run" {
 				description = "Run an approved n8n workflow; exact arguments require separate one-use human confirmation and may change external systems"
 				required = append(required, "payload")

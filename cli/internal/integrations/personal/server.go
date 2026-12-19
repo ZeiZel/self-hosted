@@ -21,6 +21,7 @@ import (
 )
 
 type Connection struct {
+	PersonalAPIKey         bool               `json:"personalAPIKey"`
 	Identity               mcpbroker.Identity `json:"identity"`
 	Service                string             `json:"service"`
 	BaseURL                string             `json:"baseURL"`
@@ -73,6 +74,9 @@ func Open(cfg Config) (*Server, error) {
 		default:
 			return nil, errors.New("unsupported service")
 		}
+		if c.PersonalAPIKey && c.Service != "plane" {
+			return nil, errors.New("personal keys require Plane CE")
+		}
 		if c.Service == "plane" && !segment.MatchString(c.Workspace) {
 			return nil, errors.New("invalid Plane workspace")
 		}
@@ -93,22 +97,40 @@ func Open(cfg Config) (*Server, error) {
 	if e != nil {
 		return nil, e
 	}
-	oauth, e := oauthdelegate.Open(vault, cfg.Database, cfg.OAuthProviders)
-	if e != nil {
-		broker.Close()
-		return nil, e
+	var oauth *oauthdelegate.Manager
+	if len(cfg.OAuthProviders) > 0 {
+		oauth, e = oauthdelegate.Open(vault, cfg.Database, cfg.OAuthProviders)
+		if e != nil {
+			broker.Close()
+			return nil, e
+		}
+	} else {
+		for _, c := range cfg.Connections {
+			if !c.PersonalAPIKey {
+				broker.Close()
+				return nil, errors.New("OAuth providers required")
+			}
+		}
 	}
 	db, e := sql.Open("sqlite", cfg.Database)
 	if e != nil {
-		oauth.Close()
+		func() {
+			if oauth != nil {
+				oauth.Close()
+			}
+		}()
 		broker.Close()
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS approvals (token_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,session_hash TEXT NOT NULL,action_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL)`)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS connector_audit(issuer TEXT,subject TEXT,tool TEXT,decision TEXT,created INTEGER); CREATE TABLE IF NOT EXISTS approvals (token_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,session_hash TEXT NOT NULL,action_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL)`)
 	if e != nil {
 		db.Close()
-		oauth.Close()
+		func() {
+			if oauth != nil {
+				oauth.Close()
+			}
+		}()
 		broker.Close()
 		return nil, e
 	}
@@ -116,7 +138,10 @@ func Open(cfg Config) (*Server, error) {
 }
 func (s *Server) Close() error {
 	err := s.approvals.Close()
-	oauthErr := s.oauth.Close()
+	var oauthErr error
+	if s.oauth != nil {
+		oauthErr = s.oauth.Close()
+	}
 	other := s.broker.Close()
 	if oauthErr != nil {
 		return oauthErr
@@ -171,7 +196,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if c.Identity != id {
 				continue
 			}
-			if _, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, c.CredentialAudience, c.CredentialTarget, c.ProviderSubject); err != nil {
+			if _, err := s.credential(r.Context(), c); err != nil {
 				continue
 			}
 			scope := c.Service + ":read"
@@ -214,6 +239,25 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid request", 400)
 		return
 	}
+	if !regexp.MustCompile("^[a-z_]+[.][a-z_]+$").MatchString(request.Tool) {
+		http.Error(w, "unknown tool", 400)
+		return
+	}
+	if _, err := s.approvals.ExecContext(r.Context(), "INSERT INTO connector_audit VALUES(?,?,?,?,?)", id.Issuer, id.Subject, request.Tool, "attempt", time.Now().Unix()); err != nil {
+		http.Error(w, "audit unavailable", 503)
+		return
+	}
+	audit := &toolResponse{ResponseWriter: w, code: 200}
+	w = audit
+	defer func() {
+		status := "allowed"
+		if audit.code >= 500 {
+			status = "provider unavailable"
+		} else if audit.code >= 400 {
+			status = "denied"
+		}
+		_, _ = s.approvals.Exec("INSERT INTO connector_audit VALUES(?,?,?,?,?)", id.Issuer, id.Subject, request.Tool, status, time.Now().Unix())
+	}()
 	service := ""
 	switch request.Tool {
 	case "gitlab.project", "gitlab.merge_request":
@@ -275,7 +319,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		endpoint += "/api/v4/projects/" + url.PathEscape(request.Resource) + "/merge_requests/" + url.PathEscape(request.Item)
 	case "plane.work_item":
-		endpoint += "/api/v1/workspaces/" + url.PathEscape(conn.Workspace) + "/work-items/" + url.PathEscape(request.Resource) + "/"
+		if !segment.MatchString(request.Item) {
+			http.Error(w, "Plane requires an allowed project and work item", 400)
+			return
+		}
 	case "affine.document":
 		endpoint += "/api/workspaces/" + url.PathEscape(request.Resource) + "/docs/" + url.PathEscape(request.Item)
 	case "n8n.workflow", "n8n.run":
@@ -284,9 +331,23 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			endpoint += "/run"
 		}
 	}
-	credential, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, conn.CredentialAudience, conn.CredentialTarget, conn.ProviderSubject)
+	credential, err := s.credential(r.Context(), *conn)
 	if err != nil {
 		http.Error(w, "connector unavailable", 503)
+		return
+	}
+	if request.Tool == "plane.work_item" {
+		result, e := planeRead(r.Context(), *conn, request.Resource, request.Item, credential)
+		if e != nil || result.Status == 502 {
+			http.Error(w, "Plane unavailable", 502)
+			return
+		}
+		if result.Status != 200 {
+			http.Error(w, "Plane access denied", 403)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(result.Data)
 		return
 	}
 	method := http.MethodGet
@@ -324,6 +385,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer res.Body.Close()
+	if res.StatusCode == 401 || res.StatusCode == 403 || res.StatusCode == 404 {
+		http.Error(w, "access denied or outside scope", 403)
+		return
+	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
 	if err != nil || len(data) > 4<<20 || (res.StatusCode < 200 || res.StatusCode >= 300) {
 		http.Error(w, "resource unavailable", 502)
@@ -361,3 +426,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	_, _ = w.Write(data)
 }
+
+type toolResponse struct {
+	http.ResponseWriter
+	code int
+}
+
+func (w *toolResponse) WriteHeader(code int) { w.code = code; w.ResponseWriter.WriteHeader(code) }

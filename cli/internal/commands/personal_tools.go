@@ -14,7 +14,13 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func init() { extraCommands = append(extraCommands, newPersonalToolsCmd) }
+func init() {
+	extraCommands = append(extraCommands, newPersonalToolsCmd, func(_ *Global) *cobra.Command {
+		return &cobra.Command{Use: "plane-stdio", Hidden: true, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+			return personal.RunPlane(cmd.InOrStdin(), cmd.OutOrStdout())
+		}}
+	})
+}
 func newPersonalToolsCmd(_ *Global) *cobra.Command {
 	return &cobra.Command{Use: "personal-tools CONFIG", Short: "Serve scoped personal service tools on a private Unix socket", Args: cobra.ExactArgs(1), RunE: func(_ *cobra.Command, args []string) error {
 		f, err := os.Open(args[0])
