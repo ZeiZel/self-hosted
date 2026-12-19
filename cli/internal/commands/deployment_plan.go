@@ -1,0 +1,268 @@
+package commands
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+
+	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/dependencies"
+	"github.com/ZeiZel/self-hosted/cli/internal/instances"
+	"github.com/ZeiZel/self-hosted/cli/internal/settings"
+	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
+)
+
+type planFile struct {
+	Path     string `json:"path"`
+	Checksum string `json:"checksum"`
+}
+type planRelease struct {
+	Name      string     `json:"name"`
+	Namespace string     `json:"namespace"`
+	Needs     []string   `json:"needs"`
+	Values    []planFile `json:"valueFiles"`
+}
+type deploymentInput struct {
+	Environment string        `json:"environment"`
+	Revision    string        `json:"revision"`
+	Context     string        `json:"context"`
+	Lockfile    string        `json:"lockfile"`
+	Checksum    string        `json:"checksum"`
+	Releases    []planRelease `json:"releases"`
+}
+
+func init() { extraCommands = append(extraCommands, exportDeploymentPlan) }
+func exportDeploymentPlan(g *Global) *cobra.Command {
+	var target string
+	cmd := &cobra.Command{Use: "deployment-plan", Short: "Export the selected environment for Ansible", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		p, e := repoRoot()
+		if e != nil {
+			return e
+		}
+		state, exists, e := desired(g)
+		if e != nil {
+			return e
+		}
+		if !exists || target == "" {
+			return fmt.Errorf("persist desired state and specify --context before exporting")
+		}
+		c, e := catalog.Load(p.Root)
+		if e != nil {
+			return e
+		}
+		providers, e := dependencies.Providers(p.Root, g.Environment)
+		if e != nil {
+			return e
+		}
+		ordered, e := dependencies.Resolve(c, state, g.Cluster, providers)
+		if e != nil {
+			return e
+		}
+		if len(ordered) == 0 {
+			return fmt.Errorf("no selected releases")
+		}
+		git := func(args ...string) (string, error) {
+			b, err := exec.CommandContext(cmd.Context(), "git", append([]string{"-C", p.Root}, args...)...).Output()
+			return strings.TrimSpace(string(b)), err
+		}
+		status, e := git("status", "--porcelain", "--untracked-files=normal", "--", "kubernetes", "ansible")
+		if e != nil || status != "" {
+			return fmt.Errorf("commit Kubernetes and Ansible inputs before exporting the deployment plan")
+		}
+		revision, e := git("rev-parse", "HEAD")
+		if e != nil {
+			return e
+		}
+		plan := deploymentInput{Environment: g.Environment, Context: target, Revision: revision}
+		root := filepath.Join(p.Root, "kubernetes")
+		dir := filepath.Join(root, ".selfhost-generated")
+		if e = os.MkdirAll(dir, 0700); e != nil {
+			return e
+		}
+		if info, e := os.Lstat(dir); e != nil || !info.IsDir() {
+			return fmt.Errorf("invalid output directory")
+		}
+		scratch, e := os.MkdirTemp(dir, "deployment-")
+		if e != nil {
+			return e
+		}
+		write := func(name string, v any) (planFile, error) {
+			b, e := json.MarshalIndent(v, "", "  ")
+			if e != nil {
+				return planFile{}, e
+			}
+			path := filepath.Join(scratch, name+".json")
+			if e = os.WriteFile(path, b, 0600); e != nil {
+				return planFile{}, e
+			}
+			rel, e := filepath.Rel(root, path)
+			return planFile{filepath.ToSlash(rel), fmt.Sprintf("%x", sha256.Sum256(b))}, e
+		}
+		pending := map[string]instances.Instance{}
+		for _, i := range state.Instances {
+			if i.Cluster == g.Cluster {
+				pending[i.Namespace+"/"+i.Release] = i
+			}
+		}
+		for _, release := range ordered {
+			i, ok := pending[release.ID]
+			if !ok || i.Release != release.Package {
+				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
+			}
+			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
+			if len(i.Settings) > 0 {
+				overlay, e := deploymentValues(p.Root, i)
+				if e != nil {
+					return fmt.Errorf("%s: %w", release.ID, e)
+				}
+				file, e := write(fmt.Sprintf("values-%04d", len(plan.Releases)), overlay)
+				if e != nil {
+					return e
+				}
+				item.Values = append(item.Values, file)
+			}
+			plan.Releases = append(plan.Releases, item)
+		}
+		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "releases": plan.Releases})
+		if e != nil {
+			return e
+		}
+		plan.Lockfile = lock.Path
+		plan.Checksum = lock.Checksum
+		file, e := write("plan", plan)
+		if e != nil {
+			return e
+		}
+		return printJSON(map[string]string{"selfhost_plan_path": filepath.Join(root, file.Path), "selfhost_plan_state_path": filepath.Join(scratch, "resume.json"), "digest": file.Checksum})
+	}}
+	cmd.Flags().StringVar(&target, "context", "", "Expected Kubernetes context on the Ansible controller")
+	return cmd
+}
+
+// Emit only explicit bindings. Never copy chart defaults into deployment overrides.
+func deploymentValues(root string, i instances.Instance) (map[string]any, error) {
+	pkg, e := settings.Load(root, i.PackageRef)
+	if e != nil {
+		return nil, e
+	}
+	raw, e := json.Marshal(i.Settings)
+	if e != nil {
+		return nil, e
+	}
+	var fields map[string]any
+	if e = json.Unmarshal(raw, &fields); e != nil {
+		return nil, e
+	}
+	if e = settings.Validate(pkg.Schema, fields, "settings"); e != nil {
+		return nil, e
+	}
+	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
+	manifest, e := os.ReadFile(filepath.Join(base, "selfhost.yaml"))
+	if e != nil {
+		return nil, e
+	}
+	var spec struct {
+		Spec struct {
+			Source struct {
+				Path string `yaml:"path"`
+			} `yaml:"source"`
+		} `yaml:"spec"`
+	}
+	if e = yaml.Unmarshal(manifest, &spec); e != nil {
+		return nil, e
+	}
+	restricted, e := os.OpenRoot(base)
+	if e != nil {
+		return nil, e
+	}
+	defer restricted.Close()
+	defaults, e := restricted.ReadFile(filepath.Join(spec.Spec.Source.Path, "values.yaml"))
+	if e != nil {
+		return nil, e
+	}
+	var values map[string]any
+	if e = yaml.Unmarshal(defaults, &values); e != nil {
+		return nil, fmt.Errorf("invalid chart values")
+	}
+	if e = settings.Bind(pkg, values, fields); e != nil {
+		return nil, e
+	}
+	output := map[string]any{}
+	var visit func(map[string]any, string) error
+	visit = func(m map[string]any, prefix string) error {
+		keys := make([]string, 0, len(m))
+		for name := range m {
+			keys = append(keys, name)
+		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			if strings.Contains(key, ".") {
+				return fmt.Errorf("ambiguous setting name")
+			}
+			field := prefix + key
+			if child, ok := m[key].(map[string]any); ok {
+				if e := visit(child, field+"."); e != nil {
+					return e
+				}
+				continue
+			}
+			def, e := settings.Field(pkg.Schema, field)
+			if e != nil {
+				return e
+			}
+			ext, _ := def["x-selfhost"].(map[string]any)
+			if def["writeOnly"] == true || ext["sensitive"] == true || ext["widget"] == "secretRef" {
+				return fmt.Errorf("%s requires a separate secret injector", field)
+			}
+			ptr := pkg.Bindings[field]
+			if !strings.HasPrefix(ptr, "/") {
+				return fmt.Errorf("no binding for %s", field)
+			}
+			path := strings.Split(ptr[1:], "/")
+			cursor := output
+			source := values
+			for n, part := range path {
+				part = strings.NewReplacer("~1", "/", "~0", "~").Replace(part)
+				// Helm replaces lists in full. Emit the already-bound list once,
+				// so sibling containers and probes survive a single-setting edit.
+				if list, ok := source[part].([]any); ok {
+					cursor[part] = list
+					break
+				}
+				if n < len(path)-1 {
+					next, ok := source[part].(map[string]any)
+					if !ok {
+						return fmt.Errorf("unknown object for %s", field)
+					}
+					source = next
+				}
+				if n == len(path)-1 {
+					if _, ok := cursor[part]; ok {
+						return fmt.Errorf("overlapping bindings for %s", field)
+					}
+					cursor[part] = m[key]
+					break
+				}
+				if _, ok := cursor[part]; !ok {
+					cursor[part] = map[string]any{}
+				}
+				next, ok := cursor[part].(map[string]any)
+				if !ok {
+					return fmt.Errorf("ambiguous target for %s", field)
+				}
+				cursor = next
+			}
+		}
+		return nil
+	}
+	if e = visit(fields, ""); e != nil {
+		return nil, e
+	}
+	return output, nil
+}

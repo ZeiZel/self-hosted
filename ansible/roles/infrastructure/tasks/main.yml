@@ -25,14 +25,21 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
+- name: Include structured deployment plan
+  ansible.builtin.include_tasks: plan.yml
+  when: selfhost_plan_path | default('') | length > 0
+  tags: [infrastructure, plan]
+
 # Base infrastructure services
 - name: Include base infrastructure tasks
   ansible.builtin.include_tasks: base.yml
+  when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, base]
 
 # Database services: postgresql, valkey, mysql, mongodb, minio, rabbitmq
 - name: Include database services tasks
   ansible.builtin.include_tasks: databases.yml
+  when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, databases]
 
 - name: Include optional PostgreSQL application provisioning
@@ -43,6 +50,7 @@
 # Application services: stoat, stalwart, youtrack, hub, teamcity, vaultwarden
 - name: Include application services tasks
   ansible.builtin.include_tasks: apps.yml
+  when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
 - name: Include staged OpenBao installation
