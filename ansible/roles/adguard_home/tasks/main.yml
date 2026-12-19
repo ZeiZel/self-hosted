@@ -1,0 +1,182 @@
+﻿---
+- name: Validate AdGuard deployment inputs
+  ansible.builtin.assert:
+    that:
+      - adguard_home_version is match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+      - adguard_home_checksum is match('^sha256:[0-9a-f]{64}$')
+      - adguard_home_allowed_clients | length > 0
+      - adguard_home_upstreams | length > 0
+      - adguard_home_fallback_dns | length > 0
+      - adguard_home_admin_user | length > 0
+      - adguard_home_admin_password_hash is match('^\$2[aby]\$')
+    fail_msg: "Provide pinned release, checksum, restricted clients, DNS upstreams and a bcrypt administrator hash."
+  no_log: true
+
+- name: Reject public or unrestricted DNS bindings
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import ipaddress, json, sys
+        address = ipaddress.ip_address(sys.argv[1])
+        clients = json.loads(sys.argv[2])
+        assert address.is_private and not address.is_unspecified and not address.is_loopback
+        for item in clients:
+            network = ipaddress.ip_network(item, strict=False)
+            assert network.is_private and network.prefixlen > 0
+      - "{{ adguard_home_bind_address }}"
+      - "{{ adguard_home_allowed_clients | to_json }}"
+  changed_when: false
+  check_mode: false
+
+- name: Create AdGuard service account
+  ansible.builtin.user:
+    name: adguard
+    system: true
+    home: /var/lib/adguardhome
+    create_home: true
+    shell: /usr/sbin/nologin
+  become: true
+
+- name: Download pinned AdGuard release
+  ansible.builtin.get_url:
+    url: "https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_home_version }}/AdGuardHome_linux_amd64.tar.gz"
+    dest: "/tmp/adguardhome-{{ adguard_home_version }}.tar.gz"
+    checksum: "{{ adguard_home_checksum }}"
+    mode: "0644"
+  become: true
+
+- name: Create AdGuard install directory
+  ansible.builtin.file:
+    path: /opt/adguardhome
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Install AdGuard binary
+  ansible.builtin.unarchive:
+    src: "/tmp/adguardhome-{{ adguard_home_version }}.tar.gz"
+    dest: /opt/adguardhome
+    remote_src: true
+    owner: root
+    group: root
+  become: true
+  notify: Restart AdGuard Home
+
+- name: Inspect existing AdGuard configuration
+  ansible.builtin.stat:
+    path: /var/lib/adguardhome/AdGuardHome.yaml
+  register: adguard_home_existing_file
+  become: true
+
+- name: Read existing AdGuard configuration
+  ansible.builtin.slurp:
+    src: /var/lib/adguardhome/AdGuardHome.yaml
+  register: adguard_home_existing_content
+  when: adguard_home_existing_file.stat.exists
+  become: true
+  no_log: true
+
+- name: Determine whether managed DNS policy changed
+  ansible.builtin.set_fact:
+    adguard_home_existing: "{{ adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true) }}"
+  no_log: true
+
+- name: Compare managed DNS policy
+  ansible.builtin.set_fact:
+    adguard_home_configuration_changed: >-
+      {{ not adguard_home_existing_file.stat.exists or
+         adguard_home_existing.get('http', {}).get('address', '') != '127.0.0.1:3000' or
+         adguard_home_existing.get('dns', {}).get('bind_hosts', []) != [adguard_home_bind_address] or
+         adguard_home_existing.get('dns', {}).get('port', 0) | int != 53 or
+         adguard_home_existing.get('dns', {}).get('allowed_clients', []) != adguard_home_allowed_clients or
+         adguard_home_existing.get('dns', {}).get('upstream_dns', []) != adguard_home_upstreams or
+         adguard_home_existing.get('dns', {}).get('fallback_dns', []) != adguard_home_fallback_dns or
+         (adguard_home_existing.get('users', []) | selectattr('name', 'equalto', adguard_home_admin_user) | list) != [{'name': adguard_home_admin_user, 'password': adguard_home_admin_password_hash}] }}
+  no_log: true
+
+- name: Inspect installed services before updating DNS
+  ansible.builtin.service_facts:
+  when:
+    - adguard_home_existing_file.stat.exists
+    - adguard_home_configuration_changed | bool
+  become: true
+
+- name: Stop AdGuard before changing its managed configuration
+  ansible.builtin.systemd:
+    name: adguardhome
+    state: stopped
+  when:
+    - adguard_home_existing_file.stat.exists
+    - adguard_home_configuration_changed | bool
+    - "'adguardhome.service' in ansible_facts.services"
+  become: true
+
+- name: Read configuration again after the service has stopped
+  ansible.builtin.slurp:
+    src: /var/lib/adguardhome/AdGuardHome.yaml
+  register: adguard_home_stopped_content
+  when:
+    - adguard_home_existing_file.stat.exists
+    - adguard_home_configuration_changed | bool
+    - not ansible_check_mode
+  become: true
+  no_log: true
+
+- name: Decode the latest available configuration
+  ansible.builtin.set_fact:
+    adguard_home_current: "{{ adguard_home_stopped_content.content | default(adguard_home_existing_content.content | default('e30=')) | b64decode | from_yaml | default({}, true) }}"
+  when: adguard_home_configuration_changed | bool
+  no_log: true
+
+- name: Merge managed policy without deleting other settings
+  ansible.builtin.set_fact:
+    adguard_home_merged: >-
+      {{ adguard_home_current
+         | combine({'schema_version': adguard_home_current.get('schema_version', 29),
+                    'http': {'address': '127.0.0.1:3000'},
+                    'dns': {'bind_hosts': [adguard_home_bind_address], 'port': 53,
+                            'allowed_clients': adguard_home_allowed_clients,
+                            'upstream_dns': adguard_home_upstreams, 'fallback_dns': adguard_home_fallback_dns},
+                    'users': ((adguard_home_current.get('users', []) | rejectattr('name', 'equalto', adguard_home_admin_user) | list)
+                              + [{'name': adguard_home_admin_user, 'password': adguard_home_admin_password_hash}])}, recursive=True) }}
+  when: adguard_home_configuration_changed | bool
+  no_log: true
+
+- name: Configure restricted DNS and loopback administration
+  ansible.builtin.copy:
+    content: "{{ adguard_home_merged | to_nice_yaml(indent=2, width=4096) }}"
+    dest: /var/lib/adguardhome/AdGuardHome.yaml
+    owner: adguard
+    group: adguard
+    mode: "0600"
+    backup: true
+  when: adguard_home_configuration_changed | bool
+  become: true
+  no_log: true
+  notify: Restart AdGuard Home
+
+- name: Install AdGuard systemd service
+  ansible.builtin.template:
+    src: adguardhome.service.j2
+    dest: /etc/systemd/system/adguardhome.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart AdGuard Home
+
+- name: Enable AdGuard service
+  ansible.builtin.systemd:
+    name: adguardhome
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Configure private administration proxy
+  ansible.builtin.import_tasks: admin_proxy.yml
+  become: true

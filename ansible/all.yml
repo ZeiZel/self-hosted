@@ -1,4 +1,15 @@
 ---
+- name: Require an approved infrastructure deployment selection
+  hosts: local
+  gather_facts: false
+  tags: [always]
+  tasks:
+    - name: Require a plan or explicit legacy deployment
+      ansible.builtin.assert:
+        that:
+          - selfhost_plan_path | default('') | length > 0 or legacy_deployment_enabled | default(false) | bool or not (ansible_run_tags | intersect(['all', 'infrastructure', 'helmfile', 'base', 'databases', 'apps', 'monitoring', 'backup', 'zerobyte']) | length > 0)
+        fail_msg: "Provide an approved deployment plan or explicitly enable the legacy workflow."
+
 - name: Observe machine capacity
   ansible.builtin.import_playbook: observe_nodes.yml
 
@@ -31,6 +42,7 @@
     - role: docker
       tags: [docker]
     - role: apps
+      when: selfhost_plan_path | default('') | length == 0
       tags: [apps]
     - role: pangolin
       tags: [pangolin]
@@ -48,6 +60,7 @@
     - role: docker
       tags: [docker]
     - role: apps
+      when: selfhost_plan_path | default('') | length == 0
       tags: [apps]
     - role: pangolin
       tags: [pangolin]
@@ -108,6 +121,16 @@
     - role: storage
       tags: [storage, openebs]
 
+- name: Prepare non-root log collection access
+  hosts: masters:workers
+  become: true
+  gather_facts: false
+  tags: [log_reader]
+  roles:
+    - role: log_reader
+      when: log_reader_enabled | default(false) | bool
+      tags: [log_reader]
+
 - name: Deploy Infrastructure via Helmfile
   hosts: local
   become: false
@@ -124,6 +147,7 @@
   tags: [monitoring]
   roles:
     - role: monitoring
+      when: selfhost_plan_path | default('') | length == 0
       tags: [monitoring, prometheus, grafana, loki]
 
 - name: Deploy Backup Configuration
@@ -133,6 +157,7 @@
   tags: [backup]
   roles:
     - role: backup
+      when: selfhost_plan_path | default('') | length == 0
       tags: [backup, velero]
 
 - name: Deploy Zerobyte Backups
@@ -143,6 +168,7 @@
   tasks:
     - name: Deploy Zerobyte via Helmfile
       ansible.builtin.command: helmfile -e k8s apply --selector name=zerobyte
+      when: selfhost_plan_path | default('') | length == 0
       args:
         chdir: "{{ playbook_dir }}/../kubernetes"
       register: zerobyte_deploy
@@ -157,8 +183,31 @@
     - role: validate
       tags: [validate, verify, test]
 
+- name: Export workload observations
+  ansible.builtin.import_playbook: observe_workloads.yml
+
 - name: Approved Selfhost operation
   ansible.builtin.import_playbook: selfhost_restart.yml
 
 - name: Optional management plane
   ansible.builtin.import_playbook: management.yml
+
+- name: Dedicated home DNS
+  hosts: dns_nodes
+  gather_facts: true
+  roles:
+    - role: adguard_home
+      when: adguard_home_enabled | default(false) | bool
+      tags: [adguard_home]
+
+- name: Reviewed single-release actions
+  ansible.builtin.import_playbook: lifecycle.yml
+
+- name: Opt-in dedicated egress
+  ansible.builtin.import_playbook: egress_gateway.yml
+
+- name: Configure GitLab and Plane project links
+  ansible.builtin.import_playbook: plane_integration.yml
+
+- name: Configure reviewed development project access
+  ansible.builtin.import_playbook: development_access.yml

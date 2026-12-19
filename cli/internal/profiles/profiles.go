@@ -17,13 +17,13 @@ var Names = []string{"minimal", "home", "homelab", "developer", "team", "busines
 // Defaults are package selections only; availability, resource and security policy
 // are intentionally independent of the selected workload profile.
 var builtins = map[string][]string{
-	"minimal":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik"},
-	"home":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud"},
-	"homelab":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "monitoring", "glance"},
-	"developer":  {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "coder"},
-	"team":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud"},
-	"business":   {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "nextcloud", "monitoring", "zerobyte"},
-	"enterprise": {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud", "monitoring", "logging", "zerobyte"},
+	"minimal":    {"namespaces", "traefik", "vault", "cert-manager", "authentik"},
+	"home":       {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud", "glance", "vert", "metube"},
+	"homelab":    {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "monitoring", "glance"},
+	"developer":  {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "coder"},
+	"team":       {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud"},
+	"business":   {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "nextcloud", "monitoring", "zerobyte"},
+	"enterprise": {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud", "monitoring", "logging", "zerobyte"},
 }
 
 type Profile struct {
@@ -40,20 +40,29 @@ type Capability struct {
 	Required    bool   `json:"required"`
 	EnabledWhen string `json:"enabledWhen,omitempty"`
 }
+type ClientAccess struct {
+	Gateway   string   `yaml:"requiredGateway" json:"requiredGateway"`
+	NativeSSO string   `yaml:"nativeSSO" json:"nativeSSO"`
+	Notice    string   `yaml:"clientNotice" json:"clientNotice"`
+	Grants    []string `yaml:"grants" json:"grants"`
+	Protocols []string `yaml:"protocols" json:"protocols"`
+}
 type Info struct {
-	ID               string       `json:"id"`
-	Version          string       `json:"version"`
-	License          string       `json:"license"`
-	LicenseClass     LicenseClass `json:"licenseClass"`
-	Edition          string       `json:"edition,omitempty"`
-	Source           string       `json:"source"`
-	Restrictions     []string     `json:"restrictions,omitempty"`
-	Conflicts        []string     `json:"conflicts,omitempty"`
-	AlternativeGroup string       `json:"alternativeGroup,omitempty"`
-	Dependencies     []string     `json:"dependencies,omitempty"`
-	Unresolved       []string     `json:"unresolvedDependencies,omitempty"`
-	Capabilities     []Capability `json:"capabilities,omitempty"`
-	Reason           string       `json:"reason,omitempty"`
+	Authentication   *ClientAccess `json:"authentication,omitempty"`
+	BackupAssets     []string      `json:"backupAssets,omitempty"`
+	ID               string        `json:"id"`
+	Version          string        `json:"version"`
+	License          string        `json:"license"`
+	LicenseClass     LicenseClass  `json:"licenseClass"`
+	Edition          string        `json:"edition,omitempty"`
+	Source           string        `json:"source"`
+	Restrictions     []string      `json:"restrictions,omitempty"`
+	Conflicts        []string      `json:"conflicts,omitempty"`
+	AlternativeGroup string        `json:"alternativeGroup,omitempty"`
+	Dependencies     []string      `json:"dependencies,omitempty"`
+	Unresolved       []string      `json:"unresolvedDependencies,omitempty"`
+	Capabilities     []Capability  `json:"capabilities,omitempty"`
+	Reason           string        `json:"reason,omitempty"`
 }
 
 func Read(root, name string, c *catalog.Catalog) (Profile, error) {
@@ -117,6 +126,10 @@ func Catalog(c *catalog.Catalog) ([]Info, error) {
 					AlternativeGroup string   `yaml:"alternativeGroup"`
 				} `yaml:"metadata"`
 				Spec struct {
+					Authentication *ClientAccess `yaml:"authentication"`
+					Backup         struct {
+						Assets []string `yaml:"assets"`
+					} `yaml:"backup"`
 					Conflicts        []string `yaml:"conflicts"`
 					AlternativeGroup string   `yaml:"alternativeGroup"`
 					Dependencies     []struct {
@@ -131,6 +144,7 @@ func Catalog(c *catalog.Catalog) ([]Info, error) {
 			if yaml.Unmarshal(b, &m) != nil {
 				return nil, fmt.Errorf("invalid metadata for %s", p.ID)
 			}
+			i.Authentication, i.BackupAssets = m.Spec.Authentication, m.Spec.Backup.Assets
 			i.License, i.Edition, i.Restrictions, i.Conflicts, i.AlternativeGroup = m.Metadata.License, m.Metadata.Edition, m.Metadata.Restrictions, append(m.Metadata.Conflicts, m.Spec.Conflicts...), m.Metadata.AlternativeGroup
 			if i.AlternativeGroup == "" {
 				i.AlternativeGroup = m.Spec.AlternativeGroup

@@ -1,0 +1,100 @@
+﻿---
+- name: Validate private administration proxy settings
+  ansible.builtin.assert:
+    that:
+      - adguard_home_admin_proxy_hostname is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*[a-zA-Z0-9]$')
+      - adguard_home_admin_proxy_authentik_host is match('^[a-zA-Z0-9][a-zA-Z0-9.-]*[a-zA-Z0-9]$')
+      - adguard_home_admin_proxy_tls_certificate is match('^/[a-zA-Z0-9_./-]+$')
+      - adguard_home_admin_proxy_tls_key is match('^/[a-zA-Z0-9_./-]+$')
+      - adguard_home_admin_proxy_trusted_ca is match('^/[a-zA-Z0-9_./-]+$')
+      - adguard_home_admin_proxy_allowed_users | length > 0
+      - (adguard_home_admin_proxy_allowed_users | select('match', '^[a-zA-Z0-9_@.-]+$') | list | length) == (adguard_home_admin_proxy_allowed_users | length)
+      - adguard_home_admin_proxy_port | int >= 1024
+      - adguard_home_admin_proxy_port | int <= 65535
+      - adguard_home_admin_proxy_deny_port | int >= 1024
+      - adguard_home_admin_proxy_deny_port | int <= 65535
+      - adguard_home_admin_proxy_port | int != adguard_home_admin_proxy_deny_port | int
+      - adguard_home_admin_proxy_port | int != 3000
+      - adguard_home_admin_proxy_deny_port | int != 3000
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Inspect locally provisioned proxy prerequisites
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: true
+  loop:
+    - /usr/sbin/nginx
+    - /etc/nginx/mime.types
+    - "{{ adguard_home_admin_proxy_tls_certificate }}"
+    - "{{ adguard_home_admin_proxy_tls_key }}"
+    - "{{ adguard_home_admin_proxy_trusted_ca }}"
+  register: adguard_home_proxy_files
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Require locally provisioned proxy prerequisites
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists
+      - item.stat.isreg
+  loop: "{{ adguard_home_proxy_files.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Create unprivileged administration proxy worker
+  ansible.builtin.user:
+    name: adguard-proxy
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Create private administration proxy configuration directory
+  ansible.builtin.file:
+    path: /etc/adguard-admin-proxy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Configure private administration proxy
+  ansible.builtin.template:
+    src: admin-proxy.conf.j2
+    dest: /etc/adguard-admin-proxy/nginx.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: adguard_home_admin_proxy_enabled | bool
+  notify: Restart AdGuard administration proxy
+
+- name: Install administration proxy service
+  ansible.builtin.template:
+    src: admin-proxy.service.j2
+    dest: /etc/systemd/system/adguard-admin-proxy.service
+    owner: root
+    group: root
+    mode: "0644"
+  when: adguard_home_admin_proxy_enabled | bool
+  notify: Restart AdGuard administration proxy
+
+- name: Enable private administration proxy
+  ansible.builtin.systemd:
+    name: adguard-admin-proxy
+    enabled: true
+    state: started
+    daemon_reload: true
+  when: adguard_home_admin_proxy_enabled | bool
+
+- name: Inspect installed services when proxy is disabled
+  ansible.builtin.service_facts:
+  when: not (adguard_home_admin_proxy_enabled | bool)
+
+- name: Disable previously installed administration proxy
+  ansible.builtin.systemd:
+    name: adguard-admin-proxy
+    enabled: false
+    state: stopped
+  when:
+    - not (adguard_home_admin_proxy_enabled | bool)
+    - "'adguard-admin-proxy.service' in ansible_facts.services"

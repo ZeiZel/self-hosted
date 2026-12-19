@@ -1,0 +1,20 @@
+﻿---
+adguard_home_enabled: false
+adguard_home_version: ""
+adguard_home_checksum: ""
+adguard_home_bind_address: ""
+adguard_home_allowed_clients: []
+adguard_home_upstreams: []
+adguard_home_fallback_dns: []
+adguard_home_admin_user: ""
+adguard_home_admin_password_hash: ""
+
+adguard_home_admin_proxy_enabled: false
+adguard_home_admin_proxy_port: 8443
+adguard_home_admin_proxy_deny_port: 18443
+adguard_home_admin_proxy_hostname: ""
+adguard_home_admin_proxy_tls_certificate: ""
+adguard_home_admin_proxy_tls_key: ""
+adguard_home_admin_proxy_trusted_ca: /etc/ssl/certs/ca-certificates.crt
+adguard_home_admin_proxy_authentik_host: ""
+adguard_home_admin_proxy_allowed_users: []
