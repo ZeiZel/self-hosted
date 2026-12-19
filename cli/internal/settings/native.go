@@ -29,6 +29,7 @@ func nativeSettings(root, id string) (*Package, error) {
 		vendors := map[string]vendorTarget{
 			"traefik":      {"traefik", "traefik", "v41.6.1", map[string]string{"": "/resources/"}},
 			"cert-manager": {"jetstack", "cert-manager", "v1.19.1", map[string]string{"": "/resources/"}},
+			"authentik":    {"authentik", "authentik", "2024.12.3", map[string]string{"server-": "/server/resources/", "worker-": "/worker/resources/"}},
 			"gitlab":       {"gitlab", "gitlab", "8.8.2", map[string]string{"webservice-": "/gitlab/webservice/resources/", "sidekiq-": "/gitlab/sidekiq/resources/", "gitaly-": "/gitlab/gitaly/resources/", "shell-": "/gitlab/gitlab-shell/resources/"}},
 			"harbor":       {"harbor", "harbor", "1.16.2", map[string]string{"registry-": "/registry/registry/resources/", "registryController-": "/registry/controller/resources/", "jobservice-": "/jobservice/resources/"}},
 		}
