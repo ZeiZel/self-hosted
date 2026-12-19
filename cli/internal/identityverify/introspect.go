@@ -2,6 +2,7 @@
 package identityverify
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -20,6 +21,22 @@ type Config struct {
 	ClientID         string `json:"clientID"`
 	ClientSecretEnv  string `json:"clientSecretEnv"`
 }
+type principalKey struct{}
+type Principal struct {
+	Issuer  string
+	Subject string
+	Scopes  []string
+}
+
+func FromContext(ctx context.Context) (Principal, bool) {
+	p, ok := ctx.Value(principalKey{}).(Principal)
+	return p, ok
+}
+func HasScope(ctx context.Context, issuer, subject, scope string) bool {
+	p, ok := FromContext(ctx)
+	return ok && p.Issuer == issuer && p.Subject == subject && contains(p.Scopes, scope)
+}
+
 type Verifier struct {
 	config Config
 	client *http.Client
@@ -93,7 +110,7 @@ func (v *Verifier) Wrap(next http.Handler) http.Handler {
 			http.Error(w, "forbidden", 403)
 			return
 		}
-		clone := r.Clone(r.Context())
+		clone := r.Clone(context.WithValue(r.Context(), principalKey{}, Principal{Issuer: claims.Issuer, Subject: claims.Subject, Scopes: strings.Fields(claims.Scope)}))
 		clone.Header = r.Header.Clone()
 		clone.Header.Del("Authorization")
 		clone.Header.Del("X-Authentik-Issuer")
