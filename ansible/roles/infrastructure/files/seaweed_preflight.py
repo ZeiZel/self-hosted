@@ -45,7 +45,7 @@ def main():
             image = container.get("image", "")
             security = container.get("securityContext") or {}
             resources = container.get("resources") or {}
-            if not PINNED.fullmatch(image) or security.get("runAsUser") == 0 or security.get("privileged") is True:
+            if not PINNED.fullmatch(image) or image.rsplit(":", 1)[-1].lower() == "latest" or security.get("runAsUser") == 0 or security.get("privileged") is True:
                 raise ValueError("SeaweedFS workload image or container security is invalid")
             if security.get("allowPrivilegeEscalation") is not False or security.get("readOnlyRootFilesystem") is not True:
                 raise ValueError("SeaweedFS containers require restricted security settings")
