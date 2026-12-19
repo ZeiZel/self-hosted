@@ -84,6 +84,34 @@ chart-base:
         - {name: data, persistentVolumeClaim: {claimName: nextcloud-data}}
         - {name: nginx, configMap: {name: nextcloud-nginx}}
         - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+    - name: cron
+      kind: CronJob
+      schedule: "*/5 * * * *"
+      concurrencyPolicy: Forbid
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: nextcloud
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.db_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-redis_password: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-redis_password: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.redis_password }}{{ end }}'
+      containers:
+        - name: cron
+          image: nextcloud:31.0.14-fpm
+          command: [php, -f, /var/www/html/cron.php]
+          env:
+            - {name: POSTGRES_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: POSTGRES_DB, value: nextcloud}
+            - {name: POSTGRES_USER, value: nextcloud}
+            - {name: POSTGRES_PASSWORD_FILE, value: /vault/secrets/db_password}
+            - {name: REDIS_HOST, value: valkey-primary.db.svc.cluster.local}
+            - {name: REDIS_HOST_PASSWORD_FILE, value: /vault/secrets/redis_password}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: data, mountPath: /var/www/html}, {name: tmp, mountPath: /tmp}]
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: nextcloud-data}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
   services:
     - ports: [{name: http, port: 8080, targetPort: http}]
   pvcs: [{name: data, accessModes: [ReadWriteOnce], size: 50Gi}]
