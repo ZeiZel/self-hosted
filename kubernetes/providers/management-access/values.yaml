@@ -9,6 +9,12 @@ headlampPort: 80
 headlampPodPort: 4466
 apiBridge:
   service: ""
-  port: 8080
+  port: 8443
+  address: ""
+  serverName: ""
+  caSecret: ""
+  clientSecret: ""
 identityEgress: []
 viewers: []
+
+personalBridges: []
