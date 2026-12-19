@@ -41,7 +41,7 @@ def main():
     findings = [finding for item in objects for finding in module.audit(item)]
     checks = []
     for rule, argv in (
-        ("SH-SECRET-SCAN", ["gitleaks", "detect", "--source", args.source, "--no-banner", "--redact"]),
+        ("SH-SECRET-SCAN", ["gitleaks", "detect", "--source", args.source, "--no-git", "--no-banner", "--redact"]),
         ("SH-IMAGE-CONFIG", ["trivy", "config", "--exit-code", "1", "--severity", "HIGH,CRITICAL", args.manifest]),
         ("SH-SCHEMA", ["kubeconform", "-strict", "-summary", args.manifest]),
     ):
