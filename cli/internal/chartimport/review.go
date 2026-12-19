@@ -126,7 +126,9 @@ func Render(ctx context.Context, root, chart, image string) (Report, error) {
 func object(v any) map[string]any { m, _ := v.(map[string]any); return m }
 func list(v any) []any            { a, _ := v.([]any); return a }
 func analyzeRendered(root string, report *Report) error {
-	hasNetwork, hasMonitor := false, false
+	hasMonitor := false
+	var pods []podIdentity
+	var policies []map[string]any
 	err := filepath.WalkDir(root, func(path string, d os.DirEntry, e error) error {
 		if e != nil {
 			return e
@@ -159,6 +161,8 @@ func analyzeRendered(root string, report *Report) error {
 			spec := object(obj["spec"])
 			meta := object(obj["metadata"])
 			switch kind {
+			case "List":
+				report.Blockers = append(report.Blockers, "render individual resources instead of a nested List")
 			case "Secret":
 				report.Blockers = append(report.Blockers, "rendered Kubernetes Secret is prohibited")
 			case "ClusterRole", "ClusterRoleBinding":
@@ -167,7 +171,7 @@ func analyzeRendered(root string, report *Report) error {
 				report.CRDs++
 				report.Risks = append(report.Risks, "chart contains a CRD")
 			case "NetworkPolicy":
-				hasNetwork = true
+				policies = append(policies, obj)
 			case "ServiceMonitor":
 				hasMonitor = true
 			case "PersistentVolumeClaim":
@@ -187,7 +191,7 @@ func analyzeRendered(root string, report *Report) error {
 			case "Pod":
 				report.Workloads++
 				pod = spec
-			case "Deployment", "StatefulSet", "DaemonSet", "Job":
+			case "Deployment", "ReplicaSet", "ReplicationController", "StatefulSet", "DaemonSet", "Job":
 				report.Workloads++
 				pod = object(object(spec["template"])["spec"])
 			case "CronJob":
@@ -197,6 +201,16 @@ func analyzeRendered(root string, report *Report) error {
 			if pod == nil {
 				continue
 			}
+			template := object(spec["template"])
+			if kind == "CronJob" {
+				template = object(object(object(spec["jobTemplate"])["spec"])["template"])
+			}
+			if kind == "Pod" {
+				template = obj
+			}
+			ns, _ := meta["namespace"].(string)
+			name, _ := meta["name"].(string)
+			pods = append(pods, podIdentity{ns, kind + "/" + name, object(object(template["metadata"])["labels"])})
 			for _, key := range []string{"hostNetwork", "hostPID", "hostIPC"} {
 				if pod[key] == true {
 					report.Blockers = append(report.Blockers, "workload requests host namespace access")
@@ -262,9 +276,7 @@ func analyzeRendered(root string, report *Report) error {
 	if err != nil {
 		return err
 	}
-	if report.Workloads > 0 && !hasNetwork {
-		report.Blockers = append(report.Blockers, "no NetworkPolicy was rendered")
-	}
+	checkPolicies(pods, policies, report)
 	if report.Workloads > 0 && !hasMonitor {
 		report.Blockers = append(report.Blockers, "no ServiceMonitor was rendered")
 	}
