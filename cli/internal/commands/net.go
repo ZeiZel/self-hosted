@@ -58,7 +58,7 @@ func newVPNCmd(g *Global) *cobra.Command {
 				return cmd.Run()
 			}}
 	}
-	status := &cobra.Command{Use: "status", Short: "Show VPN status",
+	status := &cobra.Command{Use: "wireguard-status", Short: "Show WireGuard status",
 		RunE: func(c *cobra.Command, _ []string) error {
 			cmd := exec.Command("wg", "show")
 			cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

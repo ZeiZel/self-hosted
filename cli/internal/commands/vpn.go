@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -53,6 +54,49 @@ func addVPNRouting(parent *cobra.Command, g *Global) {
 		}
 		return path, v, nil
 	}
+	cache := func(endpoint string) (string, error) {
+		dir, e := os.UserCacheDir()
+		if e != nil {
+			return "", e
+		}
+		key := fmt.Sprintf("%x", sha256.Sum256([]byte(g.Cluster+"/"+g.Environment+"/"+endpoint)))
+		return filepath.Join(dir, "selfhost", "vpn", key+".json"), nil
+	}
+	status := &cobra.Command{Use: "status", Short: "Show VLESS policy and the latest observation for this proxy", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		_, cfg, e := load()
+		if e != nil {
+			return e
+		}
+		report := map[string]any{"desired": cfg, "exitIP": "unknown", "health": "unobserved", "failurePolicy": "Protected clients must remain blocked if the gateway is unavailable"}
+		if proxy != "" {
+			path, e := cache(proxy)
+			if e != nil {
+				return e
+			}
+			if raw, e := os.ReadFile(path); e == nil {
+				var last struct {
+					ExitIP     string
+					ObservedAt time.Time
+					Health     string
+				}
+				if json.Unmarshal(raw, &last) == nil {
+					report["observedAt"] = last.ObservedAt
+					if net.ParseIP(last.ExitIP) != nil {
+						report["exitIP"] = last.ExitIP
+					}
+					age := time.Since(last.ObservedAt)
+					if age < 0 || age > 15*time.Minute {
+						report["health"] = "stale"
+					} else {
+						report["health"] = last.Health
+					}
+				}
+			}
+		}
+		return printJSON(report)
+	}}
+	status.Flags().StringVar(&proxy, "proxy", "", "Proxy whose most recent observation should be shown")
+	parent.AddCommand(status)
 	for _, change := range []string{"enable", "disable", "kill-switch"} {
 		action := change
 		command := &cobra.Command{Use: action + " RELEASE", Args: cobra.ExactArgs(1), Short: "Stage workload egress policy in desired state", RunE: func(cmd *cobra.Command, args []string) error {
@@ -97,6 +141,9 @@ func addVPNRouting(parent *cobra.Command, g *Global) {
 			}
 			if !compatible {
 				return fmt.Errorf("chart does not support protected proxy routing")
+			}
+			if prior, ok := v.Clients[item.Release]; ok && prior.Namespace != item.Namespace {
+				return fmt.Errorf("another namespace owns this release routing key")
 			}
 			if action == "disable" {
 				if !confirm {
@@ -159,10 +206,24 @@ func addVPNRouting(parent *cobra.Command, g *Global) {
 	for _, verb := range []string{"test", "exit-ip"} {
 		cmd := &cobra.Command{Use: verb, Short: "Observe the exit address through an explicit gateway", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
 			address, e := probeVPN(cmd.Context(), proxy, probe)
+			health := "reachable"
+			if e != nil {
+				health = "unavailable"
+			}
+			report := map[string]any{"exitIP": address, "observedAt": time.Now().UTC(), "via": "proxy", "health": health}
+			if path, err := cache(proxy); err == nil && os.MkdirAll(filepath.Dir(path), 0700) == nil {
+				if file, err := os.CreateTemp(filepath.Dir(path), "probe-*"); err == nil {
+					defer os.Remove(file.Name())
+					err = json.NewEncoder(file).Encode(report)
+					if closeErr := file.Close(); err == nil && closeErr == nil {
+						_ = os.Rename(file.Name(), path)
+					}
+				}
+			}
 			if e != nil {
 				return e
 			}
-			return printJSON(map[string]any{"exitIP": address, "observedAt": time.Now().UTC(), "via": "proxy"})
+			return printJSON(report)
 		}}
 		cmd.Flags().StringVar(&probe, "probe", "", "HTTPS operator-controlled IP echo endpoint")
 		cmd.Flags().StringVar(&proxy, "proxy", "", "HTTP or SOCKS5 proxy URL reachable from the controller")

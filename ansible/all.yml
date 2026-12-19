@@ -192,3 +192,6 @@
 
 - name: Reviewed single-release actions
   ansible.builtin.import_playbook: lifecycle.yml
+
+- name: Opt-in dedicated egress
+  ansible.builtin.import_playbook: egress_gateway.yml

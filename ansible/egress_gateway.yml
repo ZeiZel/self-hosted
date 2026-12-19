@@ -1,0 +1,104 @@
+---
+- name: Manage a dedicated transparent egress gateway
+  hosts: egress_gateways
+  become: true
+  gather_facts: false
+  serial: 1
+  tags: [never, selfhost_transparent_egress]
+  tasks:
+    - name: Require an explicitly routed downstream segment and recovery channel
+      ansible.builtin.assert:
+        that:
+          - selfhost_egress_dedicated | default(false) | bool
+          - selfhost_egress_profile is mapping
+          - selfhost_egress_profile.recoveryConfirmed == true
+          - selfhost_egress_profile.noAlternativeUplink == true
+          - selfhost_egress_profile.scope in ['selected', 'global']
+          - selfhost_egress_profile.scope != 'global' or selfhost_egress_profile.confirmation == 'ROUTE ALL EXTERNAL TRAFFIC'
+          - selfhost_egress_profile.keys() | difference(['interface','profile','scope','sourceCidrs','internalCidrs','podCidrs','serviceCidrs','lanCidrs','controlCidrs','dnsCidrs','vpnDomains','confirmation','noAlternativeUplink','recoveryConfirmed','tunnelAddress','tunnelPort']) | length == 0
+          - selfhost_egress_xray_sha256 is match('^[a-f0-9]{64}$')
+    - name: Require a pinned Xray binary on the appliance
+      ansible.builtin.stat:
+        path: /usr/local/bin/xray
+        checksum_algorithm: sha256
+      register: egress_xray
+      failed_when: egress_xray.stat.checksum | default('') != selfhost_egress_xray_sha256
+    - name: Create the gateway identity
+      ansible.builtin.user:
+        name: selfhost-egress
+        system: true
+        create_home: false
+        shell: /usr/sbin/nologin
+    - name: Prepare the configuration directory
+      ansible.builtin.file:
+        path: /etc/selfhost-egress
+        state: directory
+        owner: root
+        group: selfhost-egress
+        mode: '0750'
+    - name: Copy the reviewed profile
+      ansible.builtin.copy:
+        dest: /etc/selfhost-egress/profile.json
+        content: "{{ selfhost_egress_profile | to_json }}"
+        group: selfhost-egress
+        mode: '0640'
+      register: egress_profile
+    - name: Install gateway routing helper
+      ansible.builtin.copy:
+        src: ../scripts/vpn/transparent.py
+        dest: /etc/selfhost-egress/transparent.py
+        mode: '0755'
+      register: egress_helper
+    - name: Persist the network guard independently of Xray
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/selfhost-egress-guard.service
+        mode: '0644'
+        content: |
+          [Unit]
+          DefaultDependencies=no
+          After=local-fs.target systemd-modules-load.service nftables.service
+          Before=network-pre.target
+          Wants=network-pre.target
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/bin/python3 /etc/selfhost-egress/transparent.py install
+          [Install]
+          WantedBy=multi-user.target
+      register: egress_guard
+    - name: Install Xray service with only transparent socket capability
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/selfhost-egress.service
+        mode: '0644'
+        content: |
+          [Unit]
+          Requires=selfhost-egress-guard.service
+          After=selfhost-egress-guard.service network-online.target vault-agent.service
+          [Service]
+          User=selfhost-egress
+          RuntimeDirectory=selfhost-egress
+          RuntimeDirectoryMode=0700
+          ExecStartPre=/usr/bin/python3 /etc/selfhost-egress/transparent.py configure
+          ExecStart=/usr/local/bin/xray run -config /run/selfhost-egress/config.json
+          AmbientCapabilities=CAP_NET_RAW
+          CapabilityBoundingSet=CAP_NET_RAW
+          ProtectSystem=strict
+          ProtectHome=true
+          PrivateTmp=true
+          NoNewPrivileges=true
+          Restart=on-failure
+          RestartSec=10
+          [Install]
+          WantedBy=multi-user.target
+      register: egress_unit
+    - name: Enforce routing before starting Xray
+      ansible.builtin.systemd_service:
+        name: selfhost-egress-guard
+        daemon_reload: true
+        enabled: true
+        state: "{{ 'restarted' if egress_guard.changed or egress_profile.changed or egress_helper.changed else 'started' }}"
+    - name: Start the gateway
+      ansible.builtin.systemd_service:
+        name: selfhost-egress
+        enabled: true
+        state: "{{ 'restarted' if egress_unit.changed or egress_profile.changed or egress_helper.changed else 'started' }}"
