@@ -170,7 +170,11 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				return fmt.Errorf("no catalog chart for %s", release.ID)
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
-			if len(i.Settings) > 0 || i.Replicas != nil || i.Profile != "" || len(release.DisableBundled) > 0 {
+			overrides, err := settings.ProfileValues(p.Root, i.Profile, i.PackageRef)
+			if err != nil {
+				return err
+			}
+			if len(i.Settings) > 0 || i.Replicas != nil || len(overrides) != 0 || len(release.DisableBundled) > 0 {
 				overlay, e := deploymentValues(p.Root, i, release.DisableBundled)
 				if e != nil {
 					return fmt.Errorf("%s: %w", release.ID, e)
