@@ -14,6 +14,7 @@
 {{- end }}
 {{- $name := include "chart-base.childname" (list $top $w.name) }}
 {{- $kind := $w.kind | default "Deployment" }}
+{{- $annotations := mergeOverwrite (deepCopy ($w.podAnnotations | default dict)) ($top.Values.workloadPodAnnotations | default dict) }}
 ---
 apiVersion: {{ if eq $kind "CronJob" }}batch/v1{{ else if eq $kind "Job" }}batch/v1{{ else if eq $kind "DaemonSet" }}apps/v1{{ else }}apps/v1{{ end }}
 kind: {{ $kind }}
@@ -39,7 +40,7 @@ spec:
         metadata:
           labels:
             {{- include "chart-base.workloadSelectorLabels" (dict "top" $top "w" $w) | nindent 12 }}
-          {{- with $w.podAnnotations }}
+          {{- with $annotations }}
           annotations:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -53,7 +54,7 @@ spec:
     metadata:
       labels:
         {{- include "chart-base.workloadSelectorLabels" (dict "top" $top "w" $w) | nindent 8 }}
-      {{- with $w.podAnnotations }}
+      {{- with $annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}
@@ -80,7 +81,7 @@ spec:
         {{- with $w.podLabels }}
         {{- toYaml . | nindent 8 }}
         {{- end }}
-      {{- with $w.podAnnotations }}
+      {{- with $annotations }}
       annotations:
         {{- toYaml . | nindent 8 }}
       {{- end }}

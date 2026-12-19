@@ -46,6 +46,7 @@ securityContext:
 #   volumes: []
 #   volumeClaimTemplates: [] # StatefulSet only
 workloads: []
+workloadPodAnnotations: {}
 
 # Standalone Services (each may select a workload component via `component`).
 # - name: ""                 # suffix (omit for the main service)
