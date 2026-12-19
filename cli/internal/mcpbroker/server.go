@@ -7,9 +7,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"strings"
 	"time"
+
+	"github.com/ZeiZel/self-hosted/cli/internal/delegation"
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 )
 
 type Tool struct {
@@ -18,19 +20,22 @@ type Tool struct {
 	ReadOnly bool   `json:"readOnly"`
 }
 type Connection struct {
-	Identity Identity `json:"identity"`
-	Audience string   `json:"audience"`
-	URL      string   `json:"url"`
-	TokenEnv string   `json:"tokenEnv"`
-	Tools    []Tool   `json:"tools"`
+	Identity         Identity `json:"identity"`
+	Audience         string   `json:"audience"`
+	URL              string   `json:"url"`
+	CredentialTarget string   `json:"credentialTarget"`
+	Tools            []Tool   `json:"tools"`
 }
 type Config struct {
-	Socket      string       `json:"socket"`
-	Database    string       `json:"database"`
-	Grants      []Grant      `json:"grants"`
-	Connections []Connection `json:"connections"`
+	Authentication identityverify.Config `json:"authentication"`
+	Vault          delegation.Config     `json:"vault"`
+	Socket         string                `json:"socket"`
+	Database       string                `json:"database"`
+	Grants         []Grant               `json:"grants"`
+	Connections    []Connection          `json:"connections"`
 }
 type Server struct {
+	vault       *delegation.Vault
 	broker      *Broker
 	connections []Connection
 	client      *http.Client
@@ -40,19 +45,17 @@ func NewServer(cfg Config) (*Server, error) {
 	if len(cfg.Connections) == 0 {
 		return nil, errors.New("personal connections are required")
 	}
-	used := map[string]Identity{}
+	vault, err := delegation.New(cfg.Vault)
+	if err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	for _, c := range cfg.Connections {
 		u, err := url.Parse(c.URL)
 		key := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Audience
-		token := os.Getenv(c.TokenEnv)
-		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || token == "" || seen[key] {
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || seen[key] {
 			return nil, errors.New("invalid personal connection")
 		}
-		if owner, ok := used[token]; ok && owner != c.Identity {
-			return nil, errors.New("service credentials must not be shared between identities")
-		}
-		used[token] = c.Identity
 		seen[key] = true
 		names := map[string]bool{}
 		for _, tool := range c.Tools {
@@ -66,7 +69,7 @@ func NewServer(cfg Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Server{vault: vault, broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (s *Server) Close() error { return s.broker.Close() }
 func header(h http.Header, name string) string {
@@ -182,8 +185,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	token := os.Getenv(connection.TokenEnv)
-	if token == "" {
+	token, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, connection.CredentialTarget, audience)
+	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
 	}
