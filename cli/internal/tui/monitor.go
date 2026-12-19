@@ -123,13 +123,16 @@ type model struct {
 	cl   *cluster.Client
 	opts Options
 
-	w, h       int
-	summary    cluster.ClusterSummary
-	nodes      []cluster.NodeMetrics
-	svcs       []cluster.ServiceMetrics
-	alerts     []cluster.Alert
-	err        error
-	lastUpdate time.Time
+	w, h             int
+	summary          cluster.ClusterSummary
+	nodes            []cluster.NodeMetrics
+	svcs             []cluster.ServiceMetrics
+	alerts           []cluster.Alert
+	err              error
+	lastUpdate       time.Time
+	fetching         bool
+	detailUID        string
+	detailGeneration [3]uint64
 
 	focus    int
 	sel      [panelCount]int
@@ -166,7 +169,7 @@ func newModel(cl *cluster.Client, opts Options) *model {
 	}
 }
 
-func (m *model) Init() tea.Cmd { return tea.Batch(m.fetch(), m.tick()) }
+func (m *model) Init() tea.Cmd { m.fetching = true; return tea.Batch(m.fetch(), m.tick()) }
 
 func (m *model) tick() tea.Cmd {
 	return tea.Tick(time.Duration(m.opts.RefreshInterval)*time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
@@ -187,17 +190,30 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 	case tickMsg:
+		if m.fetching {
+			return m, m.tick()
+		}
+		m.fetching = true
 		return m, tea.Batch(m.fetch(), m.tick())
 	case dataMsg:
+		m.fetching = false
+		selected, hadSelection := m.selectedService()
 		m.err = msg.err
 		if msg.err == nil {
 			m.summary, m.nodes, m.svcs, m.alerts = msg.summary, msg.nodes, msg.svcs, msg.alerts
 			m.lastUpdate = time.Now()
-			m.cpuSpark.Push(float64(m.summary.CPU.Percent))
-			m.memSpark.Push(float64(m.summary.Memory.Percent))
+			if m.summary.CPU.TotalKnown && m.summary.CPU.UsageKnown {
+				m.cpuSpark.Push(float64(m.summary.CPU.Percent))
+			}
+			if m.summary.Memory.TotalKnown && m.summary.Memory.UsageKnown {
+				m.memSpark.Push(float64(m.summary.Memory.Percent))
+			}
 			m.cpuSpark.Draw()
 			m.memSpark.Draw()
 			for _, n := range m.nodes {
+				if !n.CPU.TotalKnown || !n.CPU.UsageKnown {
+					continue
+				}
 				h := append(m.cpuHist[n.Name], float64(n.CPU.Percent))
 				if len(h) > 60 {
 					h = h[len(h)-60:]
@@ -205,6 +221,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.cpuHist[n.Name] = h
 			}
 			m.clampSelections()
+			if hadSelection && selected.UID != "" {
+				m.sel[panelServices] = -1
+				for i, s := range m.filteredServices() {
+					if s.UID == selected.UID {
+						m.sel[panelServices] = i
+						break
+					}
+				}
+			}
 		}
 	case detailDataMsg:
 		m.applyDetailData(msg)
@@ -224,11 +249,12 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.searching = false
 		case "backspace":
 			if len(m.query) > 0 {
-				m.query = m.query[:len(m.query)-1]
+				runes := []rune(m.query)
+				m.query = string(runes[:len(runes)-1])
 			}
 		default:
-			if len(msg.String()) == 1 {
-				m.query += msg.String()
+			if len(msg.Runes) > 0 {
+				m.query += string(msg.Runes)
 			}
 		}
 		return m, nil
@@ -243,6 +269,10 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "q", "ctrl+c":
 		return m, tea.Quit
 	case "r":
+		if m.fetching {
+			return m, nil
+		}
+		m.fetching = true
 		return m, m.fetch()
 	case "?":
 		m.showHelp = !m.showHelp
@@ -268,10 +298,26 @@ func (m *model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.clampSelections()
 	case "g":
 		if m.focus == panelServices {
+			selected, ok := m.selectedService()
 			m.grouping = (m.grouping + 1) % 4
+			if ok {
+				m.sel[panelServices] = -1
+				for i, s := range m.filteredServices() {
+					if s.UID != "" && s.UID == selected.UID {
+						m.sel[panelServices] = i
+						break
+					}
+				}
+			}
 		}
 	case "enter":
-		m.expanded = !m.expanded
+		if m.focus == panelServices {
+			if len(m.filteredServices()) > 0 {
+				m.openDetail()
+			}
+		} else {
+			m.expanded = !m.expanded
+		}
 	case "d":
 		if m.focus == panelServices && len(m.filteredServices()) > 0 {
 			m.openDetail()
@@ -292,9 +338,14 @@ func (m *model) View() string {
 		fmt.Sprintf(" %s  [tab] focus  [enter] expand  [/] search  [g] group  [d] detail  [?] help  [q] quit",
 			m.lastUpdate.Format("15:04:05")))
 
+	if m.cl.Mock {
+		header += dimSty.Render(" [mock]")
+	}
+	if m.err != nil && m.lastUpdate.IsZero() {
+		return header + "\n\n" + critSty.Render("observation unavailable: "+m.err.Error()) + dimSty.Render("\n\ntry: selfhost monitor --mock")
+	}
 	if m.err != nil {
-		return header + "\n\n" + critSty.Render("cluster unreachable: "+m.err.Error()) +
-			dimSty.Render("\n\ntry: selfhost monitor --mock")
+		header += critSty.Render(" [stale: " + m.err.Error() + "]")
 	}
 	if m.showHelp {
 		return header + "\n\n" + m.helpView()
@@ -340,8 +391,14 @@ func (m *model) nodesBody() string {
 	var b strings.Builder
 	b.WriteString(titleSty.Render("Nodes") + "\n")
 	for i, n := range m.nodes {
-		line := fmt.Sprintf("%s %-14s %3d%%cpu %3d%%mem %s", healthStyle(n.Health).Render("●"),
-			trunc(n.Name, 14), n.CPU.Percent, n.Memory.Percent, miniSpark(m.cpuHist[n.Name]))
+		cpu, mem := "unknown", "unknown"
+		if n.CPU.TotalKnown && n.CPU.UsageKnown {
+			cpu = fmt.Sprintf("%d%%", n.CPU.Percent)
+		}
+		if n.Memory.TotalKnown && n.Memory.UsageKnown {
+			mem = fmt.Sprintf("%d%%", n.Memory.Percent)
+		}
+		line := fmt.Sprintf("%s %-14s %scpu %smem %s", healthStyle(n.Health).Render("?"), trunc(n.Name, 14), cpu, mem, miniSpark(m.cpuHist[n.Name]))
 		if m.focus == panelNodes && i == m.sel[panelNodes] {
 			line = selSty.Render("›" + line)
 		} else {
@@ -354,13 +411,14 @@ func (m *model) nodesBody() string {
 
 func (m *model) summaryBody() string {
 	s := m.summary
-	return fmt.Sprintf("%s\nNodes:  %d  %s%d %s%d %s%d\nPods:   %d run %d pend %d fail\nCPU:    %s / %s  %d%%\n%s\nMemory: %s / %s  %d%%\n%s\nNamespaces: %d",
-		titleSty.Render("Cluster Summary"),
-		s.Nodes.Total, okSty.Render("✓"), s.Nodes.Healthy, warnSty.Render("!"), s.Nodes.Warning, critSty.Render("✗"), s.Nodes.Critical,
-		s.Pods.Running, s.Pods.Pending, s.Pods.Failed,
-		cluster.FormatCPU(s.CPU.Used), cluster.FormatCPU(s.CPU.Total), s.CPU.Percent, m.cpuSpark.View(),
-		cluster.FormatBytes(s.Memory.Used), cluster.FormatBytes(s.Memory.Total), s.Memory.Percent, m.memSpark.View(),
-		s.Namespaces)
+	cpu, mem := "unknown", "unknown"
+	if s.CPU.TotalKnown && s.CPU.UsageKnown {
+		cpu = fmt.Sprintf("%s / %s  %d%%", cluster.FormatCPU(s.CPU.Used), cluster.FormatCPU(s.CPU.Total), s.CPU.Percent)
+	}
+	if s.Memory.TotalKnown && s.Memory.UsageKnown {
+		mem = fmt.Sprintf("%s / %s  %d%%", cluster.FormatBytes(s.Memory.Used), cluster.FormatBytes(s.Memory.Total), s.Memory.Percent)
+	}
+	return fmt.Sprintf("%s\nNodes: %d healthy:%d warning:%d critical:%d\nPods: %d run %d pend %d fail\nCPU: %s\n%s\nMemory: %s\n%s\nNamespaces: %d", titleSty.Render("Cluster Summary"), s.Nodes.Total, s.Nodes.Healthy, s.Nodes.Warning, s.Nodes.Critical, s.Pods.Running, s.Pods.Pending, s.Pods.Failed, cpu, m.cpuSpark.View(), mem, m.memSpark.View(), s.Namespaces)
 }
 
 func (m *model) servicesBody() string {
@@ -458,6 +516,26 @@ func (m *model) filteredServices() []cluster.ServiceMetrics {
 		}
 		out = append(out, s)
 	}
+	if m.grouping > 0 {
+		sort.SliceStable(out, func(i, j int) bool {
+			key := func(s cluster.ServiceMetrics) string {
+				switch m.grouping {
+				case 1:
+					return s.Namespace
+				case 2:
+					return s.Node
+				case 3:
+					return string(s.Status)
+				}
+				return ""
+			}
+			a, b := key(out[i]), key(out[j])
+			if a == b {
+				return out[i].Namespace+"/"+out[i].PodName < out[j].Namespace+"/"+out[j].PodName
+			}
+			return a < b
+		})
+	}
 	return out
 }
 
@@ -467,7 +545,7 @@ func (m *model) clampSelections() {
 		if m.sel[p] >= counts[p] && counts[p] > 0 {
 			m.sel[p] = counts[p] - 1
 		}
-		if m.sel[p] < 0 {
+		if m.sel[p] < 0 && p != panelServices {
 			m.sel[p] = 0
 		}
 	}

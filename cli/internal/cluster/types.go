@@ -4,6 +4,7 @@
 package cluster
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"regexp"
@@ -37,9 +38,26 @@ const (
 
 // Resource is a generic total/used triple.
 type Resource struct {
-	Total   float64 `json:"total"`
-	Used    float64 `json:"used"`
-	Percent int     `json:"percent"`
+	TotalKnown bool    `json:"-"`
+	UsageKnown bool    `json:"-"`
+	Total      float64 `json:"total"`
+	Used       float64 `json:"used"`
+	Percent    int     `json:"percent"`
+}
+
+// MarshalJSON retains missing measurements as null instead of inventing zero.
+func (r Resource) MarshalJSON() ([]byte, error) {
+	var total, used, percent any
+	if r.TotalKnown {
+		total = r.Total
+	}
+	if r.UsageKnown {
+		used = r.Used
+	}
+	if r.TotalKnown && r.UsageKnown {
+		percent = r.Percent
+	}
+	return json.Marshal(map[string]any{"total": total, "used": used, "percent": percent})
 }
 
 // PodCounts groups pod counts by phase.
@@ -80,6 +98,9 @@ type Replicas struct {
 
 // ServiceMetrics is per-workload metrics.
 type ServiceMetrics struct {
+	UID         string     `json:"uid"`
+	PodName     string     `json:"podName"`
+	Kind        string     `json:"kind"`
 	Name        string     `json:"name"`
 	Namespace   string     `json:"namespace"`
 	Node        string     `json:"node"`
@@ -95,9 +116,26 @@ type ServiceMetrics struct {
 
 // ResourceRL is requested/limit/used for a workload.
 type ResourceRL struct {
-	Requested float64 `json:"requested"`
-	Limit     float64 `json:"limit"`
-	Used      float64 `json:"used"`
+	RequestedKnown bool    `json:"-"`
+	LimitKnown     bool    `json:"-"`
+	UsageKnown     bool    `json:"-"`
+	Requested      float64 `json:"requested"`
+	Limit          float64 `json:"limit"`
+	Used           float64 `json:"used"`
+}
+
+func (r ResourceRL) MarshalJSON() ([]byte, error) {
+	var requested, limit, used any
+	if r.RequestedKnown {
+		requested = r.Requested
+	}
+	if r.LimitKnown {
+		limit = r.Limit
+	}
+	if r.UsageKnown {
+		used = r.Used
+	}
+	return json.Marshal(map[string]any{"requested": requested, "limit": limit, "used": used})
 }
 
 // ClusterSummary aggregates cluster-wide metrics.
