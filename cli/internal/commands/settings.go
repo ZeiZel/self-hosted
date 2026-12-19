@@ -147,6 +147,7 @@ func settingsCmd(g *Global) *cobra.Command {
 		}}
 		root.AddCommand(cmd)
 	}
+	root.AddCommand(automaticSettings(g))
 	root.AddCommand(settingsEditorCommands(g)...)
 	return root
 }

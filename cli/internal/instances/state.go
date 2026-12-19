@@ -14,7 +14,19 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
+type Optimization struct {
+	Enabled            bool     `yaml:"enabled" json:"enabled"`
+	Locked             []string `yaml:"locked,omitempty" json:"locked,omitempty"`
+	CooldownHours      int      `yaml:"cooldownHours" json:"cooldownHours"`
+	LastChange         string   `yaml:"lastChange,omitempty" json:"lastChange,omitempty"`
+	MaxIncreasePercent int64    `yaml:"maxIncreasePercent" json:"maxIncreasePercent"`
+	MaxMemoryBytes     int64    `yaml:"maxMemoryBytes" json:"maxMemoryBytes"`
+	MaxMilliCPU        int64    `yaml:"maxMilliCPU" json:"maxMilliCPU"`
+}
 type Instance struct {
+	LicenseApproval string        `yaml:"licenseApproval,omitempty" json:"licenseApproval,omitempty"`
+	Optimization    *Optimization `yaml:"optimization,omitempty" json:"optimization,omitempty"`
+
 	Cluster         string            `yaml:"cluster" json:"cluster"`
 	Environment     string            `yaml:"environment" json:"environment"`
 	Namespace       string            `yaml:"namespace" json:"namespace"`

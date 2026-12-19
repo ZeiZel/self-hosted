@@ -119,47 +119,16 @@ func newValidateCmd(g *Global) *cobra.Command {
 }
 
 func newPlanCmd(g *Global) *cobra.Command {
-	var asJSON bool
-	cmd := &cobra.Command{
-		Use:   "plan",
-		Short: "Preview service placement across nodes",
-		RunE: func(c *cobra.Command, _ []string) error {
-			d, err := openDB()
-			if err != nil {
-				return err
-			}
-			defer d.Close()
-			machines, err := d.ListMachines()
-			if err != nil {
-				return err
-			}
-			state, _, err := desired(g)
-			if err != nil {
-				return err
-			}
-			enabled := []string{}
-			for _, item := range state.Instances {
-				if item.Cluster == g.Cluster && item.Enabled {
-					enabled = append(enabled, item.Release)
-				}
-			}
-			plan := map[string]any{
-				"nodes":    len(machines),
-				"services": len(enabled),
-				"strategy": "bin-packing",
-			}
-			if asJSON {
-				return printJSON(plan)
-			}
-			ui.Header("Deployment Plan")
-			ui.Info("%d nodes, %d enabled services (bin-packing placement)", len(machines), len(enabled))
-			if len(machines) == 0 {
-				ui.Warn("add machines with 'selfhost inventory add' to compute placement")
-			}
-			return nil
-		},
-	}
-	cmd.Flags().BoolVar(&asJSON, "json", false, "Output as JSON")
+	opts := placementInput{}
+	cmd := &cobra.Command{Use: "plan", Short: "Simulate placement or inspect the dependency graph", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+		if opts.File != "" || opts.Add != "" || opts.Remove != "" || opts.Upgrade != "" || opts.Policy != "" || cmd.Flags().Changed("strategy") {
+			return opts.preview()
+		}
+		graph := dependenciesCmd(g)
+		return graph.RunE(cmd, args)
+	}}
+	opts.flags(cmd)
+	cmd.Flags().Bool("json", true, "Output JSON")
 	return cmd
 }
 

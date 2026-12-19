@@ -74,7 +74,7 @@ func (a *control) fields(i instances.Instance, p *settings.Package) []Field {
 				continue
 			}
 			typ, _ := h["type"].(string)
-			locked := ext["locked"] == true || h["readOnly"] == true
+			locked := ext["locked"] == true || h["readOnly"] == true || i.Optimization != nil && slices.Contains(i.Optimization.Locked, key)
 			for _, policy := range a.InstancePolicies {
 				if policy.Instance == instanceID(i) && slices.Contains(policy.Locked, key) {
 					locked = true
