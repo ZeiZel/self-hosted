@@ -1,0 +1,30 @@
+---
+- name: Observe releases without changing cluster state
+  hosts: localhost
+  connection: local
+  gather_facts: true
+  gather_subset: ["!all", "!min", date_time]
+  tags: [never, selfhost_observe]
+  tasks:
+    - name: Require explicit observation context
+      ansible.builtin.assert:
+        that:
+          - selfhost_observe_cluster is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+          - selfhost_observe_environment is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+          - selfhost_observe_context | length > 0
+          - selfhost_observe_kubeconfig | length > 0
+          - selfhost_observe_output | length > 0
+      no_log: true
+    - name: Collect Helm release state
+      ansible.builtin.command:
+        argv: [helm, list, --all, --all-namespaces, --output, json, --kubeconfig, '{{ selfhost_observe_kubeconfig }}', --kube-context, '{{ selfhost_observe_context }}']
+      register: observed_releases
+      changed_when: false
+      check_mode: false
+      no_log: true
+    - name: Store private release observation
+      ansible.builtin.copy:
+        dest: '{{ selfhost_observe_output }}'
+        mode: '0600'
+        content: "{{ {'cluster': selfhost_observe_cluster, 'environment': selfhost_observe_environment, 'context': selfhost_observe_context, 'observedAt': ansible_date_time.iso8601, 'releases': observed_releases.stdout | from_json} | to_nice_json }}"
+      no_log: true
