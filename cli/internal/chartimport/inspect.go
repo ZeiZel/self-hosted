@@ -2,6 +2,7 @@
 package chartimport
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -15,12 +16,28 @@ import (
 )
 
 type Report struct {
-	Name      string   `json:"name"`
-	Version   string   `json:"version"`
-	Files     int      `json:"files"`
-	Templates []string `json:"templates"`
-	Blockers  []string `json:"blockers"`
-	Risks     []string `json:"risks"`
+	Name            string               `json:"name"`
+	Version         string               `json:"version"`
+	AppVersion      string               `json:"appVersion,omitempty"`
+	Dependencies    []string             `json:"dependencies,omitempty"`
+	HasValues       bool                 `json:"hasValues"`
+	HasValuesSchema bool                 `json:"hasValuesSchema"`
+	HasLockfile     bool                 `json:"hasLockfile"`
+	Files           int                  `json:"files"`
+	Templates       []string             `json:"templates"`
+	Blockers        []string             `json:"blockers"`
+	Risks           []string             `json:"risks"`
+	Digest          string               `json:"digest,omitempty"`
+	Rendered        bool                 `json:"rendered"`
+	Approved        bool                 `json:"approved"`
+	Workloads       int                  `json:"workloads"`
+	Images          []string             `json:"images,omitempty"`
+	PVCs            int                  `json:"pvcs"`
+	Ports           int                  `json:"ports"`
+	RBAC            int                  `json:"rbac"`
+	CRDs            int                  `json:"crds"`
+	Hooks           int                  `json:"hooks"`
+	Resources       []ContainerResources `json:"resources,omitempty"`
 }
 
 func Inspect(dir string) (Report, error) {
@@ -40,7 +57,15 @@ func Inspect(dir string) (Report, error) {
 	if !info.IsDir() {
 		return r, fmt.Errorf("chart must be a directory")
 	}
-	b, e := os.ReadFile(filepath.Join(root, "Chart.yaml"))
+	chartPath := filepath.Join(root, "Chart.yaml")
+	chartInfo, e := os.Lstat(chartPath)
+	if e != nil {
+		return r, e
+	}
+	if !chartInfo.Mode().IsRegular() || chartInfo.Size() > 1<<20 {
+		return r, fmt.Errorf("invalid chart metadata file")
+	}
+	b, e := os.ReadFile(chartPath)
 	if e != nil {
 		return r, e
 	}
@@ -48,14 +73,24 @@ func Inspect(dir string) (Report, error) {
 		return r, fmt.Errorf("chart metadata exceeds size limit")
 	}
 	var chart struct {
-		Name    string `yaml:"name"`
-		Version string `yaml:"version"`
-		Type    string `yaml:"type"`
+		Name         string `yaml:"name"`
+		Version      string `yaml:"version"`
+		Type         string `yaml:"type"`
+		AppVersion   string `yaml:"appVersion"`
+		Dependencies []struct {
+			Name    string `yaml:"name"`
+			Version string `yaml:"version"`
+		} `yaml:"dependencies"`
 	}
 	if e = yaml.Unmarshal(b, &chart); e != nil || chart.Name == "" || chart.Version == "" {
 		return r, fmt.Errorf("invalid Chart.yaml")
 	}
-	r.Name, r.Version = chart.Name, chart.Version
+	r.Name, r.Version, r.AppVersion = chart.Name, chart.Version, chart.AppVersion
+	for _, dependency := range chart.Dependencies {
+		if chartName.MatchString(dependency.Name) && len(dependency.Version) < 128 {
+			r.Dependencies = append(r.Dependencies, dependency.Name+"@"+dependency.Version)
+		}
+	}
 	var total int64
 	e = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -84,6 +119,17 @@ func Inspect(dir string) (Report, error) {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
+		switch rel {
+		case "values.yaml":
+			r.HasValues = true
+		case "values.schema.json", "settings.schema.json":
+			r.HasValuesSchema = true
+		case "Chart.lock":
+			r.HasLockfile = true
+		}
+		if strings.HasSuffix(strings.ToLower(rel), ".gotmpl") {
+			r.Blockers = append(r.Blockers, "chart contains a forbidden gotmpl file")
+		}
 		if strings.HasPrefix(rel, "templates/") {
 			r.Templates = append(r.Templates, rel)
 			if info.Size() <= 2<<20 {
@@ -133,10 +179,20 @@ func Inspect(dir string) (Report, error) {
 var chartName = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
 
 // Register copies reviewed chart files into a new catalog package without rendering.
-func Register(repository, source string, reviewed bool) (string, error) {
-	report, e := Inspect(source)
+func Register(repository, source string, report Report, reviewed bool) (string, error) {
+	current, e := Inspect(source)
 	if e != nil {
 		return "", e
+	}
+	digest, e := SourceDigest(source)
+	if e != nil {
+		return "", e
+	}
+	if !report.Rendered || report.Digest != digest || report.Name != current.Name || report.Version != current.Version {
+		return "", fmt.Errorf("fresh isolated review is required")
+	}
+	if len(current.Blockers) > 0 {
+		return "", fmt.Errorf("chart has unresolved security blockers")
 	}
 	if len(report.Blockers) > 0 {
 		return "", fmt.Errorf("chart has unresolved security blockers")
@@ -178,7 +234,7 @@ func Register(repository, source string, reviewed bool) (string, error) {
 		if err != nil {
 			return err
 		}
-		if rel == "selfhost.yaml" {
+		if rel == "selfhost.yaml" || rel == ".selfhost-review.json" {
 			return fmt.Errorf("chart already contains a descriptor")
 		}
 		target := filepath.Join(tmp, rel)
@@ -218,8 +274,9 @@ func Register(repository, source string, reviewed bool) (string, error) {
 		APIVersion string `yaml:"apiVersion"`
 		Kind       string `yaml:"kind"`
 		Metadata   struct {
-			Name    string `yaml:"name"`
-			Version string `yaml:"version"`
+			Name     string `yaml:"name"`
+			Version  string `yaml:"version"`
+			Imported bool   `yaml:"imported"`
 		} `yaml:"metadata"`
 		Spec struct {
 			Level  string `yaml:"level"`
@@ -230,12 +287,28 @@ func Register(repository, source string, reviewed bool) (string, error) {
 		} `yaml:"spec"`
 	}{APIVersion: "selfhost.io/v1alpha1", Kind: "Application"}
 	manifest.Metadata.Name, manifest.Metadata.Version = report.Name, report.Version
+	manifest.Metadata.Imported = true
 	manifest.Spec.Level, manifest.Spec.Source.Type, manifest.Spec.Source.Path = "Basic", "local", "."
 	data, e := yaml.Marshal(manifest)
 	if e != nil {
 		return "", e
 	}
 	if e = os.WriteFile(filepath.Join(tmp, "selfhost.yaml"), data, 0644); e != nil {
+		return "", e
+	}
+	copied, e := SourceDigest(tmp)
+	if e != nil {
+		return "", e
+	}
+	if copied != report.Digest {
+		return "", fmt.Errorf("chart changed during registration")
+	}
+	report.Approved = reviewed
+	encoded, e := json.MarshalIndent(report, "", "  ")
+	if e != nil {
+		return "", e
+	}
+	if e = os.WriteFile(filepath.Join(tmp, ".selfhost-review.json"), encoded, 0600); e != nil {
 		return "", e
 	}
 	if e = os.Rename(tmp, dest); e != nil {

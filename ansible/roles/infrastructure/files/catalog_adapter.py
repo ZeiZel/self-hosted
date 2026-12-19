@@ -7,6 +7,7 @@ import re
 import tempfile
 from pathlib import Path
 import yaml
+from chart_review import verify_chart_review
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -43,6 +44,8 @@ def main():
             raise ValueError("Invalid or duplicated package name")
         if name not in selected:
             continue
+        if metadata.get("imported") is True:
+            verify_chart_review(manifest.parent)
         if not manifest.resolve().is_relative_to(catalog.resolve()):
             raise ValueError("Catalog link escapes the package directory")
         origin = metadata.get("legacyOrigin")

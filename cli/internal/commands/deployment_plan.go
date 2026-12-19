@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/chartimport"
 	"github.com/ZeiZel/self-hosted/cli/internal/dependencies"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/settings"
@@ -116,8 +117,24 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			if !ok || i.Release != release.Package {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
 			}
-			if _, err := os.Stat(filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")); err == nil {
+			descriptor := filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")
+			if data, err := os.ReadFile(descriptor); err == nil {
 				catalogRequired = true
+				var manifest struct {
+					Metadata struct {
+						Imported bool `yaml:"imported"`
+					} `yaml:"metadata"`
+				}
+				if yaml.Unmarshal(data, &manifest) != nil {
+					return fmt.Errorf("invalid catalog descriptor for %s", i.PackageRef)
+				}
+				if manifest.Metadata.Imported {
+					if err = chartimport.VerifyReview(filepath.Dir(descriptor)); err != nil {
+						return fmt.Errorf("%s: %w", i.PackageRef, err)
+					}
+				}
+			} else if !os.IsNotExist(err) {
+				return err
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
 			if len(i.Settings) > 0 || i.Replicas != nil {

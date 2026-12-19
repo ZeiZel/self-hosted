@@ -1,0 +1,58 @@
+---
+- name: Render a chart for review without cluster access
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars:
+    review_sandbox:
+      - docker
+      - run
+      - --rm
+      - --pull=never
+      - --network=none
+      - --read-only
+      - --cap-drop=ALL
+      - --security-opt=no-new-privileges
+      - --memory=256m
+      - --cpus=1
+      - --pids-limit=64
+      - --user=65534:65534
+      - --tmpfs=/tmp:rw,noexec,nosuid,size=32m
+      - --mount=type=volume,source={{ selfhost_review_volume }},target=/work
+  tasks:
+    - name: Validate sandbox inputs
+      ansible.builtin.assert:
+        that:
+          - selfhost_review_image is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
+          - selfhost_review_volume is match('^selfhost-review-[a-z0-9-]+$')
+          - selfhost_review_chart is match('^/[^,\n]+$')
+          - selfhost_review_output is match('^/[^,\n]+$')
+      no_log: true
+    - name: Render and export bounded manifests
+      block:
+        - name: Create bounded temporary volume
+          ansible.builtin.command:
+            argv: [docker, volume, create, --driver, local, --opt, type=tmpfs, --opt, device=tmpfs, --opt, 'o=size=110m,uid=65534,gid=65534,mode=0700', '{{ selfhost_review_volume }}']
+          changed_when: false
+          no_log: true
+        - name: Render locally without plugins or hooks
+          ansible.builtin.command:
+            argv: "{{ review_sandbox + ['--ulimit=fsize=10485760:10485760', '--env=HELM_PLUGINS=/tmp/empty-plugins', '--env=HELM_CONFIG_HOME=/tmp/helm', '--env=HELM_CACHE_HOME=/tmp/cache', '--env=HELM_DATA_HOME=/tmp/data', '--env=KUBECONFIG=/dev/null', '--mount=type=bind,source=' ~ selfhost_review_chart ~ ',target=/chart,readonly', '--entrypoint=helm', selfhost_review_image, 'template', 'review', '/chart', '--no-hooks', '--skip-tests', '--include-crds', '--namespace', 'default', '--output-dir', '/work'] }}"
+          async: 120
+          poll: 2
+          changed_when: false
+          no_log: true
+        - name: Export rendered files without network access
+          ansible.builtin.command:
+            argv: "{{ review_sandbox + ['--ulimit=fsize=104857600:104857600', '--mount=type=bind,source=' ~ selfhost_review_output ~ ',target=/export', '--entrypoint=tar', selfhost_review_image, '-czf', '/export/rendered.tgz', '-C', '/work', '.'] }}"
+          async: 120
+          poll: 2
+          changed_when: false
+          no_log: true
+      always:
+        - name: Remove temporary review volume
+          ansible.builtin.command:
+            argv: [docker, volume, rm, '{{ selfhost_review_volume }}']
+          failed_when: false
+          changed_when: false
+          no_log: true
