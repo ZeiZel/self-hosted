@@ -1,0 +1,15 @@
+chart-base:
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  services:
+    - ports: [{name: http, port: 9000, targetPort: http}]
+  pvcs:
+    - {name: data, accessModes: [ReadWriteOnce], size: 20Gi}
+    - {name: extensions, accessModes: [ReadWriteOnce], size: 5Gi}
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
