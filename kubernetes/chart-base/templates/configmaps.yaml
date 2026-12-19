@@ -15,6 +15,10 @@ metadata:
 {{- with $cm.data }}
 data:
   {{- range $k, $v := . }}
+  {{- if and $top.Values.kubernetesDiscoveryOnly (eq $top.Release.Name "vault") (eq $k "vault.hcl") }}
+  {{- $v = regexReplaceAll `(?s)service_registration "consul" \{[^}]*\}` $v "" }}
+  {{- $v = regexReplaceAll `(?s)ha_storage "raft" \{[^}]*\}` $v "" }}
+  {{- end }}
   {{ $k }}: |
     {{- $v | nindent 4 }}
   {{- end }}

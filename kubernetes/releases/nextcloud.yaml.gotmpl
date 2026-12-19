@@ -23,7 +23,7 @@ postgresql:
 
 redis:
   enabled: true
-  host: "valkey-primary.code.svc.cluster.local"
+  host: "valkey-primary.db.svc.cluster.local"
 
 ingress:
   enabled: true
@@ -33,8 +33,9 @@ cronjobs:
   enabled: true
   schedule: "*/15 * * * *"
 
+{{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
 consul:
-  enabled: true
+  enabled: {{ not ($discovery.kubernetesOnly | default false) }}
   host: "consul.consul.svc.cluster.local"
   tags:
     - nextcloud

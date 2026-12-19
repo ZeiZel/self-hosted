@@ -1,4 +1,10 @@
-# Environment-specific release values override the shared defaults.
-{{- if (.Values | getOrNil .Release.Name) }}
-{{ .Values | getOrNil .Release.Name | toYaml }}
-{{- end }}
+﻿{{- $override := (.Values | getOrNil .Release.Name | default dict) | deepCopy -}}
+{{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict -}}
+{{- $apps := .Values | getOrNil "apps" | default dict -}}
+{{- $app := index $apps .Release.Name | default dict -}}
+{{- if and ($discovery.kubernetesOnly | default false) (or (eq $app.repo "charts") (eq $app.repo "catalog")) -}}
+{{- $base := get $override "chart-base" | default dict -}}
+{{- $_ := set $base "kubernetesDiscoveryOnly" true -}}
+{{- $_ := set $override "chart-base" $base -}}
+{{- end -}}
+{{- $override | toYaml }}
