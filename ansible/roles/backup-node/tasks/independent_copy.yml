@@ -1,0 +1,65 @@
+﻿---
+- name: Validate independent backup copy settings
+  ansible.builtin.assert:
+    that:
+      - independent_copy_domain_reviewed | bool
+      - independent_copy_source | length > 0
+      - independent_copy_target | length > 0
+      - independent_copy_source != independent_copy_target
+      - independent_copy_source is not search('[@?]')
+      - independent_copy_target is not search('[@?]')
+      - independent_copy_source_password_file is match('^/')
+      - independent_copy_target_password_file is match('^/')
+      - independent_copy_environment_file is match('^/')
+    fail_msg: "Provide separate reviewed repositories and absolute credential file paths."
+
+- name: Inspect independent backup credential files
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+  loop:
+    - "{{ independent_copy_source_password_file }}"
+    - "{{ independent_copy_target_password_file }}"
+    - "{{ independent_copy_environment_file }}"
+  register: independent_copy_credentials
+  no_log: true
+
+- name: Require private backup credential files
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists | default(false)
+      - item.stat.isreg | default(false)
+      - not (item.stat.islnk | default(false))
+      - item.stat.pw_name | default('') == backup_user
+      - item.stat.mode | default('') in ['0400', '0600']
+    fail_msg: "Backup credentials must be private regular files owned by the backup user."
+  loop: "{{ independent_copy_credentials.results }}"
+  no_log: true
+
+- name: Create a private backup lock directory
+  ansible.builtin.file:
+    path: /var/lib/selfhost-backup
+    state: directory
+    owner: "{{ backup_user }}"
+    group: "{{ backup_group }}"
+    mode: "0700"
+  become: true
+
+- name: Install independent copy runner
+  ansible.builtin.copy:
+    src: independent-copy.sh
+    dest: /usr/local/bin/selfhost-independent-copy
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Schedule encrypted independent repository copy
+  ansible.builtin.cron:
+    name: selfhost-independent-backup-copy
+    user: "{{ backup_user }}"
+    minute: "{{ independent_copy_minute }}"
+    hour: "{{ independent_copy_hour }}"
+    job: "{{ '/usr/bin/flock' | quote }} -n /var/lib/selfhost-backup/independent-copy.lock /usr/local/bin/selfhost-independent-copy {{ independent_copy_source | quote }} {{ independent_copy_target | quote }} {{ independent_copy_source_password_file | quote }} {{ independent_copy_target_password_file | quote }} {{ independent_copy_environment_file | quote }}"
+  become: true
+  no_log: true

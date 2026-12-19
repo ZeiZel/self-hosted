@@ -53,6 +53,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include isolated recovery
+  ansible.builtin.include_tasks: recovery.yml
+  when: recovery_enabled | bool
+  tags: [infrastructure, recovery]
+
 - name: Include optional observability components
   ansible.builtin.include_tasks: observability.yml
   when: observability_enabled | bool

@@ -24,3 +24,8 @@
 - name: Include manual backup operations
   ansible.builtin.include_tasks: operations.yml
   tags: [backup-node, operations]
+
+- name: Include independent backup copy schedule
+  ansible.builtin.include_tasks: independent_copy.yml
+  when: independent_copy_enabled | bool
+  tags: [backup-node, independent-copy]

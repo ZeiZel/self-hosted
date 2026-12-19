@@ -36,7 +36,7 @@ backup_gid: 2000
 
 # Restic repository initialization
 restic_init_repo: true
-restic_password: "{{ vault_restic_password | default('backup-secure-password') }}"
+restic_password: "{{ vault_restic_password }}"
 
 # Monitoring
 backup_monitoring_enabled: true
@@ -51,3 +51,13 @@ firewall_ports:
   - "111/udp" # rpcbind
   - "20048/tcp" # mountd
   - "20048/udp" # mountd
+
+independent_copy_enabled: false
+independent_copy_domain_reviewed: false
+independent_copy_source: ""
+independent_copy_target: ""
+independent_copy_source_password_file: ""
+independent_copy_target_password_file: ""
+independent_copy_environment_file: ""
+independent_copy_minute: "30"
+independent_copy_hour: "3"

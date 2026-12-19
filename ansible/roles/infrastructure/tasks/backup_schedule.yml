@@ -1,0 +1,19 @@
+﻿---
+- name: Validate backup schedule configuration
+  ansible.builtin.assert:
+    that:
+      - velero_schedule_name is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+      - velero_schedule_location is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+      - velero_schedule_cron is match('^([0-9*/,-]+\s+){4}[0-9*/,-]+$')
+      - velero_schedule_ttl is match('^[1-9][0-9]*h$')
+      - velero_schedule_namespaces | length > 0
+    fail_msg: "Provide a named storage location, cron schedule, retention, and included namespaces."
+
+- name: Configure Velero backup schedule
+  ansible.builtin.command:
+    argv: [kubectl, apply, -f, -]
+    stdin: "{{ {'apiVersion':'velero.io/v1','kind':'Schedule','metadata':{'name':velero_schedule_name,'namespace':velero_schedule_namespace},'spec':{'schedule':velero_schedule_cron,'template':{'storageLocation':velero_schedule_location,'ttl':velero_schedule_ttl,'includedNamespaces':velero_schedule_namespaces,'includeClusterResources':velero_schedule_cluster_resources | bool,'defaultVolumesToFsBackup':true}}} | to_json }}"
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: velero_schedule_result
+  changed_when: "'created' in velero_schedule_result.stdout or 'configured' in velero_schedule_result.stdout"

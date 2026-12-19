@@ -1,0 +1,101 @@
+---
+- name: Validate isolated restore request
+  ansible.builtin.assert:
+    that:
+      - recovery_backup is match('^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$')
+      - recovery_restore_name is match('^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$')
+      - recovery_source_namespace is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+      - recovery_target_namespace is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+      - recovery_target_namespace != recovery_source_namespace
+      - recovery_confirm_isolated | bool
+      - recovery_network_policy_enforced | bool
+    fail_msg: "Supply a backup and distinct isolated namespaces, and confirm the restore target."
+
+- name: Inspect cluster namespaces before restore
+  ansible.builtin.command:
+    argv: [kubectl, get, namespaces, -o, json]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: recovery_namespaces
+  changed_when: false
+  check_mode: false
+
+- name: Reject an existing restore destination
+  ansible.builtin.assert:
+    that:
+      - recovery_target_namespace not in ((recovery_namespaces.stdout | from_json).items | map(attribute='metadata.name') | list)
+    fail_msg: "Restore destination already exists; choose a fresh namespace."
+
+- name: Inspect backup status
+  ansible.builtin.command:
+    argv: [velero, backup, describe, "{{ recovery_backup }}", -o, json]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: recovery_backup_status
+  changed_when: false
+  check_mode: false
+
+- name: Require a completed backup
+  ansible.builtin.assert:
+    that:
+      - (recovery_backup_status.stdout | from_json).status.phase == 'Completed'
+      - (recovery_backup_status.stdout | from_json).status.errors | default(0) | int == 0
+      - "'*' in ((recovery_backup_status.stdout | from_json).spec.includedNamespaces | default([])) or recovery_source_namespace in ((recovery_backup_status.stdout | from_json).spec.includedNamespaces | default([]))"
+      - recovery_source_namespace not in ((recovery_backup_status.stdout | from_json).spec.excludedNamespaces | default([]))
+    fail_msg: "The selected backup is not complete."
+
+- name: Create the isolated recovery namespace
+  ansible.builtin.command:
+    argv: [kubectl, create, namespace, "{{ recovery_target_namespace }}"]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  when: not ansible_check_mode
+  changed_when: true
+
+- name: Deny network traffic to and from restored workloads
+  ansible.builtin.command:
+    argv: [kubectl, create, -f, -]
+    stdin: "{{ {'apiVersion': 'networking.k8s.io/v1', 'kind': 'NetworkPolicy', 'metadata': {'name': 'selfhost-recovery-deny', 'namespace': recovery_target_namespace}, 'spec': {'podSelector': {}, 'policyTypes': ['Ingress', 'Egress']}} | to_json }}"
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  when: not ansible_check_mode
+  changed_when: true
+
+- name: Restore into an isolated namespace
+  ansible.builtin.command:
+    argv:
+      - velero
+      - restore
+      - create
+      - "{{ recovery_restore_name }}"
+      - --from-backup
+      - "{{ recovery_backup }}"
+      - --include-namespaces
+      - "{{ recovery_source_namespace }}"
+      - --namespace-mappings
+      - "{{ recovery_source_namespace }}:{{ recovery_target_namespace }}"
+      - --include-resources=persistentvolumeclaims,configmaps
+      - --include-cluster-resources=false
+      - --wait
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  when: not ansible_check_mode
+  register: recovery_result
+  changed_when: true
+
+- name: Read completed restore status
+  ansible.builtin.command:
+    argv: [velero, restore, describe, "{{ recovery_restore_name }}", -o, json]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: recovery_restore_status
+  when: not ansible_check_mode
+  changed_when: false
+
+- name: Require a completed error-free restore
+  ansible.builtin.assert:
+    that:
+      - (recovery_restore_status.stdout | from_json).status.phase == 'Completed'
+      - (recovery_restore_status.stdout | from_json).status.errors | default(0) | int == 0
+    fail_msg: "Restore did not complete successfully; retain the isolated namespace for investigation."
+  when: not ansible_check_mode
