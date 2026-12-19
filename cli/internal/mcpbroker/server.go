@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/delegation"
@@ -21,13 +23,16 @@ type Tool struct {
 	ReadOnly bool   `json:"readOnly"`
 }
 type Connection struct {
-	Identity         Identity `json:"identity"`
-	Audience         string   `json:"audience"`
-	URL              string   `json:"url"`
-	CredentialTarget string   `json:"credentialTarget"`
-	ProviderSubject  string   `json:"providerSubject"`
-	ProviderAudience string   `json:"providerAudience"`
-	Tools            []Tool   `json:"tools"`
+	ContextForgeServer string    `json:"contextForgeServer"`
+	ApprovedBy         string    `json:"approvedBy"`
+	ApprovalExpires    time.Time `json:"approvalExpires"`
+	Identity           Identity  `json:"identity"`
+	Audience           string    `json:"audience"`
+	URL                string    `json:"url"`
+	CredentialTarget   string    `json:"credentialTarget"`
+	ProviderSubject    string    `json:"providerSubject"`
+	ProviderAudience   string    `json:"providerAudience"`
+	Tools              []Tool    `json:"tools"`
 }
 type Config struct {
 	Authentication identityverify.Config    `json:"authentication"`
@@ -38,7 +43,13 @@ type Config struct {
 	Grants         []Grant                  `json:"grants"`
 	Connections    []Connection             `json:"connections"`
 }
+type remoteSession struct {
+	ID      string
+	Expires time.Time
+}
 type Server struct {
+	mu          sync.Mutex
+	endpoints   map[string]remoteSession
 	vault       *delegation.Vault
 	oauth       *oauthdelegate.Manager
 	broker      *Broker
@@ -46,6 +57,18 @@ type Server struct {
 	client      *http.Client
 }
 
+func validateConnector(c Connection) error {
+	if c.ApprovedBy == "" || c.ApprovedBy == c.Identity.Subject || !time.Now().Before(c.ApprovalExpires) {
+		return errors.New("independent connector approval required")
+	}
+	if c.ContextForgeServer != "" {
+		u, err := url.Parse(c.URL)
+		if err != nil || !regexp.MustCompile("^[a-zA-Z0-9_-]{1,128}$").MatchString(c.ContextForgeServer) || u.Path != "/servers/"+c.ContextForgeServer+"/mcp" || u.RawPath != "" {
+			return errors.New("configure the dedicated ContextForge virtual server URL")
+		}
+	}
+	return nil
+}
 func NewServer(cfg Config) (*Server, error) {
 	if len(cfg.Connections) == 0 {
 		return nil, errors.New("personal connections are required")
@@ -55,8 +78,18 @@ func NewServer(cfg Config) (*Server, error) {
 		return nil, err
 	}
 	seen := map[string]bool{}
+	servers := map[string]bool{}
 	for _, c := range cfg.Connections {
 		u, err := url.Parse(c.URL)
+		if e := validateConnector(c); e != nil {
+			return nil, e
+		}
+		if c.ContextForgeServer != "" {
+			if servers[c.ContextForgeServer] {
+				return nil, errors.New("ContextForge virtual server must have exactly one owner")
+			}
+			servers[c.ContextForgeServer] = true
+		}
 		key := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Audience + "\x00" + c.CredentialTarget
 		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || c.ProviderSubject == "" || c.ProviderAudience == "" || seen[key] {
 			return nil, errors.New("invalid personal connection")
@@ -79,7 +112,7 @@ func NewServer(cfg Config) (*Server, error) {
 		broker.Close()
 		return nil, err
 	}
-	return &Server{vault: vault, oauth: oauth, broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Server{endpoints: map[string]remoteSession{}, vault: vault, oauth: oauth, broker: broker, connections: cfg.Connections, client: &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (s *Server) Close() error {
 	err := s.oauth.Close()
@@ -160,7 +193,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		Method  string          `json:"method"`
 		Params  json.RawMessage `json:"params"`
 	}
-	if json.Unmarshal(body, &req) != nil || req.JSONRPC != "2.0" || len(req.ID) == 0 {
+	if json.Unmarshal(body, &req) != nil || req.JSONRPC != "2.0" || len(req.ID) == 0 && req.Method != "notifications/initialized" {
 		http.Error(w, "invalid JSON-RPC", 400)
 		return
 	}
@@ -179,14 +212,14 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if connection == nil {
+	if connection == nil || validateConnector(*connection) != nil {
 		http.Error(w, "forbidden", 403)
 		return
 	}
 	scope := "mcp:connect"
 	var toolName string
 	switch req.Method {
-	case "initialize":
+	case "initialize", "notifications/initialized":
 	case "tools/list":
 		scope = "mcp:list"
 	case "tools/call":
@@ -213,7 +246,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method unavailable", 403)
 		return
 	}
-	if _, err := s.broker.Authorize(r.Context(), session, id, audience, scope); err != nil {
+	active, err := s.broker.Authorize(r.Context(), session, id, audience, scope)
+	if err != nil {
 		http.Error(w, "forbidden", 403)
 		return
 	}
@@ -228,7 +262,26 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	upstream.Header.Set("Content-Type", "application/json")
-	upstream.Header.Set("Accept", "application/json")
+	upstream.Header.Set("Accept", "application/json, text/event-stream")
+	sessionKey := digest(session + "\x00" + audience + "\x00" + target)
+	s.mu.Lock()
+	for k, v := range s.endpoints {
+		if !time.Now().Before(v.Expires) {
+			delete(s.endpoints, k)
+		}
+	}
+	remote, ok := s.endpoints[sessionKey]
+	s.mu.Unlock()
+	if req.Method != "initialize" && ok && remote.ID != "" {
+		upstream.Header.Set("Mcp-Session-Id", remote.ID)
+	}
+	if connection.ContextForgeServer != "" && req.Method != "initialize" && !ok {
+		http.Error(w, "initialize the personal virtual server first", 409)
+		return
+	}
+	if protocol := header(r.Header, "MCP-Protocol-Version"); protocol != "" && regexp.MustCompile("^[0-9]{4}-[0-9]{2}-[0-9]{2}$").MatchString(protocol) {
+		upstream.Header.Set("MCP-Protocol-Version", protocol)
+	}
 	upstream.Header.Set("Authorization", "Bearer "+token)
 	res, err := s.client.Do(upstream)
 	if err != nil {
@@ -236,14 +289,58 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer res.Body.Close()
+	if req.Method == "notifications/initialized" && res.StatusCode/100 == 2 {
+		w.WriteHeader(202)
+		return
+	}
 	data, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
 	if err != nil || len(data) > 4<<20 || res.StatusCode != 200 {
 		http.Error(w, "connector unavailable", 502)
 		return
 	}
-	if bytes.Contains(data, []byte(token)) {
+	if strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+		var response []byte
+		for _, line := range bytes.Split(data, []byte("\n")) {
+			if !bytes.HasPrefix(line, []byte("data:")) {
+				continue
+			}
+			raw := bytes.TrimSpace(line[5:])
+			var envelope struct {
+				ID json.RawMessage `json:"id"`
+			}
+			if json.Unmarshal(raw, &envelope) == nil && bytes.Equal(envelope.ID, req.ID) {
+				response = raw
+				break
+			}
+		}
+		data = response
+	}
+	if bytes.Contains(data, []byte(token)) || bytes.Contains(data, []byte(session)) {
 		http.Error(w, "connector response rejected", 502)
 		return
+	}
+	var rpc struct {
+		JSONRPC string          `json:"jsonrpc"`
+		ID      json.RawMessage `json:"id"`
+		Result  json.RawMessage `json:"result"`
+	}
+	if json.Unmarshal(data, &rpc) != nil || rpc.JSONRPC != "2.0" || !bytes.Equal(rpc.ID, req.ID) || len(rpc.Result) == 0 {
+		http.Error(w, "invalid connector response", 502)
+		return
+	}
+	if _, err = s.broker.Authorize(r.Context(), session, id, audience, scope); err != nil {
+		http.Error(w, "session no longer active", 403)
+		return
+	}
+	if req.Method == "initialize" {
+		upstreamID := header(res.Header, "Mcp-Session-Id")
+		if len(upstreamID) > 256 || strings.ContainsAny(upstreamID, "\r\n") {
+			http.Error(w, "invalid upstream session", 502)
+			return
+		}
+		s.mu.Lock()
+		s.endpoints[sessionKey] = remoteSession{ID: upstreamID, Expires: active.ExpiresAt}
+		s.mu.Unlock()
 	}
 	if req.Method == "tools/list" {
 		var response struct {
