@@ -48,6 +48,10 @@ securityContext:
 workloads: []
 workloadPodAnnotations: {}
 kubernetesDiscoveryOnly: false
+vaultMigration:
+  enabled: false
+  role: ""
+  path: ""
 logging:
   mode: elastic
 
