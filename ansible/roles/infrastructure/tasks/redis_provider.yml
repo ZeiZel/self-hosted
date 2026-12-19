@@ -2,9 +2,53 @@
 - name: Validate optional Redis provider
   ansible.builtin.assert:
     that:
-      - redis_provider_mode in ['standalone', 'external']
-      - redis_provider_mode != 'standalone' or (redis_provider_release | length > 0 and redis_provider_image | length > 0 and redis_provider_acl_path | length > 0 and redis_provider_vault_role | length > 0 and redis_provider_tls_secret | length > 0 and redis_provider_values_file | length > 0)
-    fail_msg: "Choose standalone with pinned image and existing ACL/TLS secrets, or external."
+      - redis_provider_mode in ['standalone', 'sentinel', 'cluster', 'external']
+      - redis_provider_mode == 'external' or (redis_provider_release | length > 0 and redis_provider_image | length > 0 and redis_provider_acl_path | length > 0 and redis_provider_vault_role | length > 0 and redis_provider_tls_secret | length > 0 and redis_provider_values_file | length > 0)
+      - redis_provider_mode not in ['sentinel', 'cluster'] or (redis_provider_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$') and redis_provider_image is match('^.+:8\.[0-9]+\.[0-9]+$') and redis_provider_workload_class in ['cache', 'durable'] and redis_provider_consumers | length > 0)
+    fail_msg: "Provide pinned Redis 8 topology configuration, ACL/TLS settings and a single workload class."
+
+- name: Keep Redis topology consumers in one workload class
+  ansible.builtin.assert:
+    that:
+      - item.name is defined and item.name | length > 0
+      - item.workload_class | default('') == redis_provider_workload_class
+      - redis_provider_mode != 'cluster' or (item.name | lower != 'gitlab' and not (item.name | lower is match('^gitlab[-/]')))
+    fail_msg: "Separate durable and cache consumers; GitLab cannot use Redis Cluster."
+  loop: "{{ redis_provider_consumers }}"
+  when: redis_provider_mode in ['sentinel', 'cluster']
+
+- name: Guard rendered Redis topology security
+  ansible.builtin.command:
+    argv: [python3, "{{ kubernetes_path }}/providers/redis_topology_preflight.py"]
+  environment: &redis_topology_environment
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_REDIS_HELMFILE: "{{ kubernetes_path }}/providers/redis-topology-helmfile.yaml.gotmpl"
+    SELFHOST_REDIS_RELEASE: "{{ redis_provider_release }}"
+    SELFHOST_REDIS_IMAGE: "{{ redis_provider_image }}"
+    SELFHOST_REDIS_ACL_PATH: "{{ redis_provider_acl_path }}"
+    SELFHOST_REDIS_VAULT_ROLE: "{{ redis_provider_vault_role }}"
+    SELFHOST_REDIS_TLS_SECRET: "{{ redis_provider_tls_secret }}"
+    SELFHOST_REDIS_VALUES_FILE: "{{ redis_provider_values_file }}"
+    SELFHOST_REDIS_CHART_VERSION: "{{ redis_provider_chart_version }}"
+    SELFHOST_REDIS_TOPOLOGY: "{{ redis_provider_mode }}"
+  when: redis_provider_mode in ['sentinel', 'cluster']
+  check_mode: false
+  changed_when: false
+  no_log: true
+
+- name: Deploy optional Redis Sentinel or Cluster provider
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/redis-topology-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment: *redis_topology_environment
+  when: redis_provider_mode in ['sentinel', 'cluster']
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode
 
 - name: Deploy optional standalone Redis provider
   ansible.builtin.command:

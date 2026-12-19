@@ -123,6 +123,9 @@ redis_provider_acl_path: ""
 redis_provider_vault_role: ""
 redis_provider_tls_secret: ""
 redis_provider_values_file: ""
+redis_provider_chart_version: ""
+redis_provider_workload_class: ""
+redis_provider_consumers: []
 
 s3_provider_enabled: false
 s3_provider_mode: external
