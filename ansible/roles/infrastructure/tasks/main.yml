@@ -98,6 +98,11 @@
   when: keda_enabled | bool
   tags: [infrastructure, keda]
 
+- name: Include optional Velero schedule
+  ansible.builtin.include_tasks: backup_schedule.yml
+  when: velero_schedule_enabled | bool
+  tags: [infrastructure, backup_schedule]
+
 - name: Include isolated recovery
   ansible.builtin.include_tasks: recovery.yml
   when: recovery_enabled | bool

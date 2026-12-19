@@ -171,3 +171,12 @@ security_mfa_verified: false
 security_audit_verified: false
 security_mtls_verified: false
 security_egress_verified: false
+
+velero_schedule_enabled: false
+velero_schedule_name: ""
+velero_schedule_namespace: velero
+velero_schedule_location: ""
+velero_schedule_cron: ""
+velero_schedule_ttl: ""
+velero_schedule_namespaces: []
+velero_schedule_cluster_resources: false
