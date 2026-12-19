@@ -9,6 +9,7 @@ n8n:
   mode: {{ $mode | quote }}
   workerReplicas: {{ $cfg.workerReplicas | default 0 }}
   workerConcurrency: {{ $cfg.workerConcurrency | default 5 }}
+  redisTLS: {{ $cfg.redisTLS | default false }}
   redisHost: {{ $cfg.redisHost | default "" | quote }}
   webhookMiddleware: {{ $cfg.webhookMiddleware | default "" | quote }}
 chart-base:

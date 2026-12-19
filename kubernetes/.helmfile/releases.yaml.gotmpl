@@ -36,7 +36,9 @@ releases:
   {{- $needs := ($v | getOrNil "needs") | default list }}
   {{- $n8n := ($.Values | getOrNil "n8n") | default dict }}
   {{- if and (eq $release "n8n") (eq (($n8n | getOrNil "mode") | default "regular") "queue") }}
-  {{- $needs = append $needs "db/valkey" }}
+  {{- if not ($n8n.redisTLS | default false) }}
+  {{- $needs = append $needs "db/valkey" | uniq }}
+  {{- end }}
   {{- end }}
   {{- if $needs }}
   needs:

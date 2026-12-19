@@ -1,6 +1,10 @@
 {{- $cfg := .Values.n8n | default dict -}}
 {{- if not (regexMatch "^[a-zA-Z0-9.-]+$" (required "n8n.host is required" $cfg.host)) -}}{{ fail "n8n.host must be a DNS name" }}{{- end -}}
+{{- $base := index .Values "chart-base" -}}
+{{- $env := dig "containerEnvOverrides" "n8n" dict $base -}}
+{{- $injection := $base.workloadPodAnnotations | default dict -}}
 {{- if eq $cfg.mode "queue" -}}
+{{- if and $cfg.redisTLS (or (ne ($env.QUEUE_BULL_REDIS_TLS | default "false") "true") (not (index $injection "vault.hashicorp.com/agent-inject-secret-redis_ca.pem"))) -}}{{ fail "Queue TLS requires the reviewed Redis overlay with injected CA" }}{{- end }}
 {{- if or (lt (int $cfg.workerReplicas) 1) (lt (int $cfg.workerConcurrency) 1) (not $cfg.redisHost) -}}{{ fail "queue mode requires Redis and positive worker settings" }}{{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -17,15 +21,23 @@ spec:
       labels: {app.kubernetes.io/name: {{ .Release.Name }}, app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: worker}
       annotations:
         vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/role: n8n
+        vault.hashicorp.com/role: {{ index $injection "vault.hashicorp.com/role" | default "n8n" | quote }}
         vault.hashicorp.com/agent-inject-containers: n8n
         vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
         vault.hashicorp.com/agent-inject-secret-db_password: secret/data/n8n/runtime
         vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
         vault.hashicorp.com/agent-inject-secret-encryption_key: secret/data/n8n/runtime
         vault.hashicorp.com/agent-inject-template-encryption_key: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.encryption_key }}{{ end }}`}}'
+        {{- if $cfg.redisTLS }}
+        {{- range $key, $value := $injection }}
+        {{- if contains "-redis_" $key }}
+        {{ $key }}: {{ $value | quote }}
+        {{- end }}
+        {{- end }}
+        {{- else }}
         vault.hashicorp.com/agent-inject-secret-redis_password: secret/data/n8n/runtime
         vault.hashicorp.com/agent-inject-template-redis_password: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.redis_password }}{{ end }}`}}'
+        {{- end }}
     spec:
       serviceAccountName: {{ .Release.Name }}
       automountServiceAccountToken: false
@@ -53,8 +65,14 @@ spec:
             - {name: DB_POSTGRESDB_PASSWORD_FILE, value: /vault/secrets/db_password}
             - {name: N8N_ENCRYPTION_KEY_FILE, value: /vault/secrets/encryption_key}
             - {name: EXECUTIONS_MODE, value: queue}
+            {{- if $cfg.redisTLS }}
+            {{- range $key := list "QUEUE_BULL_REDIS_HOST" "QUEUE_BULL_REDIS_PORT" "QUEUE_BULL_REDIS_USERNAME" "QUEUE_BULL_REDIS_TLS" "NODE_EXTRA_CA_CERTS" }}
+            - {name: {{ $key }}, value: {{ required "Missing Redis TLS binding" (index $env $key) | quote }}}
+            {{- end }}
+            {{- else }}
             - {name: QUEUE_BULL_REDIS_HOST, value: {{ $cfg.redisHost | quote }}}
             - {name: QUEUE_BULL_REDIS_PORT, value: "6379"}
+            {{- end }}
             - {name: QUEUE_BULL_REDIS_PASSWORD_FILE, value: /vault/secrets/redis_password}
             - {name: QUEUE_HEALTH_CHECK_ACTIVE, value: "true"}
             - {name: N8N_RUNNERS_MODE, value: external}
