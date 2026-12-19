@@ -19,15 +19,16 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
-	Cost        CostConfig     `json:"cost"`
-	KubeContext string         `json:"kubeContext"`
-	Kubeconfig  string         `json:"kubeconfig"`
-	Repository  string         `json:"repository"`
-	Database    string         `json:"database"`
-	Cluster     string         `json:"cluster"`
-	Enabled     bool           `json:"enabled"`
-	Socket      string         `json:"socket"`
-	Grants      []SessionGrant `json:"grants"`
+	Directories []DirectoryPolicy `json:"directories"`
+	Cost        CostConfig        `json:"cost"`
+	KubeContext string            `json:"kubeContext"`
+	Kubeconfig  string            `json:"kubeconfig"`
+	Repository  string            `json:"repository"`
+	Database    string            `json:"database"`
+	Cluster     string            `json:"cluster"`
+	Enabled     bool              `json:"enabled"`
+	Socket      string            `json:"socket"`
+	Grants      []SessionGrant    `json:"grants"`
 }
 
 // Serve starts the private local endpoint. The socket directory must be private;

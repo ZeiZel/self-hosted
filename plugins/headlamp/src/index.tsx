@@ -2,6 +2,7 @@
 import { registerRoute, registerSidebarEntry } from '@kinvolk/headlamp-plugin/lib';
 import { SelfhostClient, Session } from './client';
 import { CostPanel } from './cost';
+import { AccessPanel } from './access';
 
 import { InstancePanel } from './instances';
 
@@ -28,8 +29,10 @@ function SelfhostPage() {
     {can('catalog', 'catalog:read') && <InstancePanel session={session} />}
     {can('operations', 'operations:read') && <DataPanel title="Operations" load={loadOperations} />}
     {can('cost', 'cost:read') && <CostPanel />}
+    {can('access', 'access:read') && <AccessPanel />}
   </main>;
 }
 registerRoute({ path: '/selfhost', sidebar: 'selfhost', name: 'Selfhost', component: SelfhostPage });
 registerSidebarEntry({ parent: null, name: 'selfhost', label: 'Selfhost', url: '/selfhost', icon: 'mdi:application-cog' });
+
 
