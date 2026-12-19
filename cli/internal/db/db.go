@@ -62,6 +62,9 @@ func (d *DB) createSchema() error {
 			ssh_host TEXT NOT NULL, ssh_port INTEGER NOT NULL DEFAULT 22,
 			ssh_username TEXT NOT NULL DEFAULT 'root', ssh_private_key_path TEXT,
 			last_seen TEXT, facts TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
+		`CREATE TABLE IF NOT EXISTS external_endpoints (
+            name TEXT PRIMARY KEY, kind TEXT NOT NULL, url TEXT NOT NULL,
+            credentials_ref TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS deployments (
 			id TEXT PRIMARY KEY, repo_path TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
 			current_phase INTEGER NOT NULL DEFAULT 0, completed_phases TEXT NOT NULL DEFAULT '[]',

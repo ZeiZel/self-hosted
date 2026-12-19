@@ -65,10 +65,13 @@ func machineWizard() (label, ip, roles, sshUser string, sshPort int, err error) 
 			huh.NewMultiSelect[string]().
 				Title("Roles").
 				Options(
-					huh.NewOption("master", "master"),
-					huh.NewOption("worker", "worker"),
-					huh.NewOption("storage", "storage"),
-					huh.NewOption("gateway", "gateway"),
+					huh.NewOption("Control", "control"),
+					huh.NewOption("Applications", "applications"),
+					huh.NewOption("Databases", "databases"),
+					huh.NewOption("Storage", "storage"),
+					huh.NewOption("CI", "ci"),
+					huh.NewOption("Observability", "observability"),
+					huh.NewOption("Gateway", "gateway"),
 				).
 				Value(&roleSel),
 			huh.NewInput().Title("SSH user").Value(&sshUser),
