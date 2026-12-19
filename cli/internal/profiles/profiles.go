@@ -17,13 +17,13 @@ var Names = []string{"minimal", "home", "homelab", "developer", "team", "busines
 // Defaults are package selections only; availability, resource and security policy
 // are intentionally independent of the selected workload profile.
 var builtins = map[string][]string{
-	"minimal":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik"},
-	"home":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud", "glance", "vert", "metube"},
-	"homelab":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "monitoring", "glance"},
-	"developer":  {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "coder"},
-	"team":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud"},
-	"business":   {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "nextcloud", "monitoring", "zerobyte"},
-	"enterprise": {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud", "monitoring", "logging", "zerobyte"},
+	"minimal":    {"namespaces", "traefik", "vault", "cert-manager", "authentik"},
+	"home":       {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud", "glance", "vert", "metube"},
+	"homelab":    {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "monitoring", "glance"},
+	"developer":  {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "coder"},
+	"team":       {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud"},
+	"business":   {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "nextcloud", "monitoring", "zerobyte"},
+	"enterprise": {"namespaces", "traefik", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud", "monitoring", "logging", "zerobyte"},
 }
 
 type Profile struct {
