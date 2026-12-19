@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Translate explicitly linked local catalog packages into Helmfile app values."""
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -19,12 +20,25 @@ def main():
     p.add_argument("--plan", required=True, type=Path)
     args = p.parse_args()
     plan = json.loads(args.plan.read_text(encoding="utf-8"))
-    selected = {}
-    for item in plan["releases"]:
-        if item["name"] in selected:
-            raise ValueError("This Helmfile adapter needs unique release names")
-        selected[item["name"]] = item["namespace"]
     root = Path(args.root).resolve()
+    lock = (root / plan["lockfile"]).resolve(strict=True)
+    if not lock.is_relative_to(root) or hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
+        raise ValueError("Invalid catalog plan lock")
+    locked = json.loads(lock.read_bytes())
+    if locked["releases"] != plan["releases"]:
+        raise ValueError("Plan release selection differs from the lock")
+    indexed = {record["id"]: record for record in locked["packages"]}
+    selected = {}
+    seen = set()
+    for item in plan["releases"]:
+        name = item["name"]
+        namespace = item["namespace"]
+        key = namespace + "/" + name
+        if key in seen or not NAME.fullmatch(name) or not NAME.fullmatch(namespace):
+            raise ValueError("Invalid or duplicate release identity")
+        seen.add(key)
+        package = indexed[key]
+        selected.setdefault(package["package"], []).append((item, package))
     legacy = {}
     for path in sorted((root / "apps").glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8-sig")) or {}
@@ -33,6 +47,7 @@ def main():
                 raise ValueError("Duplicate legacy release: " + name)
             legacy[name] = app
     apps = {}
+    instances = []
     catalog = root / "catalog"
     for manifest in sorted(catalog.glob("*/selfhost.yaml")):
         package = yaml.safe_load(manifest.read_text(encoding="utf-8-sig"))
@@ -54,6 +69,13 @@ def main():
         if name not in legacy and origin is not None:
             raise ValueError("Legacy origin does not exist: " + name)
         source = spec["source"]
+        if source.get("type") == "legacy":
+            if origin != name or name not in legacy:
+                raise ValueError("Invalid legacy origin")
+            for item, _ in selected[name]:
+                if item["name"] != name or item["namespace"] != legacy[name]["namespace"]:
+                    raise ValueError("Legacy release mapping is not portable")
+            continue
         if source.get("type") != "local":
             if origin is not None:
                 raise ValueError("Linked legacy releases require a local chart: " + name)
@@ -65,17 +87,20 @@ def main():
         chart_data = yaml.safe_load((chart / "Chart.yaml").read_text(encoding="utf-8-sig"))
         if str(chart_data.get("version")) != str(metadata["version"]):
             raise ValueError("Package and chart versions differ: " + name)
-        deployment = spec.get("deployment") or {}
-        namespace = deployment.get("namespace") or (legacy.get(name) or {}).get("namespace") or selected[name]
-        if not isinstance(namespace, str) or not NAME.fullmatch(namespace):
-            raise ValueError("Invalid namespace: " + name)
-        if name in legacy and legacy[name].get("namespace") != namespace:
-            raise ValueError("Linked legacy namespace differs: " + name)
-        if namespace != selected[name]:
-            raise ValueError("Namespace in the plan differs from the package: " + name)
-        needs = (legacy.get(name) or {}).get("needs", [])
-        apps[name] = {"repo": "catalog", "chart": "./" + chart.relative_to(root).as_posix(),
-                      "namespace": namespace, "version": str(metadata["version"]), "needs": needs}
+        for item, record in selected[name]:
+            release = item["name"]
+            if str(record["version"]) != str(metadata["version"]):
+                raise ValueError("The exact chart version is not available for " + release)
+            if release in legacy and (name != release or item["namespace"] != legacy[release]["namespace"]):
+                raise ValueError("Catalog release collides with a managed legacy app")
+            values = {"repo": "catalog", "chart": "./" + chart.relative_to(root).as_posix(),
+                      "namespace": item["namespace"], "version": str(metadata["version"]), "needs": item["needs"]}
+            if release in legacy:
+                apps[release] = values
+            else:
+                instances.append(dict(values, name=release))
+    if any(name not in legacy and not (catalog / name / "selfhost.yaml").is_file() for name in selected):
+        raise ValueError("Missing selected application descriptor")
     target = Path(args.output).resolve()
     generated = (root / ".selfhost-generated").resolve()
     if not target.is_relative_to(generated):
@@ -84,7 +109,7 @@ def main():
     fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=".catalog-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as out:
-            json.dump({"apps": apps}, out, sort_keys=True)
+            json.dump({"apps": apps, "selfhostCatalogInstances": instances}, out, sort_keys=True)
         os.replace(tmp, target)
     finally:
         if os.path.exists(tmp):

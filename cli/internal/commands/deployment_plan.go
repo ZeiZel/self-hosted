@@ -116,19 +116,33 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 		catalogRequired := false
 		for _, release := range ordered {
 			i, ok := pending[release.ID]
-			if !ok || i.Release != release.Package {
+			if !ok || i.PackageRef != release.Package {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
 			}
 			descriptor := filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")
 			if data, err := os.ReadFile(descriptor); err == nil {
-				catalogRequired = true
 				var manifest struct {
+					Spec struct {
+						Source struct {
+							Type string `yaml:"type"`
+						} `yaml:"source"`
+					} `yaml:"spec"`
 					Metadata struct {
 						Imported bool `yaml:"imported"`
 					} `yaml:"metadata"`
 				}
 				if yaml.Unmarshal(data, &manifest) != nil {
 					return fmt.Errorf("invalid catalog descriptor for %s", i.PackageRef)
+				}
+				if manifest.Spec.Source.Type == "legacy" {
+					if i.Release != i.PackageRef {
+						return fmt.Errorf("legacy release %s has no independent chart mapping", release.ID)
+					}
+				} else {
+					catalogRequired = true
+					if _, collision := c.Legacy[i.Release]; collision && i.PackageRef != i.Release {
+						return fmt.Errorf("release %s collides with existing registry entry", release.ID)
+					}
 				}
 				if manifest.Metadata.Imported {
 					if err = chartimport.VerifyReview(filepath.Dir(descriptor)); err != nil {
@@ -137,6 +151,8 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				}
 			} else if !os.IsNotExist(err) {
 				return err
+			} else if i.PackageRef != i.Release {
+				return fmt.Errorf("no catalog chart for %s", release.ID)
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
 			if len(i.Settings) > 0 || i.Replicas != nil || i.Profile != "" || len(release.DisableBundled) > 0 {

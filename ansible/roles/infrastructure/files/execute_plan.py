@@ -65,6 +65,7 @@ def main():
     releases = plan["releases"]
     if not isinstance(releases, list) or not releases:
         raise ValueError("Plan must contain releases")
+    packages = {p["id"]: p["package"] for p in locked["packages"]}
     keys = set()
     ordered = []
     for item in releases:
@@ -73,7 +74,10 @@ def main():
         name, namespace = item["name"], item["namespace"]
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
             raise ValueError("Invalid release name or namespace")
-        descriptor = root / "catalog" / name / "selfhost.yaml"
+        package = packages[namespace + "/" + name]
+        if not NAME.fullmatch(package):
+            raise ValueError("Invalid package identity")
+        descriptor = root / "catalog" / package / "selfhost.yaml"
         if descriptor.exists():
             if descriptor.is_symlink() or not descriptor.resolve().is_relative_to((root / "catalog").resolve()):
                 raise ValueError("Catalog descriptor escapes catalog")

@@ -45,3 +45,18 @@ releases:
     {{- toYaml $needs | trim | nindent 4 }}
   {{- end }}
 {{- end }}
+{{- if eq (env "SELFHOST_CATALOG_ENABLED") "true" }}
+{{- range $instance := .Values | getOrNil "selfhostCatalogInstances" | default list }}
+- name: {{ $instance.name | quote }}
+  namespace: {{ $instance.namespace | quote }}
+  labels:
+    app: {{ $instance.name | quote }}
+  chart: {{ $instance.chart | quote }}
+  version: {{ $instance.version | quote }}
+  installed: true
+  {{- if $instance.needs }}
+  needs:
+    {{- toYaml $instance.needs | trim | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- end }}
