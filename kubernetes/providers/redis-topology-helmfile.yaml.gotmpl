@@ -1,0 +1,14 @@
+{{- $topology := requiredEnv "SELFHOST_REDIS_TOPOLOGY" }}
+{{- if not (has $topology (list "sentinel" "cluster")) }}{{ fail "Unsupported Redis topology" }}{{ end }}
+repositories:
+  - name: bitnami
+    url: https://charts.bitnami.com/bitnami
+releases:
+  - name: {{ requiredEnv "SELFHOST_REDIS_RELEASE" | quote }}
+    namespace: db
+    createNamespace: true
+    chart: {{ if eq $topology "sentinel" }}bitnami/redis{{ else }}bitnami/redis-cluster{{ end }}
+    version: {{ requiredEnv "SELFHOST_REDIS_CHART_VERSION" | quote }}
+    values:
+      - {{ requiredEnv "SELFHOST_REDIS_VALUES_FILE" | quote }}
+      - {{ if eq $topology "sentinel" }}sentinel: {enabled: true}{{ else }}cluster: {init: true}{{ end }}
