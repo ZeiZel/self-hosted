@@ -55,12 +55,14 @@ def main():
         if labels.get("app.kubernetes.io/component") == "s3":
             gateways += 1
             annotations = template.get("metadata", {}).get("annotations", {})
+            if spec.get("serviceAccountName") != os.environ["SELFHOST_S3_SERVICE_ACCOUNT"] or spec.get("automountServiceAccountToken") is False:
+                raise ValueError("SeaweedFS gateway is not using the reviewed service account")
             if str(annotations.get("vault.hashicorp.com/agent-inject", "")).lower() != "true":
                 raise ValueError("SeaweedFS gateway has no Vault injection")
             if annotations.get("vault.hashicorp.com/role") != os.environ["SELFHOST_S3_VAULT_ROLE"] or annotations.get("vault.hashicorp.com/agent-inject-secret-s3.json") != os.environ["SELFHOST_S3_VAULT_PATH"]:
                 raise ValueError("SeaweedFS gateway identity does not match the reviewed provider")
             commands = " ".join(str(part) for c in spec.get("containers", []) for part in c.get("command", []) + c.get("args", []))
-            if commands.count("-config=/vault/secrets/s3.json") != 1:
+            if commands.count("-config=/vault/secrets/s3.json") != 1 or commands.count("-config=") != 1:
                 raise ValueError("SeaweedFS gateway is not bound to the injected identity configuration")
     if gateways != 1:
         raise ValueError("Expected one separately authenticated SeaweedFS gateway")
