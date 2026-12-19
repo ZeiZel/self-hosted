@@ -34,12 +34,14 @@ global:
       secret: gitlab-postgres-secret
       key: password
 
-  # External Redis (Valkey) - no authentication
+  # Redis credentials are supplied through the configured Vault post-renderer.
   redis:
     host: valkey-primary.db.svc.cluster.local
     port: 6379
-    password:
-      enabled: false
+    auth:
+      enabled: true
+      secret: gitlab-redis-secret
+      key: password
 
   # External MinIO for object storage
   minio:
