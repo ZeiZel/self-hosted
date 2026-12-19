@@ -76,7 +76,8 @@
                 "helm",
                 "oci",
                 "git",
-                "image"
+                "image",
+                "legacy"
               ]
             },
             "url": {

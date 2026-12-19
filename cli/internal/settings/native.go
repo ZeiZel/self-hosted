@@ -90,26 +90,139 @@ func nativeSettings(root, id string) (*Package, error) {
 	}
 	return p, nil
 }
+
+// mergeLegacySettings retains chart-base resource controls while adding only
+// explicitly declared legacy application settings and bindings.
+func mergeLegacySettings(root, id string, schema Schema, bindings map[string]string, defaults map[string]any) (*Package, error) {
+	native, e := nativeSettings(root, id)
+	if e != nil {
+		return nil, e
+	}
+	baseProps, _ := native.Schema["properties"].(map[string]any)
+	extraProps, ok := schema["properties"].(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("legacy settings must define properties")
+	}
+	for key, value := range extraProps {
+		if _, exists := baseProps[key]; exists {
+			old := native.Bindings[key]
+			if old == "" || bindings[key] != old {
+				return nil, fmt.Errorf("legacy setting %s conflicts with native controls", key)
+			}
+		}
+		baseProps[key] = value
+	}
+	for name, target := range bindings {
+		if old, exists := native.Bindings[name]; exists && old != target {
+			return nil, fmt.Errorf("legacy binding %s conflicts with native controls", name)
+		}
+		for existing, other := range native.Bindings {
+			if existing != name && (target == other || strings.HasPrefix(target, other+"/") || strings.HasPrefix(other, target+"/")) {
+				return nil, fmt.Errorf("legacy binding %s overlaps native controls", name)
+			}
+		}
+		native.Bindings[name] = target
+	}
+	merged := Schema{}
+	for k, v := range schema {
+		merged[k] = v
+	}
+	merged["properties"] = baseProps
+	native.Schema = merged
+	native.Defaults = defaults
+	return native, nil
+}
+
+var nativeTarget = regexp.MustCompile(`^/chart-base/selfhostOverrides/[a-z0-9-]+/(replicas|containers/[a-z0-9-]+/resources/(requests|limits)/(cpu|memory))$`)
+var envTarget = regexp.MustCompile(`^/chart-base/containerEnvOverrides/[a-z0-9-]+/[A-Za-z_][A-Za-z0-9_]*$`)
+var sensitiveEnv = regexp.MustCompile(`(?i)(password|passwd|secret|token|credential|private.?key|api.?key)`)
+var vaultRole = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
+var vaultPath = regexp.MustCompile(`^secret/data/[a-zA-Z0-9_/-]+$`)
+var dbUser = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
+
+func validNativeTarget(target string, value any) bool {
+	if nativeTarget.MatchString(target) {
+		return true
+	}
+	if envTarget.MatchString(target) {
+		parts := strings.Split(target, "/")
+		if sensitiveEnv.MatchString(parts[len(parts)-1]) {
+			return false
+		}
+		switch value.(type) {
+		case string, bool, float64:
+			return true
+		}
+		return false
+	}
+	switch target {
+	case "/chart-base/vaultMigration/enabled", "/chart-base/vaultMigration/smtpEnabled":
+		_, ok := value.(bool)
+		return ok
+	case "/chart-base/vaultMigration/role":
+		v, ok := value.(string)
+		return ok && vaultRole.MatchString(v)
+	case "/chart-base/vaultMigration/path":
+		v, ok := value.(string)
+		return ok && vaultPath.MatchString(v)
+	case "/chart-base/vaultMigration/databaseUser":
+		v, ok := value.(string)
+		return ok && dbUser.MatchString(v)
+	}
+	return false
+}
 func (p *Package) NativeValues(fields map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	for name, value := range fields {
-		target, ok := p.Bindings[name]
-		if !ok || !p.Native || !strings.HasPrefix(target, "/chart-base/selfhostOverrides/") {
-			return nil, fmt.Errorf("unknown native binding %s", name)
-		}
-		parts := strings.Split(target[1:], "/")
-		cursor := out
-		for _, part := range parts[:len(parts)-1] {
-			if cursor[part] == nil {
-				cursor[part] = map[string]any{}
+	var visit func(map[string]any, string) error
+	visit = func(values map[string]any, prefix string) error {
+		for name, value := range values {
+			if strings.Contains(name, ".") {
+				return fmt.Errorf("ambiguous setting name")
 			}
-			next, ok := cursor[part].(map[string]any)
-			if !ok {
-				return nil, fmt.Errorf("conflicting native binding for %s", name)
+			field := prefix + name
+			target, bound := p.Bindings[field]
+			if !bound {
+				if child, ok := value.(map[string]any); ok {
+					if e := visit(child, field+"."); e != nil {
+						return e
+					}
+					continue
+				}
+				return fmt.Errorf("unknown native binding %s", field)
 			}
-			cursor = next
+			def, e := Field(p.Schema, field)
+			if e != nil {
+				return e
+			}
+			ext, _ := def["x-selfhost"].(map[string]any)
+			if def["writeOnly"] == true || ext["sensitive"] == true || ext["widget"] == "secretRef" {
+				return fmt.Errorf("%s requires a separate secret injector", field)
+			}
+			if !p.Native || !validNativeTarget(target, value) {
+				return fmt.Errorf("unsupported native binding for %s", field)
+			}
+			parts := strings.Split(target[1:], "/")
+			cursor := out
+			for _, part := range parts[:len(parts)-1] {
+				if cursor[part] == nil {
+					cursor[part] = map[string]any{}
+				}
+				next, ok := cursor[part].(map[string]any)
+				if !ok {
+					return fmt.Errorf("conflicting native binding for %s", field)
+				}
+				cursor = next
+			}
+			leaf := parts[len(parts)-1]
+			if _, exists := cursor[leaf]; exists {
+				return fmt.Errorf("duplicate native target")
+			}
+			cursor[leaf] = value
 		}
-		cursor[parts[len(parts)-1]] = value
+		return nil
+	}
+	if e := visit(fields, ""); e != nil {
+		return nil, e
 	}
 	return out, nil
 }
