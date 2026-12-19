@@ -7,6 +7,8 @@ repositories:
     url: https://charts.fairwinds.com/stable
 releases:
 {{ if eq (env "SELFHOST_HEADLAMP") "true" }}
+{{ $pluginImage := requiredEnv "SELFHOST_HEADLAMP_PLUGIN_IMAGE" }}
+{{ if not (regexMatch "^[^@ ]+@sha256:[0-9a-f]{64}$" $pluginImage) }}{{ fail "Pin the Selfhost plugin image by digest" }}{{ end }}
   - name: management-access
     namespace: management
     chart: ./management-access
@@ -31,6 +33,7 @@ releases:
             usePKCE: true
         podSecurityContext:
           runAsNonRoot: true
+          fsGroup: 10001
           seccompProfile:
             type: RuntimeDefault
         securityContext:
@@ -41,10 +44,24 @@ releases:
         resources:
           requests: {cpu: 100m, memory: 128Mi}
           limits: {cpu: 500m, memory: 512Mi}
+        initContainers:
+          - name: selfhost-plugin
+            image: {{ $pluginImage | quote }}
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 10001
+              runAsGroup: 10001
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: {drop: ["ALL"]}
+            resources:
+              requests: {cpu: 10m, memory: 16Mi}
+              limits: {cpu: 100m, memory: 64Mi}
+            volumeMounts:
+              - {name: plugins, mountPath: /headlamp/plugins}
         volumes:
           - name: plugins
-            persistentVolumeClaim:
-              claimName: {{ requiredEnv "SELFHOST_HEADLAMP_PLUGINS_CLAIM" | quote }}
+            emptyDir: {sizeLimit: 128Mi}
         volumeMounts:
           - name: plugins
             mountPath: /headlamp/plugins
