@@ -15,7 +15,7 @@ PATH = re.compile(r"^[a-zA-Z0-9_/-]+$")
 def run(*args, stdin=None, allow_empty=False):
     p = subprocess.run(["bao", *args], input=stdin, text=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     if p.returncode:
-        if allow_empty and "No value found" in p.stderr:
+        if allow_empty and "No value found" in (p.stderr + p.stdout):
             return "[]"
         raise RuntimeError("OpenBao operation failed: " + " ".join(args[:2]))
     return p.stdout
@@ -77,13 +77,17 @@ def main():
         raise ValueError("Existing secret mount is not KV v2")
     if auth + "/" in auths and auths[auth + "/"].get("type") != "kubernetes":
         raise ValueError("Existing auth mount is not Kubernetes")
-    if auth + "/" in auths:
-        existing = json.loads(run("read", "-format=json", "auth/" + auth + "/config"))["data"]
+    needs_auth_config = auth + "/" not in auths
+    if not needs_auth_config:
+        raw_config = json.loads(run("read", "-format=json", "auth/" + auth + "/config", allow_empty=True))
+        existing = raw_config.get("data", {}) if isinstance(raw_config, dict) else {}
+        existing_roles = set(json.loads(run("list", "-format=json", "auth/" + auth + "/role", allow_empty=True)))
         with open(ca, encoding="utf-8") as source:
             ca_text = source.read()
-        if existing.get("kubernetes_host") != host or existing.get("kubernetes_ca_cert", "").strip() != ca_text.strip():
+        if not existing.get("kubernetes_host") and not existing_roles:
+            needs_auth_config = True
+        elif existing.get("kubernetes_host") != host or existing.get("kubernetes_ca_cert", "").strip() != ca_text.strip():
             raise ValueError("Existing Kubernetes auth configuration differs; use a separate mount")
-        existing_roles = set(json.loads(run("list", "-format=json", "auth/" + auth + "/role", allow_empty=True)))
     else:
         existing_roles = set()
     prepared = []
@@ -105,6 +109,8 @@ def main():
         changed = True
     if auth + "/" not in auths:
         run("auth", "enable", "-path=" + auth, "kubernetes")
+        changed = True
+    if needs_auth_config:
         run("write", "auth/" + auth + "/config", "kubernetes_host=" + host, "kubernetes_ca_cert=@" + ca, "token_reviewer_jwt=@" + reviewer)
         changed = True
     for role, namespace, account, policy in prepared:
