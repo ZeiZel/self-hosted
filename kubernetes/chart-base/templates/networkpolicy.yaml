@@ -5,6 +5,10 @@
 {{- if .Values.networkPolicy.allowDB }}
 {{- fail "allowDB is no longer supported; define destination-specific baselineEgress rules" }}
 {{- end }}
+{{- $proxy := .Values.networkPolicy.protectedProxy | default dict }}
+{{- if and $proxy.enabled (or .Values.networkPolicy.extraEgress .Values.networkPolicy.baselineEgress .Values.networkPolicy.connectionEgress) }}
+{{- fail "Protected proxy workloads must explicitly clear all other chart-managed egress rules" }}
+{{- end }}
 {{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -73,6 +77,21 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    {{- if $proxy.enabled }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "protectedProxy.namespace is required" $proxy.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ required "protectedProxy.release is required" $proxy.release | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ required "protectedProxy.port is required" $proxy.port }}
+    {{- with $proxy.internalEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- else }}
     {{- with .Values.networkPolicy.connectionEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -81,5 +100,6 @@ spec:
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
+    {{- end }}
     {{- end }}
 {{- end }}
