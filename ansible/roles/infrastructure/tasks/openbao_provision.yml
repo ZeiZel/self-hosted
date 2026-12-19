@@ -1,4 +1,4 @@
-﻿---
+---
 - name: Validate OpenBao provisioning inputs
   ansible.builtin.assert:
     that:
@@ -17,5 +17,6 @@
     BAO_CACERT: "{{ openbao_ca_file }}"
     BAO_TOKEN: "{{ openbao_admin_token }}"
   when: not ansible_check_mode
+  register: openbao_provision_result
   no_log: true
-  changed_when: true
+  changed_when: (openbao_provision_result.stdout | from_json).changed
