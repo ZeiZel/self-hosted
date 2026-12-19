@@ -8,9 +8,23 @@ startupProbe, lifecycle, workingDir.
 {{- define "chart-base.containers" -}}
 {{- $top := .top -}}
 {{- range .list }}
+{{- $migration := $top.Values.vaultMigration | default dict }}
+{{- $migrateGhost := and $migration.enabled (eq $top.Release.Name "ghost") (eq .name "ghost") }}
+{{- $migrateVaultwarden := and $migration.enabled (eq $top.Release.Name "vaultwarden") (eq .name "vaultwarden") }}
+{{- $migrateWait := and $migration.enabled (eq $top.Release.Name "vaultwarden") (eq .name "wait-for-postgresql") }}
 - name: {{ .name }}
   image: {{ .image | quote }}
   imagePullPolicy: {{ .imagePullPolicy | default "IfNotPresent" }}
+  {{- if $migrateGhost }}
+  command: ["/bin/sh", "-ec"]
+  args: ['export database__connection__password="$(cat /vault/secrets/mysql_password)"; case "$database__connection__password" in ""|"<no value>") exit 1;; esac; exec docker-entrypoint.sh node current/index.js']
+  {{- else if $migrateVaultwarden }}
+  command: ["/bin/sh", "-ec"]
+  args: ['export DATABASE_URL="$(cat /vault/secrets/database_url)" ADMIN_TOKEN="$(cat /vault/secrets/admin_token)"; case "$DATABASE_URL:$ADMIN_TOKEN" in :*|*:|*"<no value>"*) exit 1;; esac; exec /start.sh']
+  {{- else if $migrateWait }}
+  command: ["/bin/sh", "-ec"]
+  args: ['until pg_isready -h postgresql.db.svc.cluster.local -p 5432 -q; do sleep 5; done']
+  {{- else }}
   {{- with .command }}
   command:
     {{- toYaml . | nindent 4 }}
@@ -19,16 +33,21 @@ startupProbe, lifecycle, workingDir.
   args:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- end }}
   {{- with .workingDir }}
   workingDir: {{ . }}
   {{- end }}
   {{- $overrides := get ($top.Values.containerEnvOverrides | default dict) .name | default dict }}
   {{- $seen := dict }}
-  {{- if or .env $overrides }}
+  {{- if and (not $migrateWait) (or .env $overrides) }}
   env:
     {{- range .env }}
     {{- $_ := set $seen .name true }}
-    {{- if hasKey $overrides .name }}
+    {{- if and $migrateGhost (eq .name "database__connection__password") }}
+    {{- else if and $migrateGhost (eq .name "database__connection__user") }}
+    - name: database__connection__user
+      value: {{ $migration.databaseUser | default "ghost" | quote }}
+    {{- else if hasKey $overrides .name }}
     - name: {{ .name | quote }}
       value: {{ index $overrides .name | quote }}
     {{- else }}
@@ -42,9 +61,18 @@ startupProbe, lifecycle, workingDir.
     {{- end }}
     {{- end }}
   {{- end }}
+  {{- if $migrateVaultwarden }}
+  envFrom:
+    {{- range .envFrom }}
+    {{- if not .secretRef }}
+    {{- toYaml (list .) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+  {{- else }}
   {{- with .envFrom }}
   envFrom:
     {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- end }}
   {{- with .ports }}
   ports:

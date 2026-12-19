@@ -15,6 +15,24 @@
 {{- $name := include "chart-base.childname" (list $top $w.name) }}
 {{- $kind := $w.kind | default "Deployment" }}
 {{- $annotations := mergeOverwrite (deepCopy ($w.podAnnotations | default dict)) ($top.Values.workloadPodAnnotations | default dict) }}
+{{- $migration := $top.Values.vaultMigration | default dict }}
+{{- if $migration.enabled }}
+{{- if not (has $top.Release.Name (list "ghost" "vaultwarden")) }}{{ fail "Vault migration is not supported for this release" }}{{ end }}
+{{- $role := required "Vault migration role is required" $migration.role }}
+{{- $path := required "Vault migration path is required" $migration.path }}
+{{- if or (not (regexMatch "^[a-zA-Z0-9_/-]+$" $path)) (contains ".." $path) }}{{ fail "Invalid Vault secret path" }}{{ end }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject" "true" }}
+{{- $_ := set $annotations "vault.hashicorp.com/role" $role }}
+{{- if eq $top.Release.Name "ghost" }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject-secret-mysql_password" $path }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject-template-mysql_password" (printf "{{ with secret %q }}{{ .Data.data.password }}{{ end }}" $path) }}
+{{- else }}
+{{- range $file, $key := dict "database_url" "database_url" "admin_token" "admin_token" }}
+{{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-secret-%s" $file) $path }}
+{{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-template-%s" $file) (printf "{{ with secret %q }}{{ .Data.data.%s }}{{ end }}" $path $key) }}
+{{- end }}
+{{- end }}
+{{- end }}
 {{- if $top.Values.kubernetesDiscoveryOnly }}
 {{- $filtered := dict }}
 {{- range $key, $value := $annotations }}

@@ -77,6 +77,14 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    {{- if .Values.vaultMigration.enabled }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
+      ports: [{protocol: TCP, port: 8200}]
+    {{- end }}
     {{- if $proxy.enabled }}
     - to:
         - namespaceSelector:

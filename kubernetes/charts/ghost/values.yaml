@@ -4,6 +4,7 @@
 # content dir at runtime, so the container filesystem must stay writable
 # (readOnlyRootFilesystem: false override below).
 chart-base:
+  legacySecretsAllowed: true
   # Ghost writes to its working dir; relax the baked-in read-only rootfs.
   securityContext:
     readOnlyRootFilesystem: false
@@ -16,10 +17,6 @@ chart-base:
       strategy:
         type: Recreate
       podAnnotations:
-        vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/role: ghost
-        vault.hashicorp.com/agent-inject-secret-mysql_password: secret/data/ghost/mysql
-        vault.hashicorp.com/agent-inject-template-mysql_password: '{{ with secret "secret/data/ghost/mysql" }}{{ .Data.data.password }}{{ end }}'
         co.elastic.logs/enabled: "true"
         co.elastic.logs.json.keys_under_root: "true"
         co.elastic.logs.json.add_error_key: "true"
@@ -31,8 +28,6 @@ chart-base:
         - name: ghost
           image: ghost:6.49.0-alpine
           imagePullPolicy: IfNotPresent
-          command: ["/bin/sh", "-ec"]
-          args: ['export database__connection__password="$(cat /vault/secrets/mysql_password)"; case "$database__connection__password" in ""|"<no value>") exit 1;; esac; exec docker-entrypoint.sh node current/index.js']
           ports:
             - { name: http, containerPort: 2368, protocol: TCP }
           env:
@@ -42,7 +37,16 @@ chart-base:
             - { name: database__connection__host, value: "mysql.db.svc.cluster.local" }
             - { name: database__connection__port, value: "3306" }
             - { name: database__connection__database, value: "ghost" }
-            - { name: database__connection__user, value: "ghost" }
+            - name: database__connection__user
+              valueFrom:
+                secretKeyRef:
+                  name: ghost-secrets
+                  key: mysql-user
+            - name: database__connection__password
+              valueFrom:
+                secretKeyRef:
+                  name: ghost-secrets
+                  key: mysql-password
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: 1000m, memory: 1Gi }
@@ -69,6 +73,12 @@ chart-base:
     - type: ClusterIP
       ports:
         - { name: http, port: 2368, targetPort: http, protocol: TCP }
+
+  secrets:
+    - name: secrets
+      stringData:
+        mysql-user: "ghost"
+        mysql-password: ""
 
   pvcs:
     - { name: pvc, accessModes: [ReadWriteOnce], storageClass: local-path, size: 10Gi }
