@@ -1,0 +1,9 @@
+apiVersion: v2
+name: flipt
+type: application
+version: 1.0.0
+description: Flipt v1 isolated environment
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base

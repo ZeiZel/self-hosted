@@ -1,0 +1,15 @@
+chart-base:
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  services:
+    - ports: [{name: http, port: 8080, targetPort: http}]
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}}]
+        ports: [{protocol: TCP, port: 443}]
+  serviceMonitor: {enabled: true, port: http, path: /metrics}

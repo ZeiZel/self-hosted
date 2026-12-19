@@ -1,0 +1,44 @@
+{{- $environment := trimPrefix "flipt-" .Release.Name -}}
+{{- if not (has $environment (list "dev" "staging" "prod")) -}}{{ fail "Flipt must use a separate dev, staging or prod release" }}{{- end -}}
+{{- $all := (.Values | getOrNil "fliptEnvironments") | default dict -}}
+{{- $cfg := index $all $environment | default dict -}}
+{{- if ne ($cfg.edition | default "") "oss-v1" -}}{{ fail "Only the explicitly selected Flipt OSS v1 edition is supported" }}{{- end -}}
+{{- $image := required "Set the Flipt image digest" $cfg.image -}}
+{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "Flipt image must be pinned by digest" }}{{- end -}}
+{{- $host := required "Set the Flipt environment host" $cfg.host -}}
+{{- $auth := required "Set the Flipt Authentik address" $cfg.authentikAddress -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "Flipt host must be a DNS name" }}{{- end }}
+flipt:
+  host: {{ $host | quote }}
+  sdkMiddleware: {{ $cfg.sdkMiddleware | default "" | quote }}
+chart-base:
+  workloads:
+    - kind: Deployment
+      replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: {{ .Release.Name | quote }}
+        vault.hashicorp.com/agent-inject-secret-db_url: {{ printf "secret/data/flipt/%s" $environment | quote }}
+        vault.hashicorp.com/agent-inject-template-db_url: {{ printf "{{ with secret %q }}{{ .Data.data.db_url }}{{ end }}" (printf "secret/data/flipt/%s" $environment) | quote }}
+        vault.hashicorp.com/agent-inject-secret-config: {{ printf "secret/data/flipt/%s" $environment | quote }}
+        vault.hashicorp.com/agent-inject-template-config: {{ printf "{{ with secret %q }}{{ .Data.data.config_yaml }}{{ end }}" (printf "secret/data/flipt/%s" $environment) | quote }}
+      containers:
+        - name: flipt
+          image: {{ $image | quote }}
+          command: [/bin/sh, -ec]
+          args: ['test -s /vault/secrets/db_url; test -s /vault/secrets/config; export FLIPT_DB_URL="$(cat /vault/secrets/db_url)"; exec /flipt --config /vault/secrets/config']
+          env:
+            - {name: FLIPT_AUTHENTICATION_REQUIRED, value: "true"}
+            - {name: FLIPT_META_TELEMETRY_ENABLED, value: "false"}
+            - {name: FLIPT_META_CHECK_FOR_UPDATES, value: "false"}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /health, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /health, port: http}}
+          livenessProbe: {httpGet: {path: /health, port: http}}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 256Mi}}]
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}
