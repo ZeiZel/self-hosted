@@ -210,6 +210,32 @@ func Load(root string) (*Catalog, error) {
 		path := filepath.Join(dir, entry.Name(), "selfhost.yaml")
 		resolved, err := filepath.EvalSymlinks(path)
 		if os.IsNotExist(err) {
+			chartPath := filepath.Join(dir, entry.Name(), "Chart.yaml")
+			chartResolved, chartErr := filepath.EvalSymlinks(chartPath)
+			if os.IsNotExist(chartErr) {
+				continue
+			}
+			if chartErr != nil {
+				return nil, chartErr
+			}
+			if !within(base, pkgDir) || !within(pkgDir, chartResolved) {
+				return nil, fmt.Errorf("%s: chart metadata escapes package directory", chartPath)
+			}
+			chartNode, chartErr := read(chartPath)
+			if chartErr != nil {
+				return nil, chartErr
+			}
+			var chart struct {
+				Name    string `yaml:"name"`
+				Version string `yaml:"version"`
+			}
+			if chartErr := chartNode.Decode(&chart); chartErr != nil || chart.Name != entry.Name() || chart.Version == "" {
+				return nil, fmt.Errorf("%s: invalid chart name or version", chartPath)
+			}
+			if _, ok := c.Legacy[chart.Name]; ok {
+				return nil, fmt.Errorf("%s: package %q conflicts with %s", chartPath, chart.Name, origins[chart.Name][0].Path)
+			}
+			c.Packages = append(c.Packages, newPackage(chart.Name, Source{"local", "."}, chart.Version, []Origin{{chartPath, 1}}, "Basic"))
 			continue
 		}
 		if err != nil {
@@ -220,6 +246,9 @@ func Load(root string) (*Catalog, error) {
 		}
 		n, err := read(path)
 		if err != nil {
+			return nil, err
+		}
+		if err := validateManifest(root, path, pkgDir, n); err != nil {
 			return nil, err
 		}
 		var m struct {
