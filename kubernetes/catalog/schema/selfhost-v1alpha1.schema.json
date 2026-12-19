@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://selfhost.io/schema/v1alpha1/application.json",
+  "title": "Selfhost Application v1alpha1",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {"type": "string", "enum": ["selfhost.io/v1alpha1"]},
+    "kind": {"type": "string", "enum": ["Application"]},
+    "metadata": {
+      "type": "object", "required": ["name", "version"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "displayName": {"type": "string"}, "license": {"type": "string"}
+      }
+    },
+    "spec": {
+      "type": "object", "required": ["source"],
+      "properties": {
+        "level": {"type": "string", "enum": ["Basic", "Managed", "Native"]},
+        "source": {
+          "type": "object", "required": ["type"],
+          "properties": {
+            "type": {"type": "string", "enum": ["local", "helm", "oci", "git", "image"]},
+            "url": {"type": "string", "minLength": 1}, "path": {"type": "string", "minLength": 1},
+            "reference": {"type": "string", "minLength": 1}, "ref": {"type": "string", "minLength": 1},
+            "version": {"type": "string", "minLength": 1}
+          }
+        },
+        "deployment": {"type": "object", "properties": {"namespace": {"type": "string", "minLength": 1}}},
+        "settings": {"type": "object", "properties": {"schema": {"type": ["object", "string"]}}},
+        "dependencies": {"type": "array", "items": {"type": "object", "required": ["capability"], "properties": {
+          "capability": {"type": "string", "minLength": 1}, "required": {"type": "boolean"},
+          "mode": {"type": "string"}, "enabledWhen": {"type": "string"}
+        }}},
+        "bindings": {"type": "array", "items": {"type": "object", "required": ["target"], "properties": {
+          "target": {"type": "string", "pattern": "^(|/([^~/]|~[01])*)($|/([^~/]|~[01])*)*$"}
+        }}},
+        "integrations": {"type": "object"}, "authentication": {"type": "object"},
+        "network": {"type": "object"}, "monitoring": {"type": "object"},
+        "backup": {"type": "object"}, "updates": {"type": "object"}
+      }
+    }
+  }
+}

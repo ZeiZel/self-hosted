@@ -43,6 +43,24 @@ func newAppsCmd() *cobra.Command {
 		},
 	}
 	list.Flags().BoolVar(&asJSON, "json", false, "Output as JSON")
-	cmd.AddCommand(list)
+	var target string
+	migrate := &cobra.Command{
+		Use: "migrate <id>", Short: "Print a manifest candidate without changing files", Args: cobra.ExactArgs(1),
+		RunE: func(c *cobra.Command, args []string) error {
+			paths, err := repoRoot()
+			if err != nil {
+				return err
+			}
+			data, err := catalog.MigrationCandidate(paths.Root, args[0], target)
+			if err != nil {
+				return err
+			}
+			_, err = c.OutOrStdout().Write(data)
+			return err
+		},
+	}
+	migrate.Flags().StringVar(&target, "to", "", "Target manifest version")
+	_ = migrate.MarkFlagRequired("to")
+	cmd.AddCommand(list, migrate)
 	return cmd
 }
