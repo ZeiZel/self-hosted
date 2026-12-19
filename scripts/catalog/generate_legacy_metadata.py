@@ -28,6 +28,7 @@ def main():
             legacy[name] = entry
     if not legacy:
         raise ValueError("Legacy registry is empty")
+    evidence = json.loads((Path(__file__).resolve().parent / "builtin_evidence.json").read_text(encoding="utf-8"))
     outputs = {}
     exceptions = []
     inventory = []
@@ -77,6 +78,13 @@ def main():
             for key in ("settings", "bindings"):
                 if key in existing.get("spec", {}):
                     manifest["spec"][key] = existing["spec"][key]
+        # Evidence describes upstream products, not proof of the pinned image edition.
+        if name not in evidence:
+            raise ValueError("Missing license evidence for " + name)
+        manifest["metadata"].update(evidence[name])
+        spec = manifest["spec"]
+        spec.setdefault("authentication", {"nativeSSO": "unreviewed", "reviewReason": "Owner must review application and machine-client authentication."})
+        spec.setdefault("backup", {"assets": [], "status": "unreviewed", "reviewReason": "Owner must identify persistent state and verify restore procedures."})
         # Record public service DNS names only. Do not copy connection strings,
         # chart literals or credential-bearing values to the migration log.
         paths = [root / "releases" / v for v in (entry.get("valueFiles") or [name + ".yaml.gotmpl"])]
@@ -86,16 +94,37 @@ def main():
         for path in paths:
             if not path.resolve().is_relative_to(root) or not path.is_file():
                 continue
-            endpoints.update(re.findall(r"(?<![a-z0-9.-])([a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local)", path.read_text(encoding="utf-8-sig")))
+            content = path.read_text(encoding="utf-8-sig")
+            # Commented examples are not live service references.
+            content = "\n".join(line for line in content.splitlines() if not line.lstrip().startswith("#"))
+            endpoints.update(re.findall(r"(?<![a-z0-9.-])([a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local)", content))
         bindings = {"postgresql": "postgres", "valkey-primary": "valkey", "valkey-master": "valkey", "valkey-headless": "valkey"}
         referenced = {"db/" + bindings.get(host.split(".")[0], host.split(".")[0]) for host in endpoints if ".db.svc." in host}
-        spec = manifest["spec"]
+        reference_notes = {}
+        if name == "glance":
+            reference_notes = {ref: "Dashboard description only; not a runtime dependency" for ref in referenced}
+        elif name == "monitoring" and "db/minio" in referenced:
+            reference_notes["db/minio"] = "Optional metrics scrape target; not a startup dependency"
+        review = referenced.difference(needs).difference(reference_notes)
+        settings_status = "owner-review-required"
+        settings_reason = "No verified resource binding for this release"
+        if repo == "bitnami" and (name, chart) in {("postgres", "postgresql"), ("mysql", "mysql"), ("valkey", "valkey"), ("mongodb", "mongodb"), ("clickhouse", "clickhouse"), ("rabbitmq", "rabbitmq"), ("minio", "minio")}:
+            settings_status = "vendor-primary-resources"
+            settings_reason = "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded"
+        elif repo == "charts" and (root / "charts" / chart / "values.yaml").is_file():
+            chart_values = yaml.safe_load((root / "charts" / chart / "values.yaml").read_text(encoding="utf-8-sig")) or {}
+            workloads = (chart_values.get("chart-base") or {}).get("workloads") or []
+            if workloads and all(isinstance(w, dict) and w.get("containers") for w in workloads):
+                settings_status = "native-chart-base"
+                settings_reason = "Controls target declared chart-base workloads and containers; review release-level overrides"
         inventory.append({"legacyID": name, "package": name, "instance": namespace + "/" + name,
                           "version": version, "needs": needs, "endpoints": sorted(endpoints),
-                          "reviewReferences": sorted(referenced.difference(needs)),
+                          "reviewReferences": sorted(review), "referenceNotes": reference_notes,
                           "license": manifest["metadata"].get("license", "unknown"),
                           "authentication": spec.get("authentication", {}).get("nativeSSO", "unclassified"),
                           "backup": spec.get("backup", {}).get("assets", []),
+                          "backupStatus": spec.get("backup", {}).get("status", "declared"),
+                          "settingsStatus": settings_status, "settingsReason": settings_reason,
                           "explicitBindings": sorted(spec.get("bindings", {})),
                           "status": "legacy-authoritative", "replacement": REPLACEMENTS.get(name),
                           "preserveData": True})
