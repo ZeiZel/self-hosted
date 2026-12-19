@@ -1,5 +1,13 @@
 {{- range $svc := .Values.services }}
 {{- $top := $ }}
+{{- $annotations := $svc.annotations | default dict }}
+{{- if $top.Values.kubernetesDiscoveryOnly }}
+{{- $filtered := dict }}
+{{- range $key, $value := $annotations }}
+{{- if not (hasPrefix "consul.hashicorp.com/" $key) }}{{- $_ := set $filtered $key $value }}{{- end }}
+{{- end }}
+{{- $annotations = $filtered }}
+{{- end }}
 ---
 apiVersion: v1
 kind: Service
@@ -8,7 +16,7 @@ metadata:
   namespace: {{ $top.Release.Namespace }}
   labels:
     {{- include "chart-base.labels" $top | nindent 4 }}
-  {{- with $svc.annotations }}
+  {{- with $annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
   {{- end }}

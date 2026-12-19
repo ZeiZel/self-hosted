@@ -118,6 +118,11 @@
   when: observability_enabled | bool
   tags: [infrastructure, observability]
 
+- name: Include optional namespace mesh enrollment
+  ansible.builtin.include_tasks: istio_namespaces.yml
+  when: istio_namespace_enrollment_enabled | bool
+  tags: [infrastructure, istio_namespaces]
+
 - name: Include optional Istio ambient mesh
   ansible.builtin.include_tasks: istio.yml
   when: istio_enabled | bool

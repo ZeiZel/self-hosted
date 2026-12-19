@@ -47,6 +47,7 @@ securityContext:
 #   volumeClaimTemplates: [] # StatefulSet only
 workloads: []
 workloadPodAnnotations: {}
+kubernetesDiscoveryOnly: false
 
 # Standalone Services (each may select a workload component via `component`).
 # - name: ""                 # suffix (omit for the main service)

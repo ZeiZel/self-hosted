@@ -185,3 +185,8 @@ xray_proxy_enabled: false
 xray_proxy_values_file: ""
 xray_proxy_routes_reviewed: false
 keda_candidate_file: ""
+
+istio_namespace_enrollment_enabled: false
+istio_namespace_enrollment_reviewed: false
+istio_namespace_mode: disabled
+istio_namespace_names: []
