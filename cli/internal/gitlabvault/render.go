@@ -133,7 +133,11 @@ func Render(input io.Reader, output io.Writer, c Config) error {
 	if err != nil {
 		return err
 	}
-	decoder := yaml.NewDecoder(io.LimitReader(input, 32<<20))
+	raw, err := io.ReadAll(io.LimitReader(input, (32<<20)+1))
+	if err != nil || len(raw) > 32<<20 {
+		return fmt.Errorf("Helm manifest is too large or unavailable")
+	}
+	decoder := yaml.NewDecoder(bytes.NewReader(raw))
 	docs := []map[string]any{}
 	seenTargets := map[string]bool{}
 	used := map[string]bool{}
@@ -178,7 +182,6 @@ func Render(input io.Reader, output io.Writer, c Config) error {
 					}
 				}
 			}
-			used[name] = true
 			continue
 		}
 		key := kind + "/" + name
@@ -368,15 +371,16 @@ func transform(doc map[string]any, target Target, secrets map[string]map[string]
 				index++
 				injected := fmt.Sprintf("item-%d", index)
 				annotations["vault.hashicorp.com/agent-inject-secret-"+injected] = sourceConfig.Path
-				annotations["vault.hashicorp.com/agent-inject-template-"+injected] = fmt.Sprintf("{{ with secret %q }}{{ index .Data.data %q }}{{ end }}", sourceConfig.Path, sourceConfig.Field)
+				annotations["vault.hashicorp.com/agent-inject-template-"+injected] = fmt.Sprintf("{{ with secret %q }}{{ with index .Data.data %q }}{{ . }}{{ end }}{{ end }}", sourceConfig.Path, sourceConfig.Field)
 				annotations["vault.hashicorp.com/agent-inject-perms-"+injected] = "0400"
+				annotations["vault.hashicorp.com/error-on-missing-key-"+injected] = "true"
 				destination := "/output/" + volumeName + "/" + path
 				if destinations[destination] {
 					return fmt.Errorf("duplicate projected secret path")
 				}
 				destinations[destination] = true
 				parent := destination[:strings.LastIndex(destination, "/")]
-				commands = append(commands, "mkdir -p "+parent+"; cp /vault/secrets/"+injected+" "+destination+"; chmod 0400 "+destination)
+				commands = append(commands, "test -s /vault/secrets/"+injected+"; mkdir -p "+parent+"; cp /vault/secrets/"+injected+" "+destination+"; chmod 0400 "+destination)
 				used[secretName] = true
 			}
 		}
