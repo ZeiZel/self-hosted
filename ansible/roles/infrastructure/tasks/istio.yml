@@ -5,6 +5,7 @@
       - istio_cni_compatibility_reviewed | bool
       - istio_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
       - istio_cni_values_file | length > 0
+      - not (istio_kiali_enabled | bool) or (istio_kiali_version is match('^[0-9]+\.[0-9]+\.[0-9]+$') and istio_kiali_values_file | length > 0)
     fail_msg: "Review Calico and CNI compatibility, then provide a pinned version and CNI values."
 
 - name: Deploy optional ambient mesh control plane
@@ -19,6 +20,9 @@
     KUBECONFIG: "{{ kubeconfig_path }}"
     SELFHOST_ISTIO_VERSION: "{{ istio_chart_version }}"
     SELFHOST_ISTIO_CNI_VALUES: "{{ istio_cni_values_file }}"
+    SELFHOST_KIALI_ENABLED: "{{ istio_kiali_enabled | bool | ternary('true', 'false') }}"
+    SELFHOST_KIALI_VERSION: "{{ istio_kiali_version }}"
+    SELFHOST_KIALI_VALUES: "{{ istio_kiali_values_file }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode

@@ -133,6 +133,9 @@ istio_enabled: false
 istio_chart_version: ""
 istio_cni_values_file: ""
 istio_cni_compatibility_reviewed: false
+istio_kiali_enabled: false
+istio_kiali_version: ""
+istio_kiali_values_file: ""
 
 observability_enabled: false
 observability_environment: {}
