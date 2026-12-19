@@ -16,6 +16,8 @@ type Global struct {
 	Config  string
 }
 
+var extraCommands []func(*Global) *cobra.Command
+
 // NewRoot builds the root command and registers every subcommand.
 func NewRoot() *cobra.Command {
 	g := &Global{}
@@ -41,7 +43,7 @@ func NewRoot() *cobra.Command {
 	defaultHelp := root.HelpFunc()
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		if cmd == root && !g.NoColor {
-			fmt.Println(ui.Title.Render("  ⎈ selfhost") + ui.Muted.Render("  v"+core.Version+" — self-hosted infrastructure CLI"))
+			fmt.Println(ui.Title.Render("  âŽˆ selfhost") + ui.Muted.Render("  v"+core.Version+" â€” self-hosted infrastructure CLI"))
 		}
 		defaultHelp(cmd, args)
 	})
@@ -50,6 +52,7 @@ func NewRoot() *cobra.Command {
 		newInitCmd(g),
 		newInventoryCmd(g),
 		newServicesCmd(g),
+		newAppsCmd(),
 		newPlanCmd(g),
 		newDeployCmd(g),
 		newStatusCmd(g),
@@ -66,5 +69,8 @@ func NewRoot() *cobra.Command {
 		newGatewayCmd(g),
 		newUpdateCmd(g),
 	)
+	for _, factory := range extraCommands {
+		root.AddCommand(factory(g))
+	}
 	return root
 }

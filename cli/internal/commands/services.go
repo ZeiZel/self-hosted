@@ -3,59 +3,30 @@ package commands
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
 	"github.com/ZeiZel/self-hosted/cli/internal/ui"
 	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
-// appEntry mirrors an entry in kubernetes/apps/_others.yaml.
-type appEntry struct {
-	Repo      string   `yaml:"repo"`
-	Chart     string   `yaml:"chart"`
-	Namespace string   `yaml:"namespace"`
-	Version   string   `yaml:"version"`
-	Installed *bool    `yaml:"installed"`
-	Needs     []string `yaml:"needs"`
-}
+type appEntry = catalog.LegacyEntry
 
 func loadAppRegistry() (map[string]appEntry, error) {
 	paths, err := repoRoot()
 	if err != nil {
 		return nil, err
 	}
-	// The registry is split across kubernetes/apps/*.yaml, each wrapping its
-	// entries in a top-level `apps:` key. Merge them all.
-	dir := filepath.Dir(paths.AppsRegistry)
-	files, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	c, err := catalog.Load(paths.Root)
 	if err != nil {
 		return nil, err
 	}
-	reg := map[string]appEntry{}
-	for _, f := range files {
-		data, err := os.ReadFile(f)
-		if err != nil {
-			return nil, err
-		}
-		var wrapper struct {
-			Apps map[string]appEntry `yaml:"apps"`
-		}
-		if err := yaml.Unmarshal(data, &wrapper); err != nil {
-			return nil, fmt.Errorf("%s: %w", filepath.Base(f), err)
-		}
-		for k, v := range wrapper.Apps {
-			reg[k] = v
-		}
+	for _, warning := range c.Warnings {
+		fmt.Fprintln(os.Stderr, "warning:", warning)
 	}
-	if len(reg) == 0 {
-		return nil, fmt.Errorf("no apps found under %s", dir)
-	}
-	return reg, nil
+	return c.Legacy, nil
 }
-
 func sortedKeys(m map[string]appEntry) []string {
 	ks := make([]string, 0, len(m))
 	for k := range m {
@@ -86,10 +57,10 @@ func newServicesCmd(g *Global) *cobra.Command {
 				if e.Installed != nil && !*e.Installed {
 					installed = "no"
 				}
-				rows = append(rows, []string{name, e.Namespace, e.Chart, e.Version, installed})
+				rows = append(rows, []string{name, e.Namespace, e.Repo, e.Chart, e.Version, installed})
 			}
 			ui.Header(fmt.Sprintf("Services (%d)", len(reg)))
-			fmt.Println(ui.Table([]string{"Name", "Namespace", "Chart", "Version", "Installed"}, rows))
+			fmt.Println(ui.Table([]string{"Name", "Namespace", "Repo", "Chart", "Version", "Desired"}, rows))
 			return nil
 		},
 	}
