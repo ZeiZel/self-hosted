@@ -101,6 +101,8 @@ apps:
     version: v1.0.0
     needs:
       - ingress/traefik
+      - db/mongodb
+      - db/minio
       - service/vault
 
   excalidraw:
@@ -308,7 +310,6 @@ apps:
     version: "1.0.0"
     needs:
       - ingress/traefik
-      - service/consul
       - db/postgres
       - service/vault
 

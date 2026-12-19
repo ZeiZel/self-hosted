@@ -24,6 +24,26 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Restrict peers using device IDs and approve every folder separately.",
+      "grants": [
+        "devices.pair",
+        "folders.sync"
+      ],
+      "protocols": [
+        "https",
+        "bep"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "device-config",
+        "folders"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

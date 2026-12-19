@@ -26,6 +26,28 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Use the browser gateway for interactive access. Configure a separate approved DAV client path before enabling synchronization.",
+      "grants": [
+        "files.read",
+        "files.write",
+        "files.share"
+      ],
+      "protocols": [
+        "https",
+        "webdav"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "files",
+        "instance-config"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

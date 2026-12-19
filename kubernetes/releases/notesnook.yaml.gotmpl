@@ -1,35 +1,36 @@
-namespace: productivity
-
-environment:
-  INSTANCE_NAME: "notesnook-instance"
-  NOTESNOOK_API_SECRET: "{{ .Values.secrets.notesnookSecret }}"
-  DISABLE_ACCOUNT_CREATION: "0"
-  NOTESNOOK_APP_PUBLIC_URL: "http://notesnook.{{ .Values.infra.host }}"
-  AUTH_SERVER_PUBLIC_URL: "http://identity.notesnook.{{ .Values.infra.host }}"
-  ATTACHMENTS_SERVER_PUBLIC_URL: "http://sse.notesnook.{{ .Values.infra.host }}"
-
-mongodb:
-  external: true
-  host: "mongodb-0.mongodb-headless.db.svc.cluster.local"
-  port: 27017
-  replicaSet: "rs0"
-
-minio:
-  external: true
-  endpoint: "http://minio.db.svc.cluster.local:9000"
-  accessKey: "minioadmin"
-  secretKey: "minioadmin"
-  bucketName: "attachments"
-  useSSL: false
-
-ingress:
-  hosts:
-    - host: notesnook.{{ .Values.infra.host }}
-      service: notesnook-server
-      port: 8010
-    - host: identity.notesnook.{{ .Values.infra.host }}
-      service: identity-server
-      port: 8011
-    - host: sse.notesnook.{{ .Values.infra.host }}
-      service: sse-server
-      port: 8012
+{{- $cfg := .Values.notesnook | default dict -}}
+{{- $app := required "Set notesnook.appURL" $cfg.appURL -}}
+{{- $api := required "Set notesnook.apiURL" $cfg.apiURL -}}
+{{- $identity := required "Set notesnook.identityURL" $cfg.identityURL -}}
+{{- $sse := required "Set notesnook.sseURL" $cfg.sseURL -}}
+{{- $attachments := required "Set notesnook.attachmentsURL" $cfg.attachmentsURL -}}
+{{- $monograph := required "Set notesnook.monographURL" $cfg.monographURL -}}
+{{- $s3 := required "Set notesnook.s3InternalURL" $cfg.s3InternalURL -}}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]+)?$" $s3) -}}{{ fail "Notesnook S3 endpoint must use HTTPS" }}{{- end -}}
+{{- $instance := required "Set notesnook.instanceName" $cfg.instanceName -}}
+{{- range $u := list $app $api $identity $sse $attachments $monograph -}}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+$" $u) -}}{{ fail "Notesnook public URLs must be HTTPS origins" }}{{- end -}}
+{{- end }}
+chart-base:
+  containerEnvOverrides:
+    {{- range $container := list "identity" "sync" "sse" }}
+    {{ $container }}:
+      INSTANCE_NAME: {{ $instance | quote }}
+      NOTESNOOK_APP_PUBLIC_URL: {{ $app | quote }}
+      NOTESNOOK_APP_HOST: {{ $app | quote }}
+      NOTESNOOK_API_PUBLIC_URL: {{ $api | quote }}
+      AUTH_SERVER_PUBLIC_URL: {{ $identity | quote }}
+      IDENTITY_SERVER_URL: {{ $identity | quote }}
+      ATTACHMENTS_SERVER_PUBLIC_URL: {{ $attachments | quote }}
+      S3_SERVICE_URL: {{ $attachments | quote }}
+      S3_INTERNAL_SERVICE_URL: {{ $s3 | quote }}
+      MONOGRAPH_PUBLIC_URL: {{ $monograph | quote }}
+    {{- end }}
+  routing:
+    identity:
+      enabled: true
+      address: {{ required "Set notesnook.authentikAddress for the protected sync gateway" $cfg.authentikAddress | quote }}
+    httpRoutes:
+      - {name: api, host: {{ trimPrefix "https://" $api | quote }}, service: notesnook-sync, port: 5264}
+      - {name: identity, host: {{ trimPrefix "https://" $identity | quote }}, service: notesnook-identity, port: 8264}
+      - {name: sse, host: {{ trimPrefix "https://" $sse | quote }}, service: notesnook-sse, port: 7264}

@@ -1,0 +1,10 @@
+apiVersion: v2
+name: nextcloud
+description: Nextcloud file service
+type: application
+version: 1.0.0
+appVersion: "31.0.14"
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base

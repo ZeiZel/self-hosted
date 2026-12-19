@@ -32,6 +32,25 @@
       "exceptions": [
         "disabled in legacy registry"
       ]
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Community Edition requires a separate application account and personal API credentials.",
+      "grants": [
+        "issues.read",
+        "issues.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "objects"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

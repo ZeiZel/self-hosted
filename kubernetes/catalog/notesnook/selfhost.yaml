@@ -26,6 +26,28 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Native identity and end-to-end encryption remain required. Retain the client recovery key separately.",
+      "grants": [
+        "notes.sync",
+        "notes.attachments",
+        "notes.publish"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mongodb",
+        "objects",
+        "identity-config"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

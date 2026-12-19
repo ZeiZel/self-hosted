@@ -24,6 +24,23 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "A browser session does not grant access to another user's room keys.",
+      "grants": [
+        "canvas.use"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "client-export"
+      ],
+      "restoreWithPermissions": true
     }
   }
 }

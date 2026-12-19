@@ -63,6 +63,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional mailing lists
+  ansible.builtin.include_tasks: listmonk.yml
+  when: listmonk_enabled | bool
+  tags: [infrastructure, listmonk]
+
 - name: Include optional KEDA controller
   ansible.builtin.include_tasks: keda.yml
   when: keda_enabled | bool

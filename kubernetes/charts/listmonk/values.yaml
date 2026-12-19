@@ -1,0 +1,53 @@
+﻿chart-base:
+  serviceAccount:
+    create: true
+    automount: true
+  rbac:
+    create: true
+    rules: []
+  workloads:
+    - kind: Deployment
+      replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: listmonk
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/listmonk/database
+        vault.hashicorp.com/agent-inject-template-db_password: '{{ with secret "secret/data/listmonk/database" }}{{ .Data.data.password }}{{ end }}'
+      containers:
+        - name: listmonk
+          image: listmonk/listmonk:v4.1.0
+          command: ["/bin/sh", "-c"]
+          args: ["./listmonk --install --idempotent --yes --config '' && ./listmonk --upgrade --yes --config '' && exec ./listmonk --config ''"]
+          env:
+            - {name: LISTMONK_app__address, value: "0.0.0.0:9000"}
+            - {name: LISTMONK_db__host, value: "postgresql.db.svc.cluster.local"}
+            - {name: LISTMONK_db__port, value: "5432"}
+            - {name: LISTMONK_db__database, value: listmonk}
+            - {name: LISTMONK_db__user, value: listmonk}
+            - {name: LISTMONK_db__password_FILE, value: /vault/secrets/db_password}
+          ports: [{name: http, containerPort: 9000}]
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 30, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+  services:
+    - ports: [{name: http, port: 9000, targetPort: http}]
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: social}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: stalwart}}
+        ports: [{protocol: TCP, port: 587}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
+        ports: [{protocol: TCP, port: 8200}]
+  serviceMonitor:
+    enabled: false
