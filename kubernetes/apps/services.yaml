@@ -73,6 +73,8 @@ apps:
     needs:
       - ingress/traefik
       - service/vault
+      - db/postgres
+      - db/valkey
 
   pangolin:
     repo: charts

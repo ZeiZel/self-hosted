@@ -528,3 +528,9 @@ The optional `selfhost_personal_services` tag installs controller services behin
 The separate `nextcloud_household` tag adds approved group memberships. It does not remove existing users or prove share isolation. Browser forward authentication does not grant Git, registry, mail, DAV or synchronization client access. Keep unsupported clients closed until their protocol-specific access and revocation path has been exercised.
 
 Signed OCI cache authentication uses a private controller key at `/etc/selfhost/catalog-cache-key` (32–4096 bytes) and an approved fetch image at `/etc/selfhost/catalog-fetch-image`. Rotation invalidates previous cache authentication. Imports require explicit review and a separate chart lock per release.
+
+### Installation mode and retained applications
+
+Run `selfhost profile plan home --fresh` to preview a new installation. Choose the new-install option in the wizard before the first save to persist the decision for that cluster. A saved legacy configuration cannot be converted with this flag. Existing installations retain their registry and cutover contracts. Removing an application from a selection does not authorize uninstalling it or deleting its data.
+
+Fresh profiles omit Consul, Vault, Valkey, MinIO, Bytebase, Hub, YouTrack and TeamCity. Kubernetes handles discovery. The dependency resolver requests OpenBao, Redis and SeaweedFS outside the application registry when required. Database packages enter the graph through consumer dependencies or explicit selections. Penpot requires PostgreSQL and Redis. Fresh GitLab requires object storage even with its bundled MinIO disabled. Developer and team profiles include Plane, GitLab routing and n8n. The enterprise profile adds the three Flipt environments and development tooling.

@@ -43,11 +43,12 @@ type Instance struct {
 	HPAOwned        *bool             `yaml:"hpaOwned,omitempty" json:"hpaOwned,omitempty"`
 }
 type State struct {
-	APIVersion string                    `yaml:"apiVersion" json:"apiVersion"`
-	Instances  []Instance                `yaml:"instances" json:"instances"`
-	Options    map[string]ClusterOptions `yaml:"options,omitempty" json:"options,omitempty"`
-	revision   [32]byte
-	persisted  bool
+	FreshClusters map[string]bool           `yaml:"freshClusters,omitempty" json:"freshClusters,omitempty"`
+	APIVersion    string                    `yaml:"apiVersion" json:"apiVersion"`
+	Instances     []Instance                `yaml:"instances" json:"instances"`
+	Options       map[string]ClusterOptions `yaml:"options,omitempty" json:"options,omitempty"`
+	revision      [32]byte
+	persisted     bool
 }
 
 var safe = regexp.MustCompile(`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`)
@@ -61,6 +62,11 @@ func Path(root, env string) (string, error) {
 func Validate(s *State, env string) error {
 	if s.APIVersion != "selfhost.io/v1alpha1" {
 		return fmt.Errorf("unsupported instance state version")
+	}
+	for cluster, fresh := range s.FreshClusters {
+		if !safe.MatchString(cluster) || !fresh {
+			return fmt.Errorf("invalid fresh installation marker")
+		}
 	}
 	for cluster, options := range s.Options {
 		if !safe.MatchString(cluster) {

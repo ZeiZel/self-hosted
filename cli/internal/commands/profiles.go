@@ -14,7 +14,7 @@ func profileCmd(g *Global) *cobra.Command {
 	root.AddCommand(&cobra.Command{Use: "list", Args: cobra.NoArgs, RunE: func(_ *cobra.Command, _ []string) error { return printJSON(profiles.Names) }})
 	for _, name := range []string{"plan", "export"} {
 		var add, remove, choose []string
-		var oss, allowUnknown, allowRestricted bool
+		var oss, allowUnknown, allowRestricted, newInstall bool
 		var availability, resourcePolicy, security string
 		cmd := &cobra.Command{Use: name + " <profile>", Args: cobra.ExactArgs(1), RunE: func(_ *cobra.Command, args []string) error {
 			paths, e := repoRoot()
@@ -33,6 +33,17 @@ func profileCmd(g *Global) *cobra.Command {
 			if e != nil {
 				return e
 			}
+			state, exists, e := desired(g)
+			if e != nil {
+				return e
+			}
+			fresh := state.FreshClusters[g.Cluster]
+			if newInstall && exists && !fresh {
+				return fmt.Errorf("cannot convert persisted installations with --fresh")
+			}
+			fresh = fresh || newInstall
+			all = profiles.InstallationCatalog(all, fresh)
+			p = profiles.InstallationProfile(p, fresh)
 			selected, e := profiles.SelectDetailed(p, all, add, remove, choose, oss, allowUnknown, allowRestricted)
 			if e != nil {
 				return e
@@ -55,17 +66,16 @@ func profileCmd(g *Global) *cobra.Command {
 			}
 			if security != "" {
 				switch security {
-				case "standard", "strict", "custom":
+				case "minimal", "maximum", "custom":
 					p.Security = security
 				default:
 					return fmt.Errorf("invalid security policy")
 				}
 			}
-			state, _, e := desired(g)
-			if e != nil {
-				return e
-			}
 			candidate := *state
+			if fresh && !exists {
+				candidate.FreshClusters = map[string]bool{g.Cluster: true}
+			}
 			candidate.Instances = append(candidate.Instances[:0:0], state.Instances...)
 			selectedSet := map[string]bool{}
 			present := map[string]bool{}
@@ -98,7 +108,7 @@ func profileCmd(g *Global) *cobra.Command {
 					resolution = resolved
 				}
 			}
-			return printJSON(map[string]any{"profile": p.Name, "availability": p.Availability, "resources": p.Resources, "security": p.Security, "selection": selected, "resolution": resolution, "blockers": blockers, "resourceImpact": "unknown"})
+			return printJSON(map[string]any{"profile": p.Name, "freshInstallation": fresh, "availability": p.Availability, "resources": p.Resources, "security": p.Security, "selection": selected, "resolution": resolution, "blockers": blockers, "resourceImpact": "unknown"})
 		}}
 		cmd.Flags().StringSliceVar(&add, "add", nil, "Add package IDs")
 		cmd.Flags().StringSliceVar(&remove, "remove", nil, "Exclude package IDs")
@@ -107,6 +117,7 @@ func profileCmd(g *Global) *cobra.Command {
 		cmd.Flags().StringVar(&availability, "availability", "", "Availability policy, independent of profile")
 		cmd.Flags().StringVar(&resourcePolicy, "resource-policy", "", "Resource policy, independent of profile")
 		cmd.Flags().StringVar(&security, "security", "", "Security policy, independent of profile")
+		cmd.Flags().BoolVar(&newInstall, "fresh", false, "Preview a new installation without legacy providers")
 		cmd.Flags().BoolVar(&oss, "oss-only", false, "Include recognized open source licenses only")
 		cmd.Flags().BoolVar(&allowUnknown, "allow-unknown-license", false, "Record an owner decision to include unknown licenses")
 		root.AddCommand(cmd)

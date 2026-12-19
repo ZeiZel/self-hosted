@@ -37,6 +37,18 @@ func wizardCmd(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
+		fresh := original.FreshClusters[g.Cluster]
+		if !exists {
+			mode, err := askSelect("Installation mode for "+g.Cluster, []string{"Preserve existing provider bindings", "New installation with OpenBao, Redis and SeaweedFS on demand", "Cancel"})
+			if err != nil {
+				return err
+			}
+			if mode == "Cancel" {
+				return nil
+			}
+			fresh = strings.HasPrefix(mode, "New installation")
+		}
+		known = profiles.InstallationCatalog(known, fresh)
 		snapshot, e := loadWizardResources(cmd.Context(), placement, prometheus, token, hours)
 		if e != nil {
 			return e
@@ -83,6 +95,7 @@ func wizardCmd(g *Global) *cobra.Command {
 					if e != nil {
 						return e
 					}
+					p = profiles.InstallationProfile(p, fresh)
 					selected = append([]string(nil), p.Packages...)
 					stamp = ""
 				}
@@ -225,6 +238,9 @@ func wizardCmd(g *Global) *cobra.Command {
 					draft, e = copyWizardState(original)
 					if e != nil {
 						return e
+					}
+					if fresh && !exists {
+						draft.FreshClusters = map[string]bool{g.Cluster: true}
 					}
 					active := map[string]bool{}
 					for _, id := range ids {
@@ -437,7 +453,7 @@ func wizardCmd(g *Global) *cobra.Command {
 					estimate = nil
 					status = "integration options changed; render the candidate before estimating capacity"
 				}
-				preview := map[string]any{"profile": profile, "selection": chosenSelection, "changes": wizardDiff(paths.Root, g.Cluster, original, draft), "orderedReleases": ordered, "resourceImpact": status, "placement": estimate, "options": optionsDiff, "deployed": false}
+				preview := map[string]any{"profile": profile, "freshInstallation": fresh, "selection": chosenSelection, "changes": wizardDiff(paths.Root, g.Cluster, original, draft), "orderedReleases": ordered, "resourceImpact": status, "placement": estimate, "options": optionsDiff, "deployed": false}
 				if e = printJSON(preview); e != nil {
 					return e
 				}

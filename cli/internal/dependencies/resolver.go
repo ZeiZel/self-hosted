@@ -8,10 +8,12 @@ import (
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
+	"github.com/ZeiZel/self-hosted/cli/internal/profiles"
 	"github.com/ZeiZel/self-hosted/cli/internal/settings"
 )
 
 type Release struct {
+	Platform          []string          `json:"platform,omitempty"`
 	ID                string            `json:"id"`
 	Package           string            `json:"package"`
 	Version           string            `json:"version"`
@@ -90,6 +92,10 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 		i, ok := lookup[id]
 		if !ok {
 			return fmt.Errorf("dependency %s required by %s is missing", id, reason)
+		}
+		fresh := state.FreshClusters[cluster]
+		if fresh && profiles.RetainedPackage(i.PackageRef) {
+			return fmt.Errorf("%s is retained only for an existing installation", id)
 		}
 		e, ok := c.Legacy[i.PackageRef]
 		if !ok {
@@ -173,7 +179,25 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 		stateByID[id] = 1
 		stack = append(stack, id)
 		needs := append([]string{}, providerNeeds...)
+		platform := []string{}
+		if fresh && i.PackageRef == "gitlab" {
+			platform = append(platform, "seaweedfs")
+		}
 		for _, previous := range e.Needs {
+			if fresh {
+				switch previous {
+				case "service/consul":
+					continue
+				case "service/vault":
+					platform = append(platform, "openbao")
+					continue
+				case "db/minio", "db/valkey":
+					if i.Providers[map[string]string{"db/minio": "s3", "db/valkey": "redis"}[previous]] == "" {
+						platform = append(platform, map[string]string{"db/minio": "seaweedfs", "db/valkey": "redis"}[previous])
+						continue
+					}
+				}
+			}
 			capability := map[string]string{"db/valkey": "redis", "db/minio": "s3"}[previous]
 			selected := i.Providers[capability]
 			if capability == "" || selected == "" {
@@ -219,7 +243,7 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 		}
 		stack = stack[:len(stack)-1]
 		stateByID[id] = 2
-		ordered = append(ordered, Release{ID: id, Package: i.PackageRef, Version: i.Version, Needs: needs, Reason: reason, ChartDependencies: charts, DisableBundled: disabled})
+		ordered = append(ordered, Release{Platform: platform, ID: id, Package: i.PackageRef, Version: i.Version, Needs: needs, Reason: reason, ChartDependencies: charts, DisableBundled: disabled})
 		return nil
 	}
 	for _, id := range names {
