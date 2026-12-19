@@ -189,3 +189,6 @@
     - role: adguard_home
       when: adguard_home_enabled | default(false) | bool
       tags: [adguard_home]
+
+- name: Reviewed single-release actions
+  ansible.builtin.import_playbook: lifecycle.yml

@@ -8,7 +8,7 @@ import (
 )
 
 func serviceLifecycleCommands(g *Global) []*cobra.Command {
-	commands := []*cobra.Command{}
+	commands := releaseActions(g)
 	for _, action := range []string{"status", "diff", "scale", "stop", "start"} {
 		action := action
 		var noHPA bool

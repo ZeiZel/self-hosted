@@ -1,0 +1,33 @@
+---
+- name: Manage one explicitly selected release
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_lifecycle]
+  tasks:
+    - name: Require preview or exact approval
+      ansible.builtin.assert:
+        that:
+          - selfhost_action in ['restart','backup','restore','uninstall','purge']
+          - ansible_check_mode or selfhost_digest is match('^[a-f0-9]{64}$')
+          - selfhost_identity.split('/') | length == 4
+          - selfhost_context | length > 0
+    - name: Inspect or execute the reviewed action
+      ansible.builtin.command:
+        argv:
+          - python3
+          - "{{ playbook_dir }}/roles/infrastructure/files/lifecycle.py"
+          - "{{ selfhost_action }}"
+          - "{{ selfhost_context }}"
+          - "{{ selfhost_identity }}"
+          - "{{ selfhost_revision }}"
+          - "{{ selfhost_backup }}"
+          - "{{ selfhost_destination }}"
+          - "{{ '' if ansible_check_mode else selfhost_digest }}"
+        chdir: "{{ playbook_dir }}/../kubernetes"
+      check_mode: false
+      changed_when: not ansible_check_mode
+      register: lifecycle_result
+    - name: Display affected resources and action digest
+      ansible.builtin.debug:
+        msg: "{{ lifecycle_result.stdout | from_json }}"
