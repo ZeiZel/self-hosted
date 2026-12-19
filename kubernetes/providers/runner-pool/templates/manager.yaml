@@ -1,0 +1,170 @@
+{{- $pool := trimPrefix "runner-" .Release.Name }}
+{{- if not (has $pool (list "small" "standard" "heavy" "security" "deploy" "gpu")) }}{{ fail "Unknown runner pool" }}{{ end }}
+{{- if ne .Release.Namespace (printf "ci-%s" $pool) }}{{ fail "Runner pools require dedicated ci-* namespaces" }}{{ end }}
+{{- if and (eq $pool "deploy") (not .Values.protected) }}{{ fail "Configure a protected runner in GitLab before enabling the deploy pool" }}{{ end }}
+{{- if or (lt (int .Values.managers) 1) (lt (int .Values.concurrent) 1) (lt (int .Values.limit) 1) }}{{ fail "Positive manager count, concurrency and limit are required" }}{{ end }}
+{{- range $ref := list .Values.managerImage .Values.buildImage }}
+{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" (toString $ref)) }}{{ fail "Pin the manager and job images by digest" }}{{ end }}
+{{- end }}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$" (required "Set gitlabUrl" .Values.gitlabUrl)) }}{{ fail "Use the HTTPS GitLab origin" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9-]+$" .Values.nodePool) }}{{ fail "Invalid node pool" }}{{ end }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runner-manager
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: runner-job
+automountServiceAccountToken: false
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: runner-manager
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["create", "delete", "get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/exec", "pods/attach"]
+    verbs: ["create", "delete", "get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create", "get"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create", "get", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["serviceaccounts"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: runner-manager
+subjects:
+  - kind: ServiceAccount
+    name: runner-manager
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: runner-manager
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: runner-budget
+spec:
+  hard:
+    {{- required "Set namespace quota including managers and helpers" .Values.quota | toYaml | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: runner-manager
+spec:
+  replicas: {{ .Values.managers }}
+  selector:
+    matchLabels: {app: runner-manager}
+  template:
+    metadata:
+      labels: {app: runner-manager}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: {{ printf "runner-%s" $pool | quote }}
+        vault.hashicorp.com/agent-inject-secret-token: {{ printf "secret/data/ci/%s" $pool | quote }}
+        vault.hashicorp.com/agent-inject-template-token: {{ printf "{{ with secret \"secret/data/ci/%s\" }}{{ .Data.data.token }}{{ end }}" $pool | quote }}
+    spec:
+      serviceAccountName: runner-manager
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: manager
+          image: {{ .Values.managerImage | quote }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: 500m, memory: 512Mi, ephemeral-storage: 256Mi}
+          workingDir: /work
+          env: [{name: HOME, value: /work}]
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              umask 077
+              token="$(cat /vault/secrets/token)"
+              case "$token" in glrt-*) ;; *) exit 1 ;; esac
+              case "$token" in *[!A-Za-z0-9._-]*) exit 1 ;; esac
+              printf 'concurrent = %d\nlisten_address = ":9252"\n[[runners]]\ntoken = "%s"\n' {{ .Values.concurrent }} "$token" > /work/config.toml
+              unset token
+              cat >> /work/config.toml <<'CONFIG'
+              name = {{ .Release.Name | quote }}
+              url = {{ .Values.gitlabUrl | quote }}
+              executor = "kubernetes"
+              limit = {{ .Values.limit | int }}
+              [runners.kubernetes]
+              namespace = {{ .Release.Namespace | quote }}
+              service_account = "runner-job"
+              automount_service_account_token = false
+              privileged = false
+              allow_privilege_escalation = false
+              image = {{ .Values.buildImage | quote }}
+              {{- range $type := list "build" "helper" "service" }}
+              {{- $res := index $.Values.resources $type }}
+              {{- range $key := list "cpu_request" "cpu_limit" "memory_request" "memory_limit" "ephemeral_storage_request" "ephemeral_storage_limit" }}
+              {{ if ne $type "build" }}{{ $type }}_{{ end }}{{ $key }} = {{ required $key (index $res $key) | toString | quote }}
+              {{- end }}
+              {{- end }}
+              [runners.kubernetes.node_selector]
+              "selfhost.io/pool" = {{ .Values.nodePool | quote }}
+              [runners.kubernetes.pod_labels]
+              "selfhost.io/job" = {{ $pool | quote }}
+              CONFIG
+              exec gitlab-runner run --config /work/config.toml --working-directory /work
+          volumeMounts:
+            - {name: work, mountPath: /work}
+            - {name: tmp, mountPath: /tmp}
+          ports: [{name: metrics, containerPort: 9252}]
+          startupProbe: {tcpSocket: {port: metrics}, failureThreshold: 30, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: metrics}}
+          livenessProbe: {tcpSocket: {port: metrics}}
+      volumes:
+        - name: work
+          emptyDir: {medium: Memory, sizeLimit: 32Mi}
+        - name: tmp
+          emptyDir: {sizeLimit: 128Mi}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+{{- range $kind := list "manager" "job" }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $kind }}-egress
+spec:
+  podSelector:
+    {{- if eq $kind "manager" }}
+    matchLabels: {app: runner-manager}
+    {{- else }}
+    matchLabels: {selfhost.io/job: {{ $pool | quote }}}
+    {{- end }}
+  policyTypes: [Egress]
+  egress:
+    {{- required "Specify explicit pool egress rules" (index $.Values (printf "%sEgress" $kind)) | toYaml | nindent 4 }}
+{{- end }}

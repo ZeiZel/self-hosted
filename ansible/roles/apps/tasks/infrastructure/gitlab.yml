@@ -36,15 +36,6 @@
   when: gitlab_root_password_b64.stdout | length > 0
   no_log: true
 
-- name: Get GitLab runner registration token
-  ansible.builtin.command: >
-    kubectl exec -n code deployment/gitlab-webservice-default --
-    gitlab-rails runner "puts Gitlab::CurrentSettings.runners_registration_token"
-  register: gitlab_runner_token
-  changed_when: false
-  failed_when: false
-  no_log: true
-
 - name: Save GitLab credentials locally
   ansible.builtin.copy:
     content: |
@@ -53,7 +44,6 @@
       URL: {{ gitlab_url }}
       Root User: root
       Root Password: {{ gitlab_root_password }}
-      Runner Token: {{ gitlab_runner_token.stdout | default('Not available') }}
 
       KEEP THIS FILE SECURE!
     dest: "{{ gitlab_credentials_file }}"
@@ -99,28 +89,6 @@
         - gitlab_pat_response.status in [200, 201]
         - gitlab_pat_response.json.token is defined
       no_log: true
-
-- name: Create shared runner (if token available)
-  when:
-    - gitlab_runner_token.stdout is defined
-    - gitlab_runner_token.stdout | length > 0
-  block:
-    - name: Register Kubernetes executor runner
-      ansible.builtin.command: >
-        kubectl exec -n code deployment/gitlab-gitlab-runner --
-        gitlab-runner register
-        --non-interactive
-        --url="{{ gitlab_url }}"
-        --registration-token="{{ gitlab_runner_token.stdout }}"
-        --executor="kubernetes"
-        --kubernetes-namespace="code"
-        --description="kubernetes-runner"
-        --tag-list="kubernetes,docker"
-        --run-untagged="true"
-        --locked="false"
-      register: runner_register
-      changed_when: "'Registering runner' in runner_register.stdout"
-      failed_when: false
 
 - name: Display GitLab configuration status
   ansible.builtin.debug:

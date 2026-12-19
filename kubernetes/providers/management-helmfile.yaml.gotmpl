@@ -141,3 +141,12 @@ releases:
               - name: tmp
                 emptyDir: {sizeLimit: 256Mi}
 {{ end }}
+{{ range $pool := list "small" "standard" "heavy" "security" "deploy" "gpu" }}
+{{ $file := env (printf "SELFHOST_RUNNER_%s_VALUES" (upper $pool)) }}
+{{ if $file }}
+  - name: runner-{{ $pool }}
+    namespace: ci-{{ $pool }}
+    chart: ./runner-pool
+    values: [{{ $file | quote }}]
+{{ end }}
+{{ end }}

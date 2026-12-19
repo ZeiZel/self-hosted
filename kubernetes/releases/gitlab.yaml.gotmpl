@@ -3,6 +3,7 @@
 {{- $sidekiq := $gitlab.sidekiq | default dict -}}
 {{- $gitaly := $gitlab.gitaly | default dict -}}
 {{- $shell := $gitlab.shell | default dict -}}
+{{- $runner := $gitlab.runner | default dict -}}
 namespace: code
 
 global:
@@ -237,7 +238,10 @@ registry:
     prometheus.io/path: "/metrics"
     co.elastic.logs/enabled: "true"
 
-# GitLab Runner - disabled initially for faster deployment
+# Use separate managed pools or external runners with GitLab-issued tokens.
+{{- if $runner.enabled }}
+{{- fail "Select isolated runner pools instead of the legacy GitLab runner subchart" }}
+{{- end }}
 gitlab-runner:
   install: false
 
