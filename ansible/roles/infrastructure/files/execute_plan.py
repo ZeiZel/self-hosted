@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 import yaml
 from chart_review import verify_chart_review
+import consumer_databases
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -57,6 +58,10 @@ def main():
     for key in ("environment", "revision", "context", "releases"):
         if locked.get(key) != plan[key]:
             raise ValueError("Deployment plan differs from its lockfile")
+    try:
+        consumers = consumer_databases.bindings(locked)
+    except Exception:
+        raise ValueError("Configure scoped database provider and consumer credentials via Vault Agent") from None
     releases = plan["releases"]
     if not isinstance(releases, list) or not releases:
         raise ValueError("Plan must contain releases")
@@ -183,6 +188,7 @@ def main():
         base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
         command(base + ["diff", "--suppress-secrets"] + flags, root, env)
         if not args.check:
+            consumer_databases.provision(consumers.get(key, []))
             command(base + ["apply", "--suppress-secrets"] + flags, root, env)
             completed.append(key)
             state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
