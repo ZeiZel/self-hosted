@@ -15,6 +15,13 @@
 {{- $name := include "chart-base.childname" (list $top $w.name) }}
 {{- $kind := $w.kind | default "Deployment" }}
 {{- $annotations := mergeOverwrite (deepCopy ($w.podAnnotations | default dict)) ($top.Values.workloadPodAnnotations | default dict) }}
+{{- if $top.Values.kubernetesDiscoveryOnly }}
+{{- $filtered := dict }}
+{{- range $key, $value := $annotations }}
+{{- if not (hasPrefix "consul.hashicorp.com/" $key) }}{{- $_ := set $filtered $key $value }}{{- end }}
+{{- end }}
+{{- $annotations = $filtered }}
+{{- end }}
 ---
 apiVersion: {{ if eq $kind "CronJob" }}batch/v1{{ else if eq $kind "Job" }}batch/v1{{ else if eq $kind "DaemonSet" }}apps/v1{{ else }}apps/v1{{ end }}
 kind: {{ $kind }}
