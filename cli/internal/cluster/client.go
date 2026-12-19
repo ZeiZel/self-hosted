@@ -3,6 +3,7 @@ package cluster
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/ZeiZel/self-hosted/cli/internal/resources"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -86,7 +87,11 @@ func (c *Client) NodeMetricsList() ([]NodeMetrics, error) {
 		for _, line := range strings.Split(top, "\n") {
 			parts := strings.Fields(line)
 			if len(parts) >= 5 {
-				usage[parts[0]] = struct{ cpu, mem float64 }{parseCPU(parts[1]), parseMemory(parts[3])}
+				cpu, cpuErr := resources.Quantity(parts[1], true)
+				mem, memErr := resources.Quantity(parts[3], false)
+				if cpuErr == nil && memErr == nil {
+					usage[parts[0]] = struct{ cpu, mem float64 }{float64(cpu), float64(mem)}
+				}
 			}
 		}
 	}
@@ -94,9 +99,15 @@ func (c *Client) NodeMetricsList() ([]NodeMetrics, error) {
 	now := time.Now().UTC().Format(time.RFC3339)
 	var nodes []NodeMetrics
 	for _, n := range nodesData.Items {
-		totalCPU := parseCPU(orDefault(n.Status.Capacity["cpu"], "4"))
-		totalMem := parseMemory(orDefault(n.Status.Capacity["memory"], "8Gi"))
-		u := usage[n.Metadata.Name]
+		rawCPU, cpuKnown := n.Status.Capacity["cpu"]
+		rawMem, memKnown := n.Status.Capacity["memory"]
+		parsedCPU, cpuErr := resources.Quantity(rawCPU, true)
+		parsedMem, memErr := resources.Quantity(rawMem, false)
+		cpuKnown = cpuKnown && cpuErr == nil
+		memKnown = memKnown && memErr == nil
+		totalCPU := float64(parsedCPU)
+		totalMem := float64(parsedMem)
+		u, usageKnown := usage[n.Metadata.Name]
 		var ip string
 		for _, a := range n.Status.Addresses {
 			if a.Type == "InternalIP" {
@@ -118,13 +129,17 @@ func (c *Client) NodeMetricsList() ([]NodeMetrics, error) {
 			roles = append(roles, "worker")
 		}
 		cpuPct, memPct := pct(u.cpu, totalCPU), pct(u.mem, totalMem)
+		health := HealthUnknown
+		if usageKnown && cpuKnown && memKnown {
+			health = CalculateHealth(float64(cpuPct), float64(memPct), c.thresholds())
+		}
 		nodes = append(nodes, NodeMetrics{
 			Name:        n.Metadata.Name,
 			IP:          ip,
 			Roles:       roles,
-			Health:      CalculateHealth(float64(cpuPct), float64(memPct), c.thresholds()),
-			CPU:         Resource{Total: totalCPU, Used: u.cpu, Percent: cpuPct},
-			Memory:      Resource{Total: totalMem, Used: u.mem, Percent: memPct},
+			Health:      health,
+			CPU:         Resource{Total: totalCPU, Used: u.cpu, Percent: cpuPct, TotalKnown: cpuKnown, UsageKnown: usageKnown},
+			Memory:      Resource{Total: totalMem, Used: u.mem, Percent: memPct, TotalKnown: memKnown, UsageKnown: usageKnown},
 			Conditions:  conds,
 			LastUpdated: now,
 		})
@@ -190,17 +205,11 @@ func (c *Client) ServiceMetricsList(namespace string) ([]ServiceMetrics, error) 
 	}
 	now := time.Now().UTC().Format(time.RFC3339)
 	var out []ServiceMetrics
-	seen := map[string]bool{}
 	for _, p := range pods.Items {
 		name := firstNonEmpty(
 			p.Metadata.Labels["app.kubernetes.io/name"],
 			p.Metadata.Labels["app"],
 			p.Metadata.Name, "unknown")
-		key := name + "/" + p.Metadata.Namespace
-		if seen[key] {
-			continue
-		}
-		seen[key] = true
 		status := mapPodStatus(p.Status.Phase, p.Status.ContainerStatuses)
 		ready := 0
 		for _, cs := range p.Status.ContainerStatuses {
@@ -212,26 +221,54 @@ func (c *Client) ServiceMetricsList(namespace string) ([]ServiceMetrics, error) 
 		if status == PodRunning {
 			avail = 1
 		}
-		var req, lim, memReq, memLim string
-		if len(p.Spec.Containers) > 0 {
-			req = p.Spec.Containers[0].Resources.Requests["cpu"]
-			lim = p.Spec.Containers[0].Resources.Limits["cpu"]
-			memReq = p.Spec.Containers[0].Resources.Requests["memory"]
-			memLim = p.Spec.Containers[0].Resources.Limits["memory"]
+		cpu := ResourceRL{RequestedKnown: len(p.Spec.Containers) > 0, LimitKnown: len(p.Spec.Containers) > 0}
+		mem := cpu
+		for _, container := range p.Spec.Containers {
+			for _, kind := range []struct {
+				name   string
+				values map[string]string
+				target *float64
+				known  *bool
+				isCPU  bool
+			}{
+				{"cpu", container.Resources.Requests, &cpu.Requested, &cpu.RequestedKnown, true},
+				{"cpu", container.Resources.Limits, &cpu.Limit, &cpu.LimitKnown, true},
+				{"memory", container.Resources.Requests, &mem.Requested, &mem.RequestedKnown, false},
+				{"memory", container.Resources.Limits, &mem.Limit, &mem.LimitKnown, false},
+			} {
+				raw, ok := kind.values[kind.name]
+				if !ok {
+					*kind.known = false
+					continue
+				}
+				amount, err := resources.Quantity(raw, kind.isCPU)
+				if err != nil {
+					*kind.known = false
+					continue
+				}
+				*kind.target += float64(amount)
+			}
+		}
+		if len(p.Spec.InitContainers) > 0 || len(p.Spec.Overhead) > 0 {
+			cpu.RequestedKnown = false
+			cpu.LimitKnown = false
+			mem.RequestedKnown = false
+			mem.LimitKnown = false
 		}
 		restarts := 0
 		if len(p.Status.ContainerStatuses) > 0 {
 			restarts = p.Status.ContainerStatuses[0].RestartCount
 		}
 		out = append(out, ServiceMetrics{
+			UID: p.Metadata.UID, PodName: p.Metadata.Name, Kind: "pod",
 			Name:        name,
 			Namespace:   orDefault(p.Metadata.Namespace, "default"),
 			Node:        orDefault(p.Spec.NodeName, "unknown"),
 			Status:      status,
 			Health:      mapStatusToHealth(status),
 			Replicas:    Replicas{Desired: 1, Ready: ready, Available: avail},
-			CPU:         ResourceRL{Requested: parseCPU(orDefault(req, "100m")), Limit: parseCPU(orDefault(lim, "1000m"))},
-			Memory:      ResourceRL{Requested: parseMemory(orDefault(memReq, "128Mi")), Limit: parseMemory(orDefault(memLim, "512Mi"))},
+			CPU:         cpu,
+			Memory:      mem,
 			Restarts:    restarts,
 			Age:         calcAge(p.Metadata.CreationTimestamp),
 			LastUpdated: now,
@@ -262,7 +299,15 @@ func (c *Client) Summary() (ClusterSummary, error) {
 		}
 	}
 	var s ClusterSummary
+	s.CPU.TotalKnown = len(nodes) > 0
+	s.CPU.UsageKnown = len(nodes) > 0
+	s.Memory.TotalKnown = len(nodes) > 0
+	s.Memory.UsageKnown = len(nodes) > 0
 	for _, n := range nodes {
+		s.CPU.TotalKnown = s.CPU.TotalKnown && n.CPU.TotalKnown
+		s.CPU.UsageKnown = s.CPU.UsageKnown && n.CPU.UsageKnown
+		s.Memory.TotalKnown = s.Memory.TotalKnown && n.Memory.TotalKnown
+		s.Memory.UsageKnown = s.Memory.UsageKnown && n.Memory.UsageKnown
 		s.CPU.Total += n.CPU.Total
 		s.CPU.Used += n.CPU.Used
 		s.Memory.Total += n.Memory.Total
@@ -307,13 +352,16 @@ func (c *Client) thresholds() AlertThresholds {
 type podItem struct {
 	Metadata struct {
 		Name              string            `json:"name"`
+		UID               string            `json:"uid"`
 		Namespace         string            `json:"namespace"`
 		Labels            map[string]string `json:"labels"`
 		CreationTimestamp string            `json:"creationTimestamp"`
 	} `json:"metadata"`
 	Spec struct {
-		NodeName   string `json:"nodeName"`
-		Containers []struct {
+		InitContainers []json.RawMessage `json:"initContainers"`
+		Overhead       map[string]string `json:"overhead"`
+		NodeName       string            `json:"nodeName"`
+		Containers     []struct {
 			Resources struct {
 				Requests map[string]string `json:"requests"`
 				Limits   map[string]string `json:"limits"`

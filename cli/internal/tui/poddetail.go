@@ -3,12 +3,11 @@ package tui
 // poddetail.go implements the tabbed pod-detail overlay for the monitor TUI:
 // an Overview tab (static fields), plus live Events and Logs tabs backed by
 // bubbles/viewport for scrolling. Events/logs are fetched asynchronously via
-// kubectl (or sample text when the client is in --mock mode).
+// the observation adapter or the explicit mock client.
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
+
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/cluster"
@@ -26,30 +25,39 @@ var detTabNames = []string{"Overview", "Events", "Logs"}
 
 // detailDataMsg carries the async result of a kubectl events/logs fetch.
 type detailDataMsg struct {
-	kind    int // detTabEvents or detTabLogs
-	content string
-	err     error
+	uid        string
+	generation uint64
+	kind       int // detTabEvents or detTabLogs
+	content    string
+	err        error
 }
 
 // selectedService returns the service currently highlighted in the services
 // panel (after filtering), if any.
 func (m *model) selectedService() (cluster.ServiceMetrics, bool) {
-	svcs := m.filteredServices()
-	if len(svcs) == 0 {
+	if m.showDet {
+		for _, s := range m.svcs {
+			if s.UID != "" && s.UID == m.detailUID {
+				return s, true
+			}
+		}
 		return cluster.ServiceMetrics{}, false
 	}
+	svcs := m.filteredServices()
 	i := m.sel[panelServices]
-	if i >= len(svcs) {
-		i = len(svcs) - 1
-	}
-	if i < 0 {
-		i = 0
+	if i < 0 || i >= len(svcs) {
+		return cluster.ServiceMetrics{}, false
 	}
 	return svcs[i], true
 }
 
 // openDetail resets the overlay state for a freshly opened pod-detail view.
 func (m *model) openDetail() {
+	selected, ok := m.selectedService()
+	if !ok || selected.UID == "" || selected.PodName == "" {
+		return
+	}
+	m.detailUID = selected.UID
 	m.showDet = true
 	m.detTab = detTabOverview
 	m.evLoaded, m.logLoaded = false, false
@@ -117,7 +125,8 @@ func (m *model) ensureDetailData(tab int) tea.Cmd {
 		m.evLoaded = true
 		m.evText = "loading events…"
 		m.evVP.SetContent(m.evText)
-		return m.fetchDetail(detTabEvents, s.Namespace, s.Name)
+		m.detailGeneration[detTabEvents]++
+		return m.fetchDetail(detTabEvents, s.Namespace, s.PodName, s.UID, m.detailGeneration[detTabEvents])
 	case detTabLogs:
 		if m.logLoaded {
 			return nil
@@ -125,33 +134,34 @@ func (m *model) ensureDetailData(tab int) tea.Cmd {
 		m.logLoaded = true
 		m.logText = "loading logs…"
 		m.logVP.SetContent(m.logText)
-		return m.fetchDetail(detTabLogs, s.Namespace, s.Name)
+		m.detailGeneration[detTabLogs]++
+		return m.fetchDetail(detTabLogs, s.Namespace, s.PodName, s.UID, m.detailGeneration[detTabLogs])
 	}
 	return nil
 }
 
 // fetchDetail returns a tea.Cmd that fetches events/logs without blocking the UI.
-func (m *model) fetchDetail(kind int, ns, name string) tea.Cmd {
+func (m *model) fetchDetail(kind int, ns, name, uid string, generation uint64) tea.Cmd {
 	mock := m.cl.Mock
 	kubeconfig := m.cl.Kubeconfig
 	return func() tea.Msg {
 		if mock {
-			return detailDataMsg{kind: kind, content: mockDetailText(kind, ns, name)}
+			return detailDataMsg{uid: uid, generation: generation, kind: kind, content: mockDetailText(kind, ns, name)}
 		}
-		var args []string
-		switch kind {
-		case detTabEvents:
-			args = []string{"get", "events", "-n", ns, "--sort-by=.lastTimestamp"}
-		case detTabLogs:
-			args = []string{"logs", "-n", ns, "-l", "app.kubernetes.io/name=" + name, "--tail=200"}
-		}
-		out, err := runKubectl(kubeconfig, args...)
-		return detailDataMsg{kind: kind, content: out, err: err}
+		client := cluster.Client{Kubeconfig: kubeconfig}
+		out, err := client.PodDetail(ns, name, uid, kind == detTabEvents)
+		return detailDataMsg{uid: uid, generation: generation, kind: kind, content: out, err: err}
 	}
 }
 
 // applyDetailData stores the result of a fetch onto the matching viewport.
 func (m *model) applyDetailData(msg detailDataMsg) {
+	if !m.showDet || msg.uid != m.detailUID || msg.kind < 0 || msg.kind >= len(m.detailGeneration) || msg.generation != m.detailGeneration[msg.kind] {
+		return
+	}
+	if _, ok := m.selectedService(); !ok {
+		return
+	}
 	content := msg.content
 	if msg.err != nil {
 		content = "error: " + msg.err.Error()
@@ -203,7 +213,7 @@ func (m *model) detailView() string {
 
 // detailTabBar renders the title line plus the tab selector.
 func (m *model) detailTabBar(s cluster.ServiceMetrics) string {
-	title := titleSty.Render("Pod detail: "+s.Name) + dimSty.Render("  ("+s.Namespace+")")
+	title := titleSty.Render("Pod detail: "+s.PodName) + dimSty.Render("  ("+s.Namespace+")")
 	var parts []string
 	for i, n := range detTabNames {
 		label := fmt.Sprintf(" %d %s ", i+1, n)
@@ -218,30 +228,18 @@ func (m *model) detailTabBar(s cluster.ServiceMetrics) string {
 
 // detailOverview renders the static field card (the original detail content).
 func (m *model) detailOverview(s cluster.ServiceMetrics) string {
+	cpu, memory := "unknown", "unknown"
+	if s.CPU.RequestedKnown {
+		cpu = cluster.FormatCPU(s.CPU.Requested)
+	}
+	if s.Memory.RequestedKnown {
+		memory = cluster.FormatBytes(s.Memory.Requested)
+	}
 	return fmt.Sprintf(
 		"Namespace: %s\nNode:      %s\nStatus:    %s\nHealth:    %s\nReplicas:  %d/%d ready\nRestarts:  %d\nAge:       %s\nCPU req:   %s\nMem req:   %s",
 		s.Namespace, s.Node, healthStyle(s.Health).Render(string(s.Status)), s.Health,
 		s.Replicas.Ready, s.Replicas.Desired, s.Restarts, s.Age,
-		cluster.FormatCPU(s.CPU.Requested), cluster.FormatBytes(s.Memory.Requested))
-}
-
-// runKubectl shells out to kubectl, mirroring cluster.Client.kubectl's proxy
-// handling (we avoid editing the cluster package per the task constraints).
-func runKubectl(kubeconfig string, args ...string) (string, error) {
-	full := args
-	if kubeconfig != "" {
-		full = append([]string{"--kubeconfig", kubeconfig}, args...)
-	}
-	cmd := exec.Command("kubectl", full...)
-	cmd.Env = append(os.Environ(), "NO_PROXY=*", "no_proxy=*")
-	out, err := cmd.Output()
-	if err != nil {
-		if ee, ok := err.(*exec.ExitError); ok {
-			return "", fmt.Errorf("kubectl %s: %s", strings.Join(args, " "), strings.TrimSpace(string(ee.Stderr)))
-		}
-		return "", fmt.Errorf("kubectl %s: %w", strings.Join(args, " "), err)
-	}
-	return strings.TrimSpace(string(out)), nil
+		cpu, memory)
 }
 
 // mockDetailText produces sample events/logs for --mock mode.
