@@ -52,21 +52,6 @@
   when: selfhost_plan_routes | default(false) | bool or legacy_deployment_enabled | default(false) | bool
   tags: [infrastructure, base, plan]
 
-- name: Include staged OpenBao installation
-  ansible.builtin.include_tasks: openbao.yml
-  when: openbao_enabled | bool
-  tags: [infrastructure, openbao]
-
-- name: Include scoped OpenBao provisioning
-  ansible.builtin.include_tasks: openbao_provision.yml
-  when: openbao_provision_enabled | bool
-  tags: [infrastructure, openbao_provision]
-
-- name: Include optional OpenBao snapshot
-  ansible.builtin.include_tasks: openbao_snapshot.yml
-  when: openbao_snapshot_enabled | bool
-  tags: [infrastructure, openbao_snapshot]
-
 - name: Include catalog adapter
   ansible.builtin.include_tasks: catalog.yml
   when: catalog_adapter_enabled | bool and selfhost_plan_path | length > 0
@@ -86,6 +71,64 @@
   ansible.builtin.include_tasks: security_components.yml
   when: security_components | length > 0
   tags: [infrastructure, security]
+
+- name: Bootstrap managed namespaces before their providers
+  ansible.builtin.include_tasks: plan.yml
+  vars:
+    selfhost_namespaces_only: true
+  when: selfhost_plan_providers | default([]) | length > 0
+  tags: [infrastructure, plan]
+
+- name: Select a managed or preprovisioned secret store for new installations
+  ansible.builtin.set_fact:
+    openbao_enabled: "{{ 'openbao' in selfhost_plan_providers and not (openbao_external | default(false) | bool) }}"
+  when: selfhost_fresh_installation | default(false) | bool
+  tags: [infrastructure, plan]
+
+- name: Include staged OpenBao installation
+  ansible.builtin.include_tasks: openbao.yml
+  when: openbao_enabled | bool
+  tags: [infrastructure, openbao]
+
+- name: Require a trusted HTTPS endpoint for the selected secret store
+  ansible.builtin.assert:
+    that:
+      - openbao_address is match('^https://[a-zA-Z0-9.-]+(:[0-9]+)?/?$')
+      - openbao_ca_file is match('^/')
+  when: "'openbao' in (selfhost_plan_providers | default([]))"
+  tags: [infrastructure, plan]
+
+- name: Require an initialized and accessible OpenBao before starting clients
+  ansible.builtin.uri:
+    url: "{{ openbao_address | regex_replace('/$', '') }}/v1/sys/health?standbyok=true"
+    ca_path: "{{ openbao_ca_file }}"
+    validate_certs: true
+    follow_redirects: none
+    status_code: 200
+  when:
+    - "'openbao' in (selfhost_plan_providers | default([]))"
+    - not ansible_check_mode
+  tags: [infrastructure, plan]
+
+- name: Include scoped OpenBao provisioning
+  ansible.builtin.include_tasks: openbao_provision.yml
+  when: openbao_provision_enabled | bool
+  tags: [infrastructure, openbao_provision]
+
+- name: Include optional OpenBao snapshot
+  ansible.builtin.include_tasks: openbao_snapshot.yml
+  when: openbao_snapshot_enabled | bool
+  tags: [infrastructure, openbao_snapshot]
+
+- name: Include optional S3 provider
+  ansible.builtin.include_tasks: s3_provider.yml
+  when: s3_provider_enabled | bool
+  tags: [infrastructure, s3_provider]
+
+- name: Include optional Redis provider
+  ansible.builtin.include_tasks: redis_provider.yml
+  when: redis_provider_enabled | bool
+  tags: [infrastructure, redis_provider]
 
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
@@ -174,16 +217,6 @@
   ansible.builtin.include_tasks: istio_namespaces.yml
   when: istio_namespace_enrollment_enabled | bool
   tags: [infrastructure, istio_namespaces]
-
-- name: Include optional S3 provider
-  ansible.builtin.include_tasks: s3_provider.yml
-  when: s3_provider_enabled | bool
-  tags: [infrastructure, s3_provider]
-
-- name: Include optional Redis provider
-  ansible.builtin.include_tasks: redis_provider.yml
-  when: redis_provider_enabled | bool
-  tags: [infrastructure, redis_provider]
 
 - name: Include reviewed maintenance schedule
   ansible.builtin.include_tasks: scheduled_plan.yml

@@ -76,6 +76,48 @@ def project(options):
     return result
 
 
+def installation(locked):
+    if not locked.get("freshInstallation"):
+        return {}
+    if locked["freshInstallation"] is not True:
+        raise ValueError("invalid installation mode")
+    items = locked["packages"]
+    bindings = locked.get("initialBindings", {})
+    modes = {}
+    consumers = []
+    requires = set()
+    for item in items:
+        if item["package"] in {"vault", "consul", "minio", "valkey", "hub", "teamcity", "youtrack", "bytebase"}:
+            raise ValueError("retained package in new installation")
+        for provider in item.get("platform", []):
+            requires.add(provider)
+            if provider == "openbao":
+                continue
+            allowed = {"redis": {"standalone", "sentinel", "cluster", "external"},
+                       "seaweedfs": {"single", "distributed", "ha", "external"}}
+            client = bindings[item["id"]][provider]
+            mode = client["mode"]
+            if mode not in allowed[provider] or modes.setdefault(provider, mode) != mode or client["tls"] is not True:
+                raise ValueError("inconsistent new-install binding")
+            if provider == "redis":
+                if client["usage"] not in {"cache", "durable"} or (item["package"] == "gitlab" and mode == "cluster"):
+                    raise ValueError("invalid Redis consumer")
+                consumers.append({"name": item["id"], "workload_class": client["usage"]})
+    if requires and items[0]["id"] != "default/namespaces":
+        raise ValueError("managed providers require the namespaces release first")
+    result = {"selfhost_fresh_installation": True, "selfhost_plan_providers": sorted(requires),
+              "redis_provider_enabled": "redis" in requires, "s3_provider_enabled": "seaweedfs" in requires}
+    if consumers:
+        result.update(redis_provider_mode=modes["redis"], redis_provider_consumers=consumers)
+        if modes["redis"] != "external":
+            if len({c["workload_class"] for c in consumers}) != 1:
+                raise ValueError("incompatible workload classes")
+            result["redis_provider_workload_class"] = consumers[0]["workload_class"]
+    if "seaweedfs" in modes:
+        result["s3_provider_mode"] = modes["seaweedfs"]
+    return result
+
+
 def read_plan(root, path, digest, kubeconfig):
     raw = Path(path).read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
@@ -97,6 +139,7 @@ def read_plan(root, path, digest, kubeconfig):
     if current != plan["context"]:
         raise ValueError("stale context")
     options = project(plan.get("options", {}))
+    options.update(installation(locked))
     options["selfhost_plan_routes"] = any(r.get("name") == "traefik" and r.get("namespace") == "ingress" for r in plan["releases"])
     return options
 

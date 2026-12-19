@@ -22,7 +22,7 @@
 {{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
 {{- $apps := .Values | getOrNil "apps" | default dict }}
 {{- $entry := index $apps .Release.Name | default dict }}
-{{- if and ($discovery.kubernetesOnly | default false) (or (eq $entry.repo "charts") (eq $entry.repo "catalog")) }}
+{{- if and (or ($discovery.kubernetesOnly | default false) (eq (env "SELFHOST_FRESH_INSTALLATION") "true")) (or (eq $entry.repo "charts") (eq $entry.repo "catalog")) }}
 {{- $base := index $app "chart-base" | default dict }}
 {{- $_ := set $base "kubernetesDiscoveryOnly" true }}
 {{- $_ := set $app "chart-base" $base }}

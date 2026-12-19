@@ -130,6 +130,10 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			approvals[info.ID] = info
 		}
 		catalogRequired := false
+		initial := map[string]map[string]dependencies.InitialBinding{}
+		modes := map[string]string{}
+		credentials := map[string]string{}
+		redisClass := ""
 		for _, release := range ordered {
 			i, ok := pending[release.ID]
 			if !ok || i.PackageRef != release.Package {
@@ -144,7 +148,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				info.Version = i.Version
 			}
 			legacy, linked := c.Legacy[i.PackageRef]
-			unchanged := linked && i.Profile == "" && i.LicenseApproval == "" && i.Release == i.PackageRef && i.Namespace == legacy.Namespace && i.Version == legacy.Version && (legacy.Installed == nil || *legacy.Installed)
+			unchanged := !state.FreshClusters[g.Cluster] && linked && i.Profile == "" && i.LicenseApproval == "" && i.Release == i.PackageRef && i.Namespace == legacy.Namespace && i.Version == legacy.Version && (legacy.Installed == nil || *legacy.Installed)
 			if !unchanged && (!known || !profiles.Approved(info, i.LicenseApproval) || (info.LicenseClass != profiles.LicenseOpen && i.Version != info.Version)) {
 				return fmt.Errorf("review the license and version of %s in the installation wizard before exporting", release.ID)
 			}
@@ -237,6 +241,39 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				}
 				item.Values = append(item.Values, file)
 			}
+			for _, name := range release.Platform {
+				if name == "openbao" {
+					continue
+				}
+				b, err := dependencies.InitialValues(p.Root, i, name)
+				if err != nil {
+					return err
+				}
+				if mode := modes[name]; mode != "" && mode != b.Mode {
+					return fmt.Errorf("inconsistent %s topology across clients", name)
+				}
+				modes[name] = b.Mode
+				if name == "redis" && b.Mode != "external" {
+					if redisClass != "" && redisClass != b.Usage {
+						return fmt.Errorf("use separate Redis providers for cache and durable data")
+					}
+					redisClass = b.Usage
+				}
+				if prev := credentials[b.CredentialRef]; prev != "" && prev != release.ID {
+					return fmt.Errorf("%s and %s need separate provider identities", prev, release.ID)
+				}
+				credentials[b.CredentialRef] = release.ID
+				file, err := write(fmt.Sprintf("bootstrap-%04d-%s", len(plan.Releases), name), b.Values)
+				if err != nil {
+					return err
+				}
+				item.Values = append(item.Values, file)
+				b.Values = nil
+				if initial[release.ID] == nil {
+					initial[release.ID] = map[string]dependencies.InitialBinding{}
+				}
+				initial[release.ID][name] = b
+			}
 			for _, previous := range legacy.Needs {
 				capability := map[string]string{"db/valkey": "redis", "db/minio": "s3"}[previous]
 				if capability == "" || i.Providers[capability] == "" {
@@ -254,7 +291,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			}
 			plan.Releases = append(plan.Releases, item)
 		}
-		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "providers": resolution.Providers, "releases": plan.Releases, "options": plan.Options})
+		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "freshInstallation": state.FreshClusters[g.Cluster], "initialBindings": initial, "providers": resolution.Providers, "releases": plan.Releases, "options": plan.Options})
 		if e != nil {
 			return e
 		}

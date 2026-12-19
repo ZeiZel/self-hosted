@@ -231,6 +231,9 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 				needs = append(needs, provider.Release)
 			}
 		}
+		if len(platform) > 0 {
+			needs = append(needs, "default/namespaces")
+		}
 		sort.Strings(needs)
 		needs = unique(needs)
 		for _, need := range needs {

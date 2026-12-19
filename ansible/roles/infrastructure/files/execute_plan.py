@@ -142,6 +142,8 @@ def main():
         keys.add(key)
         ordered.append((name, namespace, key, flags, value_checks))
     env = dict(os.environ, KUBECONFIG=args.kubeconfig)
+    env["SELFHOST_FRESH_INSTALLATION"] = "true" if locked.get("freshInstallation") is True else "false"
+    env.pop("SELFHOST_CERTIFICATES_READY", None)
     if command(["git", "rev-parse", "HEAD"], root, env).strip() != plan["revision"]:
         raise ValueError("Plan Git revision is stale")
     if command(["kubectl", "config", "current-context"], root, env).strip() != plan["context"]:
@@ -226,6 +228,8 @@ def main():
         if completed != [item[2] for item in ordered[:len(completed)]]:
             raise ValueError("Resume state is not a valid prefix")
     for name, namespace, key, flags, value_checks in ordered:
+        if env.get("SELFHOST_NAMESPACES_ONLY") == "true" and key != "default/namespaces":
+            break
         if key in completed and not args.check:
             continue
         if hashlib.sha256(plan_path.read_bytes()).hexdigest() != digest or hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:

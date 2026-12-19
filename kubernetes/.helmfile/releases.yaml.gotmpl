@@ -1,7 +1,9 @@
 # build releases list
 releases:
 # bring apps list from ./apps/_others.yaml
+{{- $selection := env "SELFHOST_PLAN_SELECTION" }}
 {{- range $release, $v := .Values.apps }}
+{{- if or (not $selection) (hasKey (mustFromJson $selection) $release) }}
 - name: {{ $release }}
   labels:
     app: {{ $release }}
@@ -51,13 +53,15 @@ releases:
   {{- $n8n := ($.Values | getOrNil "n8n") | default dict }}
   {{- if and (eq $release "n8n") (eq (($n8n | getOrNil "mode") | default "regular") "queue") }}
   {{- if not ($n8n.redisTLS | default false) }}
-  {{- $needs = append $needs "db/valkey" | uniq }}
+  {{- if eq (env "SELFHOST_FRESH_INSTALLATION") "true" }}{{ fail "New n8n queues require a TLS Redis endpoint" }}{{- end }}
+{{- $needs = append $needs "db/valkey" | uniq }}
   {{- end }}
   {{- end }}
   {{- if $needs }}
   needs:
     {{- toYaml $needs | trim | nindent 4 }}
   {{- end }}
+{{- end }}
 {{- end }}
 {{- if eq (env "SELFHOST_CATALOG_ENABLED") "true" }}
 {{- range $instance := .Values | getOrNil "selfhostCatalogInstances" | default list }}
