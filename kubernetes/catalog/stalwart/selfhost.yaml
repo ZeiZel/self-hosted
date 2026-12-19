@@ -1,0 +1,30 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "stalwart",
+    "version": "v1.0.0",
+    "legacyOrigin": "stalwart"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/stalwart"
+    },
+    "deployment": {
+      "namespace": "social"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/authentik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "valkey",
+    "version": "5.4.3",
+    "legacyOrigin": "valkey"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "bitnami/valkey"
+    },
+    "deployment": {
+      "namespace": "db"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "replacement requires an explicit data and credential cutover"
+      ],
+      "replacement": "redis"
+    }
+  }
+}

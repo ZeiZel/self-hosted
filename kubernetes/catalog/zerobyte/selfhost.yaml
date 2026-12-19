@@ -1,0 +1,31 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "zerobyte",
+    "version": "v1.0.0",
+    "legacyOrigin": "zerobyte"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/zerobyte"
+    },
+    "deployment": {
+      "namespace": "infrastructure"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault",
+        "service/authentik",
+        "infrastructure/glance"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "hoppscotch",
+    "version": "0.1.0",
+    "legacyOrigin": "hoppscotch"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/terra-app"
+    },
+    "deployment": {
+      "namespace": "code"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "legacyValueFiles": [
+        "terra-app.yaml.gotmpl"
+      ],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

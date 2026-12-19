@@ -1,0 +1,35 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "stoat",
+    "version": "v1.0.0",
+    "legacyOrigin": "stoat"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/stoat"
+    },
+    "deployment": {
+      "namespace": "social"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "db/valkey",
+        "db/mongodb",
+        "db/minio",
+        "db/rabbitmq",
+        "service/authentik",
+        "service/vault",
+        "social/stalwart"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

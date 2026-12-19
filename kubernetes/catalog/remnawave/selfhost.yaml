@@ -1,0 +1,33 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "remnawave",
+    "version": "v1.0.0",
+    "legacyOrigin": "remnawave"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/remnawave"
+    },
+    "deployment": {
+      "namespace": "infrastructure"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}
