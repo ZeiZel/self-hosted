@@ -90,3 +90,28 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request, id Identi
 	http.SetCookie(w, &http.Cookie{Name: "selfhost_oauth_session", Value: "", Path: r.URL.Path, MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
 	w.WriteHeader(http.StatusNoContent)
 }
+func (s *Server) oauthRevoke(w http.ResponseWriter, r *http.Request, id Identity, body []byte) {
+	var input struct {
+		Audience string `json:"audience"`
+		Target   string `json:"target"`
+	}
+	if json.Unmarshal(body, &input) != nil || input.Target == "" {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	session := header(r.Header, "X-Selfhost-Session")
+	connection := s.connection(id, input.Audience, input.Target)
+	if connection == nil {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	if _, err := s.broker.Authorize(r.Context(), session, id, input.Audience, "mcp:revoke:"+input.Target); err != nil {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	if err := s.oauth.Revoke(r.Context(), id.Issuer, id.Subject, connection.ProviderAudience, input.Target, connection.ProviderSubject); err != nil {
+		http.Error(w, "local revocation recorded; provider revocation may require retry", 502)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
