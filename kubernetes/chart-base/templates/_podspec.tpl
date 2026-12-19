@@ -23,6 +23,13 @@ startupProbe, lifecycle, workingDir.
   workingDir: {{ . }}
   {{- end }}
   {{- $overrides := get ($top.Values.containerEnvOverrides | default dict) .name | default dict }}
+  {{- $proxy := $top.Values.networkPolicy.protectedProxy | default dict }}
+  {{- if $proxy.enabled }}
+  {{- $overrides = deepCopy $overrides }}
+  {{- $address := printf "http://%s.%s.svc.cluster.local:%d" $proxy.release $proxy.namespace (int $proxy.port) }}
+  {{- range $key := list "HTTP_PROXY" "HTTPS_PROXY" "http_proxy" "https_proxy" }}{{- $_ := set $overrides $key $address }}{{- end }}
+  {{- range $key := list "NO_PROXY" "no_proxy" }}{{- $_ := set $overrides $key "localhost,127.0.0.1,::1,.svc,.svc.cluster.local" }}{{- end }}
+  {{- end }}
   {{- $seen := dict }}
   {{- if or .env $overrides }}
   env:

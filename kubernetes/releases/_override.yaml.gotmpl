@@ -1,4 +1,24 @@
-# Environment-specific release values override the shared defaults.
-{{- if (.Values | getOrNil .Release.Name) }}
-{{ .Values | getOrNil .Release.Name | toYaml }}
+# Environment settings and per-service egress policy.
+{{- $app := deepCopy (.Values | getOrNil .Release.Name | default dict) }}
+{{- $clients := .Values | getOrNil "selfhostVPN" | default dict }}
+{{- $client := index $clients .Release.Name }}
+{{- if $client }}
+{{- if ne $client.namespace .Release.Namespace }}{{ fail "Egress policy namespace mismatch" }}{{ end }}
+{{- if not (has $client.mode (list "vpn" "selective" "internal" "blocked")) }}{{ fail "Unsupported egress policy" }}{{ end }}
+{{- $base := index $app "chart-base" | default dict }}
+{{- $network := $base.networkPolicy | default dict }}
+{{- $proxy := $network.protectedProxy | default dict }}
+{{- $_ := set $network "enabled" true }}
+{{- range $key := list "baselineEgress" "extraEgress" "connectionEgress" }}{{- $_ := set $network $key (list) }}{{- end }}
+{{- $_ := set $proxy "enabled" true }}
+{{- $_ := set $proxy "release" $client.gateway }}
+{{- $_ := set $proxy "namespace" "egress" }}
+{{- $_ := set $proxy "port" 8080 }}
+{{- $_ := set $proxy "mode" $client.mode }}
+{{- $_ := set $network "protectedProxy" $proxy }}
+{{- $_ := set $base "networkPolicy" $network }}
+{{- $_ := set $app "chart-base" $base }}
+{{- end }}
+{{- if $app }}
+{{ toYaml $app }}
 {{- end }}

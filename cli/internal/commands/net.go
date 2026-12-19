@@ -26,7 +26,7 @@ func runPlaybook(playbook string, extraArgs ...string) error {
 }
 
 func newVPNCmd(g *Global) *cobra.Command {
-	cmd := &cobra.Command{Use: "vpn", Short: "Manage the WireGuard VPN client"}
+	cmd := &cobra.Command{Use: "vpn", Short: "Manage WireGuard and scoped Xray egress"}
 	var gateway, clientIP string
 	setup := &cobra.Command{
 		Use: "setup", Short: "Configure the WireGuard client (runs vpn-client.yml)",
@@ -64,6 +64,7 @@ func newVPNCmd(g *Global) *cobra.Command {
 			return cmd.Run()
 		}}
 	cmd.AddCommand(setup, wgScript("up"), wgScript("down"), status)
+	addVPNRouting(cmd, g)
 	return cmd
 }
 
