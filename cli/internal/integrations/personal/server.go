@@ -9,31 +9,36 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/delegation"
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	"github.com/ZeiZel/self-hosted/cli/internal/mcpbroker"
 )
 
 type Connection struct {
-	Identity  mcpbroker.Identity `json:"identity"`
-	Service   string             `json:"service"`
-	BaseURL   string             `json:"baseURL"`
-	TokenEnv  string             `json:"tokenEnv"`
-	Workspace string             `json:"workspace"`
-	Allowed   []string           `json:"allowed"`
+	Identity           mcpbroker.Identity `json:"identity"`
+	Service            string             `json:"service"`
+	BaseURL            string             `json:"baseURL"`
+	CredentialTarget   string             `json:"credentialTarget"`
+	CredentialAudience string             `json:"credentialAudience"`
+	Workspace          string             `json:"workspace"`
+	Allowed            []string           `json:"allowed"`
 }
 type Config struct {
-	Socket      string            `json:"socket"`
-	Database    string            `json:"database"`
-	Audience    string            `json:"audience"`
-	Grants      []mcpbroker.Grant `json:"grants"`
-	Connections []Connection      `json:"connections"`
+	Authentication identityverify.Config `json:"authentication"`
+	Vault          delegation.Config     `json:"vault"`
+	Socket         string                `json:"socket"`
+	Database       string                `json:"database"`
+	Audience       string                `json:"audience"`
+	Grants         []mcpbroker.Grant     `json:"grants"`
+	Connections    []Connection          `json:"connections"`
 }
 type Server struct {
 	config Config
+	vault  *delegation.Vault
 	broker *mcpbroker.Broker
 	client *http.Client
 }
@@ -44,13 +49,15 @@ func Open(cfg Config) (*Server, error) {
 	if cfg.Audience == "" || len(cfg.Connections) == 0 {
 		return nil, errors.New("audience and personal connections required")
 	}
-	used := map[string]mcpbroker.Identity{}
+	vault, err := delegation.New(cfg.Vault)
+	if err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	for _, c := range cfg.Connections {
 		u, e := url.Parse(c.BaseURL)
-		token := os.Getenv(c.TokenEnv)
 		k := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Service
-		if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || token == "" || len(c.Allowed) == 0 || seen[k] {
+		if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.CredentialTarget != c.Service || c.CredentialAudience == "" || len(c.Allowed) == 0 || seen[k] {
 			return nil, errors.New("invalid personal service connection")
 		}
 		switch c.Service {
@@ -72,17 +79,13 @@ func Open(cfg Config) (*Server, error) {
 				}
 			}
 		}
-		if owner, ok := used[token]; ok && owner != c.Identity {
-			return nil, errors.New("personal credentials must not be shared")
-		}
-		used[token] = c.Identity
 		seen[k] = true
 	}
 	broker, e := mcpbroker.Open(cfg.Database, cfg.Grants)
 	if e != nil {
 		return nil, e
 	}
-	return &Server{config: cfg, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Server{config: cfg, vault: vault, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (s *Server) Close() error { return s.broker.Close() }
 func header(h http.Header, name string) string {
@@ -123,7 +126,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		list := []entry{}
 		for _, c := range s.config.Connections {
-			if c.Identity != id || os.Getenv(c.TokenEnv) == "" {
+			if c.Identity != id {
+				continue
+			}
+			if _, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, c.CredentialTarget, c.CredentialAudience); err != nil {
 				continue
 			}
 			scope := c.Service + ":read"
@@ -219,8 +225,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "n8n.workflow":
 		endpoint += "/api/v1/workflows/" + url.PathEscape(request.Resource)
 	}
-	credential := os.Getenv(conn.TokenEnv)
-	if credential == "" {
+	credential, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, conn.CredentialTarget, conn.CredentialAudience)
+	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
 	}
