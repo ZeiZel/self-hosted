@@ -6,6 +6,7 @@
 {{- fail "allowDB is no longer supported; define destination-specific baselineEgress rules" }}
 {{- end }}
 {{- $proxy := .Values.networkPolicy.protectedProxy | default dict }}
+{{- if and $proxy.enabled .Values.s3Migration.enabled }}{{ fail "S3 migration cannot bypass protected proxy egress" }}{{ end }}
 {{- if and $proxy.enabled (or .Values.networkPolicy.extraEgress .Values.networkPolicy.baselineEgress .Values.networkPolicy.connectionEgress) }}
 {{- fail "Protected proxy workloads must explicitly clear all other chart-managed egress rules" }}
 {{- end }}
@@ -80,13 +81,19 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    {{- if .Values.vaultMigration.enabled }}
+    {{- if or .Values.vaultMigration.enabled .Values.s3Migration.enabled }}
     - to:
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}
           podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
         - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
           podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
       ports: [{protocol: TCP, port: 8200}]
+    {{- end }}
+    {{- if .Values.s3Migration.enabled }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.s3Migration.namespace | quote }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Values.s3Migration.release | quote }}}}
+      ports: [{protocol: TCP, port: {{ .Values.s3Migration.port }}}]
     {{- end }}
     {{- if $proxy.enabled }}
     {{- if ne $proxy.mode "internal" }}

@@ -9,13 +9,21 @@ startupProbe, lifecycle, workingDir.
 {{- $top := .top -}}
 {{- range .list }}
 {{- $migration := $top.Values.vaultMigration | default dict }}
+{{- $s3 := $top.Values.s3Migration | default dict }}
+{{- $migrateS3 := and $s3.enabled (eq (.name | default "") $s3.container) (eq ($.workload | default "main") ($s3.workload | default "main")) }}
 {{- $migrateGhost := and $migration.enabled (eq $top.Release.Name "ghost") (eq .name "ghost") }}
 {{- $migrateVaultwarden := and $migration.enabled (eq $top.Release.Name "vaultwarden") (eq .name "vaultwarden") }}
 {{- $migrateWait := and $migration.enabled (eq $top.Release.Name "vaultwarden") (eq .name "wait-for-postgresql") }}
 - name: {{ .name }}
   image: {{ .image | quote }}
   imagePullPolicy: {{ .imagePullPolicy | default "IfNotPresent" }}
-  {{- if $migrateGhost }}
+  {{- if $migrateS3 }}
+  command: ["/bin/sh", "-ec"]
+  args:
+    - {{ printf "export %s=\"$(cat /vault/secrets/s3_access_key)\" %s=\"$(cat /vault/secrets/s3_secret_key)\"; for f in /vault/secrets/s3_access_key /vault/secrets/s3_secret_key; do v=$(cat \"$f\"); case \"$v\" in ''|'<no value>') exit 1;; esac; done; exec \"$@\"" $s3.accessKeyEnv $s3.secretKeyEnv | quote }}
+    - s3-entrypoint
+    {{- toYaml $s3.command | nindent 4 }}
+  {{- else if $migrateGhost }}
   command: ["/bin/sh", "-ec"]
   args: ['export database__connection__password="$(cat /vault/secrets/mysql_password)"; case "$database__connection__password" in ""|"<no value>") exit 1;; esac; exec docker-entrypoint.sh node current/index.js']
   {{- else if $migrateVaultwarden }}
@@ -130,6 +138,9 @@ Arg: dict "top" $ "w" <workload>.
 {{- $top := .top -}}
 {{- $w := .w -}}
 serviceAccountName: {{ $w.serviceAccountName | default (include "chart-base.serviceAccountName" $top) }}
+{{- if and $top.Values.s3Migration.enabled (eq ($w.name | default "main") ($top.Values.s3Migration.workload | default "main")) }}
+automountServiceAccountToken: true
+{{- end }}
 securityContext:
   {{- if $w.podSecurityContext }}
   {{- toYaml $w.podSecurityContext | nindent 2 }}
@@ -153,10 +164,10 @@ restartPolicy: {{ . }}
 {{- end }}
 {{- with $w.initContainers }}
 initContainers:
-  {{- include "chart-base.containers" (dict "top" $top "list" .) | nindent 2 }}
+  {{- include "chart-base.containers" (dict "top" $top "list" . "workload" ($w.name | default "main")) | nindent 2 }}
 {{- end }}
 containers:
-  {{- include "chart-base.containers" (dict "top" $top "list" $w.containers) | nindent 2 }}
+  {{- include "chart-base.containers" (dict "top" $top "list" $w.containers "workload" ($w.name | default "main")) | nindent 2 }}
 {{- with $w.volumes }}
 volumes:
   {{- toYaml . | nindent 2 }}
