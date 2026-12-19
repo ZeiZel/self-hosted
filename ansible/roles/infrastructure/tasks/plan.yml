@@ -1,0 +1,7 @@
+﻿---
+- name: Execute structured deployment plan
+  ansible.builtin.command:
+    argv: "{{ ['python3', role_path ~ '/files/execute_plan.py', '--plan', selfhost_plan_path, '--kubernetes-path', kubernetes_path, '--kubeconfig', kubeconfig_path, '--state', selfhost_plan_state_path] + (['--check'] if ansible_check_mode else []) }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

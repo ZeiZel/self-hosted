@@ -1,0 +1,131 @@
+#!/usr/bin/env python3
+"""Execute a pinned, ordered plan through Helmfile; never uninstall releases."""
+import argparse
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
+
+
+def command(args, cwd, env, capture=True):
+    p = subprocess.run(args, cwd=cwd, env=env, text=True, stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE)
+    if p.returncode:
+        raise RuntimeError("Command failed: " + args[0] + "; execution stopped")
+    return p.stdout if capture else ""
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--plan", required=True)
+    parser.add_argument("--kubernetes-path", required=True)
+    parser.add_argument("--kubeconfig", required=True)
+    parser.add_argument("--state", required=True)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    root = Path(args.kubernetes_path).resolve()
+    plan_path = Path(args.plan).resolve()
+    raw = plan_path.read_bytes()
+    plan = json.loads(raw)
+    if set(plan) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
+        raise ValueError("Plan fields do not match the supported schema")
+    environment = plan["environment"]
+    if not isinstance(environment, str) or not NAME.fullmatch(environment):
+        raise ValueError("Invalid environment")
+    if not isinstance(plan["revision"], str) or not re.fullmatch(r"[0-9a-f]{40,64}", plan["revision"]):
+        raise ValueError("Invalid revision")
+    if not isinstance(plan["checksum"], str) or not re.fullmatch(r"[0-9a-f]{64}", plan["checksum"]):
+        raise ValueError("Invalid lockfile checksum")
+    lock = (root / plan["lockfile"]).resolve()
+    if not lock.is_relative_to(root) or not lock.is_file():
+        raise ValueError("Lockfile must be inside the Kubernetes directory")
+    if hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
+        raise ValueError("Lockfile checksum changed")
+    releases = plan["releases"]
+    if not isinstance(releases, list) or not releases:
+        raise ValueError("Plan must contain releases")
+    keys = set()
+    ordered = []
+    for item in releases:
+        if set(item) != {"name", "namespace", "needs", "valueFiles"}:
+            raise ValueError("Invalid release fields")
+        name, namespace = item["name"], item["namespace"]
+        if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
+            raise ValueError("Invalid release name or namespace")
+        key = namespace + "/" + name
+        needs = item["needs"]
+        if key in keys or not isinstance(needs, list) or not all(isinstance(n, str) and n in keys for n in needs):
+            raise ValueError("Duplicate release or dependency missing from preceding releases")
+        values = item["valueFiles"]
+        if not isinstance(values, list):
+            raise ValueError("valueFiles must be a list")
+        flags = []
+        generated = (root / ".selfhost-generated").resolve()
+        for value in values:
+            if not isinstance(value, dict) or set(value) != {"path", "checksum"}:
+                raise ValueError("Invalid generated value file")
+            if not isinstance(value["path"], str) or not isinstance(value["checksum"], str) or not re.fullmatch(r"[0-9a-f]{64}", value["checksum"]):
+                raise ValueError("Invalid value file path or checksum")
+            candidate = root / value["path"]
+            resolved = candidate.resolve()
+            if candidate.is_symlink() or not resolved.is_relative_to(generated) or not resolved.is_file():
+                raise ValueError("Value file must be a regular file in .selfhost-generated")
+            if hashlib.sha256(resolved.read_bytes()).hexdigest() != value["checksum"]:
+                raise ValueError("Value file checksum changed")
+            flags.extend(["--values", str(resolved)])
+        keys.add(key)
+        ordered.append((name, namespace, key, flags))
+    env = dict(os.environ, KUBECONFIG=args.kubeconfig)
+    if command(["git", "rev-parse", "HEAD"], root, env).strip() != plan["revision"]:
+        raise ValueError("Plan Git revision is stale")
+    if command(["kubectl", "config", "current-context"], root, env).strip() != plan["context"]:
+        raise ValueError("Plan Kubernetes context is stale")
+    listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
+    if not isinstance(listed, list):
+        raise ValueError("Unexpected Helmfile release list")
+    for name, namespace, _, _ in ordered:
+        matches = [r for r in listed if r.get("name") == name and r.get("namespace") == namespace]
+        if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true":
+            raise ValueError("Release missing, disabled, or ambiguous in Helmfile: " + namespace + "/" + name)
+    digest = hashlib.sha256(raw).hexdigest()
+    state_path = Path(args.state).resolve()
+    completed = []
+    if state_path.exists():
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        if state.get("digest") != digest:
+            raise ValueError("Resume state belongs to another plan")
+        completed = state.get("completed", [])
+        if completed != [item[2] for item in ordered[:len(completed)]]:
+            raise ValueError("Resume state is not a valid prefix")
+    for name, namespace, key, flags in ordered:
+        if key in completed and not args.check:
+            continue
+        base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
+        command(base + ["diff", "--suppress-secrets"] + flags, root, env)
+        if not args.check:
+            command(base + ["apply", "--suppress-secrets"] + flags, root, env)
+            completed.append(key)
+            state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=state_path.parent, prefix=".plan-")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as out:
+                    json.dump({"digest": digest, "completed": completed}, out)
+                os.replace(tmp, state_path)
+            finally:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+        print(("Checked " if args.check else "Applied ") + key, flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+        print("Plan stopped: " + str(error), file=sys.stderr)
+        sys.exit(1)

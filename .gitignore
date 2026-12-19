@@ -51,3 +51,5 @@ ansible/inventory/hosts.ini
 # Local legacy credentials must never be committed.
 /kubernetes/envs/k8s/secrets/_all_plain.yaml
 /ansible/group_vars/all/vault.yml.bak
+
+/kubernetes/.selfhost-generated/

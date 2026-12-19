@@ -95,6 +95,10 @@ security_admission_enabled: false
 security_policy_mode: Audit
 security_audit_reviewed: false
 
+# Opt-in structured plan execution. Resume state is local to the target host.
+selfhost_plan_path: ""
+selfhost_plan_state_path: "{{ lookup('env', 'HOME') }}/.selfhosted/plan-state.json"
+
 openbao_enabled: false
 openbao_chart_version: ""
 openbao_tls_secret: ""

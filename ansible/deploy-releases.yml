@@ -31,7 +31,30 @@
       ansible.builtin.assert:
         that:
           - release_list | length > 0
+          - release_list | select('match', '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$') | list | length == release_list | length
         fail_msg: "No releases given. Pass -e releases=namespaces,cert-manager"
+
+    - name: Read Helmfile release inventory
+      ansible.builtin.command:
+        argv: [helmfile, -e, "{{ helmfile_env }}", list, --output, json]
+        chdir: "{{ kubernetes_path }}"
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      register: local_releases
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Reject disabled or ambiguous release selections
+      ansible.builtin.assert:
+        that:
+          - matches | length == 1
+          - (matches[0].enabled | default(false) | bool)
+          - (matches[0].installed | default(true) | bool)
+        fail_msg: "Release {{ item }} is unavailable, disabled, or ambiguous."
+      vars:
+        matches: "{{ local_releases.stdout | from_json | selectattr('name', 'equalto', item) | list }}"
+      loop: "{{ release_list }}"
 
     - name: Show deployment plan
       ansible.builtin.debug:
@@ -43,17 +66,19 @@
     - name: Apply Helmfile release
       ansible.builtin.command:
         argv: >-
-          {{ ['helmfile', '-e', helmfile_env, 'apply',
+          {{ ['helmfile', '-e', helmfile_env, ('diff' if ansible_check_mode else 'apply'),
               '--selector', 'name=' ~ item, '--suppress-secrets'] + set_flags }}
         chdir: "{{ kubernetes_path }}"
       environment:
         KUBECONFIG: "{{ kubeconfig_path }}"
       loop: "{{ release_list }}"
       register: release_apply
+      check_mode: false
+      no_log: true
       changed_when: >-
-        'has been upgraded' in release_apply.stdout
+        not ansible_check_mode and ('has been upgraded' in release_apply.stdout
         or 'Installing' in release_apply.stdout
-        or 'installed' in release_apply.stdout
+        or 'installed' in release_apply.stdout)
 
     - name: Summary
       ansible.builtin.debug:
