@@ -20,6 +20,7 @@ metadata:
     {{- $globalLabels | nindent 4 }}
     namespace.type: {{ $name }}
   annotations:
+    helm.sh/resource-policy: keep
     meta.helm.sh/release-name: {{ $release }}
     meta.helm.sh/release-namespace: {{ $namespace }}
     description: {{ $config.description | quote }}

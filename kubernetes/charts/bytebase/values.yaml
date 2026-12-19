@@ -1,6 +1,7 @@
 # bytebase — rendered entirely by the chart-base subchart.
 # Bytebase: database schema change and version control.
 chart-base:
+  legacySecretsAllowed: true
   # Bytebase writes to /var/opt/bytebase (a PVC) and to its own runtime paths,
   # so the read-only root filesystem baked in by chart-base is relaxed here.
   podSecurityContext:
@@ -89,8 +90,12 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
-
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
   serviceMonitor:
     enabled: true
     port: http

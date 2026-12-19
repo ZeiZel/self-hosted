@@ -17,13 +17,18 @@ spec:
     - from:
         - namespaceSelector:
             matchLabels:
-              name: ingress
+              kubernetes.io/metadata.name: ingress
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
   egress:
     - to:
-        - namespaceSelector: {}
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
       ports:
         - protocol: UDP
           port: 53
@@ -33,7 +38,7 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              name: db
+              kubernetes.io/metadata.name: db
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}

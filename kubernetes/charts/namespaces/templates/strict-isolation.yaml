@@ -1,0 +1,85 @@
+﻿{{- if .Values.networkPolicies.strict }}
+{{- if not .Values.networkPolicies.isolatedNamespaces }}{{ fail "Strict isolation requires explicitly selected namespaces" }}{{ end }}
+{{- range $namespace := .Values.networkPolicies.isolatedNamespaces }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: selfhost-default-deny
+  namespace: {{ $namespace | quote }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: selfhost-dns
+  namespace: {{ $namespace | quote }}
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+{{- end }}
+{{- if has "ingress" .Values.networkPolicies.isolatedNamespaces }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: selfhost-gateway-ingress
+  namespace: ingress
+spec:
+  podSelector: {matchLabels: {app.kubernetes.io/name: traefik}}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{protocol: TCP, port: 80}, {protocol: TCP, port: 443}]
+{{- end }}
+{{- range $flow := .Values.networkPolicies.flows }}
+{{- $name := required "Each isolation flow needs a name" $flow.name }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $name) }}{{ fail "Invalid flow name" }}{{ end }}
+{{- $source := required "Each flow needs a source" $flow.source }}
+{{- $destination := required "Each flow needs a destination" $flow.destination }}
+{{- $ports := required "Each flow needs ports" $flow.ports }}
+{{- if or (not $source.podLabels) (not $destination.podLabels) }}{{ fail "Each flow requires source and destination pod labels" }}{{ end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "selfhost-%s-egress" $name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ required "Source namespace is required" $source.namespace | quote }}
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $source.podLabels | nindent 6 }}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "Destination namespace is required" $destination.namespace | quote }}
+          podSelector:
+            matchLabels: {{ toYaml $destination.podLabels | nindent 14 }}
+      ports: {{ toYaml $ports | nindent 8 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "selfhost-%s-ingress" $name | trunc 63 | trimSuffix "-" }}
+  namespace: {{ $destination.namespace | quote }}
+spec:
+  podSelector:
+    matchLabels: {{ toYaml $destination.podLabels | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ $source.namespace | quote }}
+          podSelector:
+            matchLabels: {{ toYaml $source.podLabels | nindent 14 }}
+      ports: {{ toYaml $ports | nindent 8 }}
+{{- end }}
+{{- end }}

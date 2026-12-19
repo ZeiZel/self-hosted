@@ -155,7 +155,12 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
     extraIngress:
       - from:
           - podSelector: {}
