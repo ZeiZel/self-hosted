@@ -1,0 +1,13 @@
+apiVersion: selfhost.io/v1alpha1
+kind: Application
+metadata:
+  name: sparkyfitness
+  version: "1.0.0"
+  license: noncommercial
+spec:
+  level: Managed
+  source:
+    type: image
+    reference: codewithcj/sparkyfitness:v1.13.2
+  deployment:
+    namespace: productivity

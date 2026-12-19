@@ -90,6 +90,10 @@ elastic_logging_enabled: false
 elastic_logging_mode: elastic
 elastic_logging_values_file: ""
 elastic_logging_hybrid_routes_reviewed: false
+elastic_filebeat_nonroot: false
+elastic_log_access_prepared: false
+elastic_filebeat_uid: 20002
+elastic_filebeat_gid: 20002
 
 # Rollback on failure
 rollback_on_failure: true
@@ -115,9 +119,13 @@ redis_provider_enabled: false
 redis_provider_mode: external
 redis_provider_release: ""
 redis_provider_image: ""
-redis_provider_acl_secret: ""
+redis_provider_acl_path: ""
+redis_provider_vault_role: ""
 redis_provider_tls_secret: ""
 redis_provider_values_file: ""
+redis_provider_chart_version: ""
+redis_provider_workload_class: ""
+redis_provider_consumers: []
 
 s3_provider_enabled: false
 s3_provider_mode: external
@@ -128,6 +136,9 @@ istio_enabled: false
 istio_chart_version: ""
 istio_cni_values_file: ""
 istio_cni_compatibility_reviewed: false
+istio_kiali_enabled: false
+istio_kiali_version: ""
+istio_kiali_values_file: ""
 
 observability_enabled: false
 observability_environment: {}
@@ -135,6 +146,7 @@ observability_environment: {}
 recovery_enabled: false
 recovery_confirm_isolated: false
 recovery_backup: ""
+recovery_restore_name: ""
 recovery_source_namespace: ""
 recovery_target_namespace: ""
 recovery_network_policy_enforced: false
@@ -151,3 +163,64 @@ listmonk_values_file: ""
 
 sure_enabled: false
 sure_values_file: ""
+
+sparkyfitness_enabled: false
+sparkyfitness_license_accepted: false
+sparkyfitness_usage: noncommercial
+sparkyfitness_commercial_authorization: ""
+sparkyfitness_values_file: ""
+
+openbao_provision_enabled: false
+openbao_provision_manifest: ""
+openbao_address: ""
+openbao_ca_file: ""
+openbao_admin_token: ""
+
+security_profile_enabled: false
+security_profile: minimal
+security_mfa_verified: false
+security_audit_verified: false
+security_mtls_verified: false
+security_egress_verified: false
+
+velero_schedule_enabled: false
+velero_schedule_name: ""
+velero_schedule_namespace: velero
+velero_schedule_location: ""
+velero_schedule_cron: ""
+velero_schedule_ttl: ""
+velero_schedule_namespaces: []
+velero_schedule_cluster_resources: false
+
+xray_proxy_enabled: false
+xray_proxy_values_file: ""
+xray_proxy_routes_reviewed: false
+keda_candidate_file: ""
+
+istio_namespace_enrollment_enabled: false
+istio_namespace_enrollment_reviewed: false
+istio_namespace_mode: disabled
+istio_namespace_names: []
+
+operations_services_enabled: false
+operations_environment: {}
+
+security_gate_enabled: false
+security_gate_identity: ""
+security_gate_issuer: ""
+
+openbao_snapshot_enabled: false
+openbao_snapshot_path: ""
+
+s3_provider_vault_path: ""
+s3_provider_vault_role: ""
+s3_provider_service_account: ""
+istio_policy_values_file: ""
+
+keda_admission_policy_enabled: false
+keda_admission_controller_ready: false
+keda_operator_service_account: keda-operator
+
+security_components: {}
+security_component_capacity_mib: 0
+security_component_capacity_millicores: 0

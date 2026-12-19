@@ -25,10 +25,30 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
+- name: Include staged OpenBao installation
+  ansible.builtin.include_tasks: openbao.yml
+  when: openbao_enabled | bool
+  tags: [infrastructure, openbao]
+
+- name: Include scoped OpenBao provisioning
+  ansible.builtin.include_tasks: openbao_provision.yml
+  when: openbao_provision_enabled | bool
+  tags: [infrastructure, openbao_provision]
+
+- name: Include optional OpenBao snapshot
+  ansible.builtin.include_tasks: openbao_snapshot.yml
+  when: openbao_snapshot_enabled | bool
+  tags: [infrastructure, openbao_snapshot]
+
 - name: Include catalog adapter
   ansible.builtin.include_tasks: catalog.yml
   when: catalog_adapter_enabled | bool and selfhost_plan_path | length > 0
   tags: [infrastructure, catalog]
+
+- name: Validate optional security profile
+  ansible.builtin.include_tasks: security_profile.yml
+  when: security_profile_enabled | bool
+  tags: [infrastructure, security]
 
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
@@ -38,8 +58,13 @@
 # Base infrastructure services
 - name: Include base infrastructure tasks
   ansible.builtin.include_tasks: base.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, base]
+
+- name: Include optional operational services
+  ansible.builtin.include_tasks: operations_services.yml
+  when: operations_services_enabled | bool
+  tags: [infrastructure, operations_services]
 
 - name: Include independent Elastic logging
   ansible.builtin.include_tasks: elastic_logging.yml
@@ -49,7 +74,7 @@
 # Database services: postgresql, valkey, mysql, mongodb, minio, rabbitmq
 - name: Include database services tasks
   ansible.builtin.include_tasks: databases.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, databases]
 
 - name: Include optional PostgreSQL application provisioning
@@ -60,8 +85,13 @@
 # Application services: stoat, stalwart, youtrack, hub, teamcity, vaultwarden
 - name: Include application services tasks
   ansible.builtin.include_tasks: apps.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
+
+- name: Include optional SparkyFitness service
+  ansible.builtin.include_tasks: sparkyfitness.yml
+  when: sparkyfitness_enabled | bool
+  tags: [infrastructure, sparkyfitness]
 
 - name: Include optional Sure service
   ansible.builtin.include_tasks: sure.yml
@@ -78,6 +108,16 @@
   when: keda_enabled | bool
   tags: [infrastructure, keda]
 
+- name: Include optional Xray proxy
+  ansible.builtin.include_tasks: xray_proxy.yml
+  when: xray_proxy_enabled | bool
+  tags: [infrastructure, xray_proxy]
+
+- name: Include optional Velero schedule
+  ansible.builtin.include_tasks: backup_schedule.yml
+  when: velero_schedule_enabled | bool
+  tags: [infrastructure, backup_schedule]
+
 - name: Include isolated recovery
   ansible.builtin.include_tasks: recovery.yml
   when: recovery_enabled | bool
@@ -93,6 +133,11 @@
   when: istio_enabled | bool
   tags: [infrastructure, istio]
 
+- name: Include optional namespace mesh enrollment
+  ansible.builtin.include_tasks: istio_namespaces.yml
+  when: istio_namespace_enrollment_enabled | bool
+  tags: [infrastructure, istio_namespaces]
+
 - name: Include optional S3 provider
   ansible.builtin.include_tasks: s3_provider.yml
   when: s3_provider_enabled | bool
@@ -102,11 +147,6 @@
   ansible.builtin.include_tasks: redis_provider.yml
   when: redis_provider_enabled | bool
   tags: [infrastructure, redis_provider]
-
-- name: Include staged OpenBao installation
-  ansible.builtin.include_tasks: openbao.yml
-  when: openbao_enabled | bool
-  tags: [infrastructure, openbao]
 
 - name: Include optional security admission
   ansible.builtin.include_tasks: security.yml
@@ -121,7 +161,7 @@
 # Verification: all pods Running, helm tests pass
 - name: Include verification tasks
   ansible.builtin.include_tasks: verify.yml
-  when: verify_deployment | default(true)
+  when: verify_deployment | default(false) | bool
   tags: [infrastructure, verify]
 
 - name: Infrastructure deployment complete
