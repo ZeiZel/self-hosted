@@ -66,6 +66,42 @@
   become: true
   notify: Restart AdGuard Home
 
+- name: Inspect existing AdGuard configuration
+  ansible.builtin.stat:
+    path: /var/lib/adguardhome/AdGuardHome.yaml
+  register: adguard_home_existing_file
+  become: true
+
+- name: Read existing AdGuard configuration
+  ansible.builtin.slurp:
+    src: /var/lib/adguardhome/AdGuardHome.yaml
+  register: adguard_home_existing_content
+  when: adguard_home_existing_file.stat.exists
+  become: true
+  no_log: true
+
+- name: Determine whether managed DNS policy changed
+  ansible.builtin.set_fact:
+    adguard_home_configuration_changed: >-
+      {{ not adguard_home_existing_file.stat.exists or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('http', {}).get('address', '') != '127.0.0.1:3000') or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('dns', {}).get('bind_hosts', []) != [adguard_home_bind_address]) or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('dns', {}).get('port', 0) | int != 53) or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('dns', {}).get('allowed_clients', []) != adguard_home_allowed_clients) or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('dns', {}).get('upstream_dns', []) != adguard_home_upstreams) or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('dns', {}).get('fallback_dns', []) != adguard_home_fallback_dns) or
+         ((adguard_home_existing_content.content | default('e30=') | b64decode | from_yaml | default({}, true)).get('users', []) != [{'name': adguard_home_admin_user, 'password': adguard_home_admin_password_hash}]) }}
+  no_log: true
+
+- name: Stop AdGuard before changing its managed configuration
+  ansible.builtin.systemd:
+    name: adguardhome
+    state: stopped
+  when:
+    - adguard_home_existing_file.stat.exists
+    - adguard_home_configuration_changed | bool
+  become: true
+
 - name: Configure restricted DNS and loopback administration
   ansible.builtin.template:
     src: AdGuardHome.yaml.j2
@@ -73,9 +109,11 @@
     owner: adguard
     group: adguard
     mode: "0600"
-    force: false
+    backup: true
+  when: adguard_home_configuration_changed | bool
   become: true
   no_log: true
+  notify: Restart AdGuard Home
 
 - name: Install AdGuard systemd service
   ansible.builtin.template:
