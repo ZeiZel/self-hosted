@@ -20,8 +20,13 @@ spec:
         - path:
             type: PathPrefix
             value: /
-      {{- if $root.Values.middleware.headers.enabled }}
       filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: gitlab-identity
+      {{- if $root.Values.middleware.headers.enabled }}
         - type: ExtensionRef
           extensionRef:
             group: traefik.io

@@ -13,3 +13,53 @@ spec:
       {{ $key }}: {{ $value | quote }}
       {{- end }}
 {{- end }}
+
+---
+{{- $address := required "Set identity.address to the Authentik outpost" .Values.identity.address }}
+{{- if not (hasPrefix "https://" $address) }}{{ fail "GitLab identity requires an HTTPS outpost" }}{{ end }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gitlab-strip
+  namespace: {{ .Release.Namespace }}
+spec:
+  headers:
+    customRequestHeaders:
+      X-Authentik-Username: ""
+      X-Authentik-Groups: ""
+      X-Authentik-Email: ""
+      X-Authentik-Name: ""
+      X-Authentik-Uid: ""
+      X-Authentik-Jwt: ""
+      X-Authentik-Issuer: ""
+      X-Authentik-Sub: ""
+      X-Forwarded-User: ""
+      X-Forwarded-Groups: ""
+      Remote-User: ""
+      Remote-Groups: ""
+      X-User: ""
+      X-Team: ""
+      X-Role: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gitlab-verify
+  namespace: {{ .Release.Namespace }}
+spec:
+  forwardAuth:
+    address: {{ $address | quote }}
+    trustForwardHeader: false
+    authRequestHeaders: ["Cookie", "Accept", "User-Agent"]
+    authResponseHeaders: ["X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Uid"]
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: gitlab-identity
+  namespace: {{ .Release.Namespace }}
+spec:
+  chain:
+    middlewares:
+      - name: gitlab-strip
+      - name: gitlab-verify

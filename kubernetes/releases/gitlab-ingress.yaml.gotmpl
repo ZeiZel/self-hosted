@@ -1,3 +1,4 @@
+{{- $gitlab := .Values.gitlab | default dict -}}
 namespace: code
 
 hosts:
@@ -23,3 +24,6 @@ middleware:
     customRequestHeaders:
       X-Forwarded-Proto: "https"
       X-Forwarded-Ssl: "on"
+
+identity:
+  address: {{ required "Set gitlab.authentikAddress for the browser gateway" $gitlab.authentikAddress | quote }}

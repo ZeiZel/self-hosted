@@ -29,3 +29,6 @@ middleware:
     customRequestHeaders:
       X-Forwarded-Proto: "https"
       X-Forwarded-Ssl: "on"
+
+identity:
+  address: ""
