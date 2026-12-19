@@ -12,6 +12,12 @@
           - selfhost_management_kubeconfig is match('^/')
           - selfhost_management_context | length > 0
           - selfhost_management_environment is mapping
+    - name: Verify the protected deployment runner
+      ansible.builtin.include_tasks: tasks/verify_deploy_runner.yml
+      when:
+        - selfhost_management_environment.get('SELFHOST_RUNNER_DEPLOY_VALUES', '') | length > 0
+        - not ansible_check_mode
+
     - name: Reconcile management components
       ansible.builtin.command:
         argv:
