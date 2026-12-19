@@ -1,0 +1,90 @@
+﻿releases:
+{{- if eq (env "SELFHOST_GATUS_ENABLED") "true" }}
+  {{- $image := requiredEnv "SELFHOST_GATUS_IMAGE" }}
+  {{- if not (regexMatch "^ghcr.io/twin/gatus@sha256:[0-9a-f]{64}$" $image) }}{{ fail "Pin Gatus by digest" }}{{ end }}
+  - name: gatus
+    namespace: monitoring
+    chart: ../chart-base
+    values:
+      - fullnameOverride: gatus
+        networkPolicy: {enabled: true}
+        serviceAccount: {create: true, automount: false}
+        pvcs: [{name: data, accessModes: [ReadWriteOnce], size: 2Gi}]
+        services: [{ports: [{name: http, port: 8080, targetPort: http}]}]
+        workloads:
+          - kind: Deployment
+            replicas: 1
+            containers:
+              - name: gatus
+                image: {{ $image | quote }}
+                ports: [{name: http, containerPort: 8080}]
+                resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+                startupProbe: {tcpSocket: {port: http}, failureThreshold: 20, periodSeconds: 5}
+                readinessProbe: {httpGet: {port: http, path: /health}}
+                livenessProbe: {tcpSocket: {port: http}}
+                volumeMounts: [{name: data, mountPath: /data}, {name: config, mountPath: /config, readOnly: true}]
+            volumes:
+              - {name: data, persistentVolumeClaim: {claimName: gatus-data}}
+              - {name: config, configMap: {name: gatus-config}}
+      - {{ requiredEnv "SELFHOST_GATUS_VALUES" | quote }}
+{{- end }}
+{{- if eq (env "SELFHOST_KUMA_ENABLED") "true" }}
+  {{- $image := requiredEnv "SELFHOST_KUMA_IMAGE" }}
+  {{- if not (regexMatch "^louislam/uptime-kuma@sha256:[0-9a-f]{64}$" $image) }}{{ fail "Pin Uptime Kuma by digest" }}{{ end }}
+  - name: uptime-kuma
+    namespace: monitoring
+    chart: ../chart-base
+    values:
+      - fullnameOverride: uptime-kuma
+        networkPolicy: {enabled: true}
+        serviceAccount: {create: true, automount: false}
+        pvcs: [{name: data, accessModes: [ReadWriteOnce], size: 5Gi}]
+        services: [{ports: [{name: http, port: 3001, targetPort: http}]}]
+        workloads:
+          - kind: Deployment
+            replicas: 1
+            containers:
+              - name: uptime-kuma
+                image: {{ $image | quote }}
+                ports: [{name: http, containerPort: 3001}]
+                resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {cpu: "1", memory: 512Mi}}
+                startupProbe: {tcpSocket: {port: http}, failureThreshold: 30, periodSeconds: 5}
+                readinessProbe: {tcpSocket: {port: http}}
+                livenessProbe: {tcpSocket: {port: http}}
+                volumeMounts: [{name: data, mountPath: /app/data}, {name: tmp, mountPath: /tmp}]
+            volumes:
+              - {name: data, persistentVolumeClaim: {claimName: uptime-kuma-data}}
+              - {name: tmp, emptyDir: {}}
+      - {{ requiredEnv "SELFHOST_KUMA_VALUES" | quote }}
+{{- end }}
+{{- if eq (env "SELFHOST_HEADSCALE_ENABLED") "true" }}
+  {{- $image := requiredEnv "SELFHOST_HEADSCALE_IMAGE" }}
+  {{- if not (regexMatch "^headscale/headscale@sha256:[0-9a-f]{64}$" $image) }}{{ fail "Pin Headscale by digest" }}{{ end }}
+  - name: headscale
+    namespace: management
+    chart: ../chart-base
+    values:
+      - fullnameOverride: headscale
+        networkPolicy: {enabled: true}
+        serviceAccount: {create: true, automount: false}
+        pvcs: [{name: data, accessModes: [ReadWriteOnce], size: 2Gi}]
+        services: [{ports: [{name: http, port: 8080, targetPort: http}]}]
+        workloads:
+          - kind: Deployment
+            replicas: 1
+            containers:
+              - name: headscale
+                image: {{ $image | quote }}
+                args: ["serve", "-c", "/etc/headscale/config.yaml"]
+                ports: [{name: http, containerPort: 8080}]
+                resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+                startupProbe: {tcpSocket: {port: http}, failureThreshold: 20, periodSeconds: 5}
+                readinessProbe: {tcpSocket: {port: http}}
+                livenessProbe: {tcpSocket: {port: http}}
+                volumeMounts: [{name: data, mountPath: /var/lib/headscale}, {name: config, mountPath: /etc/headscale, readOnly: true}, {name: tmp, mountPath: /tmp}]
+            volumes:
+              - {name: data, persistentVolumeClaim: {claimName: headscale-data}}
+              - {name: config, configMap: {name: headscale-config}}
+              - {name: tmp, emptyDir: {}}
+      - {{ requiredEnv "SELFHOST_HEADSCALE_VALUES" | quote }}
+{{- end }}

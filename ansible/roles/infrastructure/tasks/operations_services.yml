@@ -1,0 +1,8 @@
+﻿---
+- name: Deploy selected availability and device services
+  ansible.builtin.command:
+    argv: [helmfile, --file, "{{ kubernetes_path }}/providers/operations-helmfile.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+  environment: "{{ operations_environment | combine({'KUBECONFIG': kubeconfig_path}) }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

@@ -56,6 +56,11 @@
   when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, base]
 
+- name: Include optional operational services
+  ansible.builtin.include_tasks: operations_services.yml
+  when: operations_services_enabled | bool
+  tags: [infrastructure, operations_services]
+
 - name: Include independent Elastic logging
   ansible.builtin.include_tasks: elastic_logging.yml
   when: elastic_logging_enabled | bool
