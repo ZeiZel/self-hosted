@@ -67,7 +67,7 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 	if _, err = tx.ExecContext(ctx, "INSERT INTO locks VALUES (?,?)", op.Scope.Instance, id); err != nil {
 		return ErrConflict
 	}
-	if op.Scope.Action == "configure" {
+	if op.Scope.Action == "configure" || op.Scope.Action == "update" || op.Scope.Action == "rollback" {
 		if _, err = tx.ExecContext(ctx, "INSERT INTO locks VALUES (?,?)", "git:"+c.Repository, "git:"+id); err != nil {
 			return ErrConflict
 		}
@@ -90,7 +90,7 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 		return err
 	}
 	var runErr error
-	if op.Scope.Action == "configure" {
+	if op.Scope.Action == "configure" || op.Scope.Action == "update" || op.Scope.Action == "rollback" {
 		op.ResultRevision, runErr = a.persist(ctx, p, id)
 		if runErr == nil {
 			op.Status = "committed"
@@ -98,6 +98,19 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 		} else {
 			op.Status = "failed"
 			op.StopReason = "Git update stopped. Inspect the controller checkout before retrying."
+		}
+	} else if op.Scope.Action == "backup" {
+		backup := "selfhost-" + digest[:24]
+		args, _ := json.Marshal(map[string]string{"selfhost_namespace": op.Scope.Namespace, "selfhost_release": name, "selfhost_context": c.KubeContext, "selfhost_kubeconfig": c.Kubeconfig, "selfhost_backup": backup})
+		cmd := exec.CommandContext(ctx, "ansible-playbook", "-i", "inventory/hosts.ini", "all.yml", "--tags", "selfhost_api_backup", "--extra-vars", string(args))
+		cmd.Dir = filepath.Join(c.Repository, "ansible")
+		runErr = cmd.Run()
+		if runErr != nil {
+			op.Status = "failed"
+			op.StopReason = "Inspect backup " + backup + " before retrying."
+		} else {
+			op.Status = "succeeded"
+			op.LastCompletedStep = "Backup " + backup + " completed."
 		}
 	} else {
 		args, _ := json.Marshal(map[string]string{"selfhost_namespace": op.Scope.Namespace, "selfhost_release": name, "selfhost_context": c.KubeContext, "selfhost_kubeconfig": c.Kubeconfig})

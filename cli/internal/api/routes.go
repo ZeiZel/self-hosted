@@ -276,7 +276,7 @@ func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 			return ErrUnavailable
 		}
 		for _, i := range list {
-			if i.Enabled && instanceID(i) == s.Instance && (s.Action == "restart" || s.Action == "configure") {
+			if i.Enabled && instanceID(i) == s.Instance && slices.Contains([]string{"restart", "configure", "update", "rollback", "backup"}, s.Action) {
 				return nil
 			}
 		}
@@ -309,7 +309,7 @@ func (a *control) plan(w http.ResponseWriter, r *http.Request, g SessionGrant) {
 	}
 	p := Plan{Revision: rev, ExpiresAt: time.Now().UTC().Add(10 * time.Minute), Scope: scope, AffectedInstances: []string{in.Target}, RetainedData: []string{"Persistent volumes", "Desired state"}}
 	p.Actor = actor
-	if scope.Action == "configure" {
+	if scope.Action == "configure" || scope.Action == "update" || scope.Action == "rollback" {
 		p.Changes = in.Changes
 		_, diff, e := a.prepare(r.Context(), p)
 		if e != nil {

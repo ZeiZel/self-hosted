@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/resources"
@@ -30,7 +33,14 @@ type Field struct {
 	Maximum  any    `json:"maximum,omitempty"`
 	ReadOnly bool   `json:"readOnly"`
 }
+type VersionApproval struct {
+	Action, From, To, Backup, Revision string
+	Compatible                         bool
+	ExpiresAt                          time.Time
+}
 type InstancePolicy struct {
+	Versions []VersionApproval
+
 	Instance       string   `json:"instance"`
 	Locked         []string `json:"locked"`
 	MaxReplicas    int      `json:"maxReplicas"`
@@ -185,6 +195,42 @@ func (a *control) prepare(ctx context.Context, p Plan) (*instances.State, map[st
 		i := &s.Instances[n]
 		if i.Cluster != a.Cluster || i.Namespace != p.Scope.Namespace || instanceID(*i) != p.Scope.Instance {
 			continue
+		}
+		if p.Scope.Action == "update" || p.Scope.Action == "rollback" {
+			version, ok := p.Changes["version"].(string)
+			if !ok || len(p.Changes) != 1 || version == i.Version {
+				return nil, nil, ErrConflict
+			}
+			c, e := catalog.Load(a.Repository)
+			if e != nil {
+				return nil, nil, ErrUnavailable
+			}
+			available := false
+			for _, pkg := range c.Packages {
+				if pkg.ID == i.PackageRef && pkg.Version == version {
+					available = true
+				}
+			}
+			if !available {
+				return nil, nil, ErrUnavailable
+			}
+			for _, policy := range a.InstancePolicies {
+				if policy.Instance != p.Scope.Instance {
+					continue
+				}
+				if slices.Contains(policy.Locked, "version") {
+					return nil, nil, ErrDenied
+				}
+				for _, v := range policy.Versions {
+					if v.Action != p.Scope.Action || v.Revision != p.Revision || v.From != i.Version || v.To != version || !v.Compatible || !time.Now().Before(v.ExpiresAt) || !regexp.MustCompile("^[a-z0-9][a-z0-9.-]{0,62}$").MatchString(v.Backup) {
+						continue
+					}
+					diff := map[string]FieldChange{"version": {Before: i.Version, After: version}, "backup": {After: v.Backup}}
+					i.Version = version
+					return s, diff, nil
+				}
+			}
+			return nil, nil, ErrDenied
 		}
 		diff, e := a.change(i, p.Changes)
 		return s, diff, e

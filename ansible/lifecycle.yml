@@ -32,3 +32,48 @@
     - name: Display affected resources and action digest
       ansible.builtin.debug:
         msg: "{{ lifecycle_result.stdout | from_json }}"
+
+- name: Create an approved instance backup
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_api_backup]
+  environment:
+    KUBECONFIG: "{{ selfhost_kubeconfig }}"
+  tasks:
+    - name: Require an exact scope
+      ansible.builtin.assert:
+        that:
+          - selfhost_namespace is match('^[a-z0-9][a-z0-9-]*$')
+          - selfhost_release is match('^[a-z0-9][a-z0-9-]*$')
+          - selfhost_backup is match('^selfhost-[a-f0-9]{24}$')
+          - selfhost_context | length > 0
+          - selfhost_kubeconfig is match('^/')
+    - name: Verify workload ownership
+      ansible.builtin.command:
+        argv: [kubectl, --context, "{{ selfhost_context }}", -n, "{{ selfhost_namespace }}", get, "deployments,statefulsets,daemonsets", -l, "app.kubernetes.io/instance={{ selfhost_release }}", -o, json]
+      changed_when: false
+      register: backup_targets
+      no_log: true
+      check_mode: false
+    - name: Reject empty selection
+      ansible.builtin.assert:
+        that: (backup_targets.stdout | from_json)['items'] | length > 0
+    - name: Reject overlapping release labels
+      ansible.builtin.assert:
+        that:
+          - item.metadata.annotations['meta.helm.sh/release-name'] == selfhost_release
+          - item.metadata.annotations['meta.helm.sh/release-namespace'] == selfhost_namespace
+      loop: "{{ (backup_targets.stdout | from_json)['items'] }}"
+      no_log: true
+    - name: Wait for scoped backup
+      ansible.builtin.command:
+        argv: [velero, --kubecontext, "{{ selfhost_context }}", backup, create, "{{ selfhost_backup }}", --include-namespaces, "{{ selfhost_namespace }}", --selector, "app.kubernetes.io/instance={{ selfhost_release }}", --exclude-resources, secrets, --default-volumes-to-fs-backup, --wait]
+      changed_when: true
+    - name: Require a completed backup
+      ansible.builtin.command:
+        argv: [kubectl, --context, "{{ selfhost_context }}", -n, velero, get, backup.velero.io, "{{ selfhost_backup }}", -o, "jsonpath={.status.phase}"]
+      register: backup_state
+      changed_when: false
+      failed_when: backup_state.rc != 0 or backup_state.stdout != 'Completed'
+      when: not ansible_check_mode
