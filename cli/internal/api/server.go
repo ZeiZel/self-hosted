@@ -22,6 +22,7 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
+	PanelLinks       []PanelLink
 	Revokers         []Revoker              `json:"revokers"`
 	OAuth            *identityverify.Config `json:"oauth"`
 	TrustedAuthProxy bool                   `json:"trustedAuthProxy"`

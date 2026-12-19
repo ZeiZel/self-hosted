@@ -96,6 +96,11 @@ func (a *control) mount(m *http.ServeMux) error {
 	handle("GET /api/v1/operations", "operations:read", a.history)
 	handle("GET /api/v1/operations/{id}", "operations:read", a.history)
 	handle("GET /api/v1/observed", "observed:read", a.observed)
+	mux.HandleFunc("GET /api/v1/panels/{feature}", func(w http.ResponseWriter, r *http.Request) {
+		if g, ok := a.authorized(w, r, r.PathValue("feature")+":read"); ok {
+			a.panel(w, r, g)
+		}
+	})
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
 	if err := a.mountTemporary(handle); err != nil {
 		return err

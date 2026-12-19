@@ -11,7 +11,7 @@ interface Instance {
   enabled: boolean;
 }
 interface Inventory { revision: string; instances: Instance[] }
-interface Plan { Digest: string; ExpiresAt: string; RetainedData: string[]; Revision: string }
+interface Plan { Scope: {Action:string}; Diff?: Record<string,unknown>; Digest: string; ExpiresAt: string; RetainedData: string[]; Revision: string }
 interface Pending { instance: Instance; plan: Plan; key: string }
 const client = new SelfhostClient();
 
@@ -24,7 +24,7 @@ export function InstancePanel({ session }: { session: Session }) {
   const [settings, setSettings] = useState<Instance>();
   const allowed = (permission: string) => session.permissions.includes(permission);
   const editable = session.features.includes('operations') && ['operations:plan', 'operations:submit', 'instances:configure'].every(allowed);
-  const restart = session.features.includes('operations') && ['operations:plan', 'operations:submit', 'instances:restart'].every(allowed);
+  const [versions, setVersions] = useState<Record<string,string>>({});
 
   useEffect(() => {
     let active = true;
@@ -50,14 +50,28 @@ export function InstancePanel({ session }: { session: Session }) {
         <tbody>{inventory.instances.map(i => <tr key={i.id}>
           <td>{i.namespace}/{i.release}</td><td>{i.packageRef} {i.version}</td>
           <td>{i.enabled ? 'Enabled' : 'Disabled'}</td>
-          <td>{allowed('settings:read') && <button disabled={busy} onClick={() => setSettings(i)}>Settings</button>}          {restart && i.enabled && <button disabled={busy || !!pending} onClick={() => run(async () => {
-            const plan = await client.post<Plan>('/plans', { target: i.id, action: 'restart', baseRevision: inventory.revision });
-            setPending({ instance: i, plan, key: crypto.randomUUID() });
-          })}>Plan restart</button>}</td>
+          <td>
+            {allowed('settings:read') && <button disabled={busy} onClick={() => setSettings(i)}>Settings</button>}
+            {i.enabled && session.features.includes('operations') && ['operations:plan','operations:submit'].every(allowed) && <>
+              {session.features.includes('updates') && (allowed('instances:update') || allowed('instances:rollback')) &&
+                <label>Approved version <input value={versions[i.id] ?? ''} onChange={e => setVersions({...versions,[i.id]:e.target.value})} /></label>}
+              {['restart','backup','update','rollback'].map(action => {
+                const versioned = action === 'update' || action === 'rollback';
+                const feature = versioned ? 'updates' : action === 'backup' ? 'backup' : 'operations';
+                if (!session.features.includes(feature) || !allowed('instances:'+action)) return null;
+                return <button key={action} disabled={busy || !!pending || (versioned && !versions[i.id])} onClick={() => run(async () => {
+                  const plan = await client.post<Plan>('/plans', { target:i.id, action, baseRevision:inventory.revision,
+                    ...(versioned ? {changes:{version:versions[i.id]}} : {}) });
+                  setPending({instance:i,plan,key:crypto.randomUUID()});
+                })}>Plan {action}</button>;
+              })}
+            </>}
+          </td>
         </tr>)}</tbody></table>
       {!inventory.instances.length && <p>No desired instances in this namespace.</p>}</>}
     {settings && <Editor key={settings.id} id={settings.id} title={settings.release} editable={editable} close={() => setSettings(undefined)} />}
-    {pending && <fieldset><legend>Rolling restart</legend>
+    {pending && <fieldset><legend>Review {pending.plan.Scope.Action}</legend>
+      {pending.plan.Diff && <pre>{JSON.stringify(pending.plan.Diff,null,2)}</pre>}
       <p>{session.environment} / {pending.instance.namespace} / {pending.instance.release}</p>
       <p>Retained data includes {pending.plan.RetainedData.join(', ')}.</p>
       <p>Revision <code>{pending.plan.Revision}</code></p>

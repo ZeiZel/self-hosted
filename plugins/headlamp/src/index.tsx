@@ -1,5 +1,6 @@
+import { Modules } from './modules';
 import { Observed } from './observed';
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { registerRoute, registerSidebarEntry } from '@kinvolk/headlamp-plugin/lib';
 import { SelfhostClient, Session } from './client';
 import { CostPanel } from './cost';
@@ -29,6 +30,7 @@ function SelfhostPage() {
   return <main><h1>Selfhost</h1><p>Environment: {session.environment} · Namespace: {session.namespace}</p>
     {can('catalog', 'catalog:read') && <InstancePanel session={session} />}
     {can('catalog', 'observed:read') && <Observed />}
+    <Modules session={session} />
     {can('operations', 'operations:read') && <DataPanel title="Operations" load={loadOperations} />}
     {can('cost', 'cost:read') && <CostPanel canEdit={can('operations', 'operations:plan') && can('operations', 'operations:submit') && can('catalog', 'settings:read') && can('operations', 'instances:configure')} />}
     {can('access', 'access:read') && <AccessPanel session={session} />}
