@@ -21,6 +21,9 @@ def decisions(path):
 
 
 def require_access(release, objects, policies):
+    middleware = {o.get("metadata", {}).get("name"): o.get("spec", {})
+                  for o in objects if o.get("kind") == "Middleware"
+                  and o.get("apiVersion") == "traefik.io/v1alpha1"}
     for obj in objects:
         spec = obj.get("spec") or {}
         kind = obj.get("kind")
@@ -37,8 +40,18 @@ def require_access(release, objects, policies):
             entry = policies.get((release, host))
             if not entry or "*" in host:
                 raise ValueError("The route has no exact sign-in contract")
-            if entry["Method"] in {"oidc", "saml", "ldap"} and entry["NativeSSO"] and not entry["SecondarySignIn"]:
-                continue
+            name = entry.get("IdentityMiddleware", "")
+            chain = middleware.get(name, {}).get("chain", {}).get("middlewares", [])
+            expected = [{"name": name[:-9] + "-strip"}, {"name": name[:-9] + "-verify"}] if name.endswith("-identity") else []
+            if not expected or chain != expected:
+                raise ValueError("The identity middleware chain is missing or altered")
+            headers = middleware.get(expected[0]["name"], {}).get("headers", {}).get("customRequestHeaders", {})
+            required_headers = {"X-Authentik-Username", "X-Authentik-Groups", "X-Authentik-Email", "X-Authentik-Uid", "X-Forwarded-User", "X-Forwarded-Groups", "Remote-User", "Remote-Groups"}
+            if any(headers.get(header) != "" for header in required_headers):
+                raise ValueError("Identity headers must be stripped before authentication")
+            verify = middleware.get(expected[1]["name"], {}).get("forwardAuth", {})
+            if not str(verify.get("address", "")).startswith("https://") or verify.get("trustForwardHeader") is not False:
+                raise ValueError("The identity verifier must use HTTPS and distrust forwarded headers")
             for rule in spec["rules"]:
                 filters = [item.get("extensionRef", {}) for item in rule.get("filters", [])
                            if item.get("type") == "ExtensionRef"]

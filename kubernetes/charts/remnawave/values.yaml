@@ -225,27 +225,3 @@ chart-base:
               password:
                 name: remnawave-metrics
                 key: password
-    # Traefik IngressRoute (raw CRD).
-    - |
-      apiVersion: traefik.io/v1alpha1
-      kind: IngressRoute
-      metadata:
-        name: remnawave
-        namespace: {{ .Release.Namespace }}
-        labels:
-          {{- include "chart-base.labels" . | nindent 6 }}
-      spec:
-        entryPoints:
-          - websecure
-        routes:
-          - match: Host(`remnawave.local`)
-            kind: Rule
-            services:
-              - name: remnawave
-                port: 3000
-          # Subscription API endpoint (public, no auth)
-          - match: Host(`remnawave.local`) && PathPrefix(`/api/sub`)
-            kind: Rule
-            services:
-              - name: remnawave
-                port: 3000
