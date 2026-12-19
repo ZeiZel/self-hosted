@@ -38,5 +38,14 @@ func scaffoldCmd() *cobra.Command {
 	cmd.Flags().StringVar(&o.CPULimit, "cpu-limit", "", "CPU limit")
 	cmd.Flags().StringVar(&o.MemoryRequest, "memory-request", "", "Memory request")
 	cmd.Flags().StringVar(&o.MemoryLimit, "memory-limit", "", "Memory limit")
+	cmd.Flags().StringVar(&o.Workload, "workload", "Deployment", "Deployment or StatefulSet")
+	cmd.Flags().StringVar(&o.Hostname, "hostname", "", "Gateway hostname")
+	cmd.Flags().BoolVar(&o.SSO, "sso", false, "Enable Authentik forward authentication on the route")
+	cmd.Flags().StringVar(&o.MetricsPath, "metrics-path", "", "Existing metrics endpoint on the application port")
+	cmd.Flags().StringVar(&o.StorageSize, "storage-size", "", "Per-replica StatefulSet volume size")
+	cmd.Flags().StringVar(&o.StorageMount, "storage-mount", "", "Absolute storage mount path")
+	cmd.Flags().StringVar(&o.StorageClass, "storage-class", "", "Storage class name")
+	cmd.Flags().StringVar(&o.License, "license", "", "SPDX license identifier")
+	cmd.Flags().StringSliceVar(&o.Dependencies, "dependency", nil, "Required capability (repeatable)")
 	return cmd
 }

@@ -1,0 +1,17 @@
+workflow:
+  rules:
+    - if: '$SELFHOST_ACTION == "test" || $SELFHOST_ACTION == "package" || $SELFHOST_ACTION == "publish"'
+    - when: never
+
+stages: [catalog]
+
+selfhost-catalog:
+  stage: catalog
+  image: "$SELFHOST_CI_IMAGE"
+  script:
+    - python3 kubernetes/ci/catalog_pipeline.py
+  artifacts:
+    when: on_success
+    expire_in: 7 days
+    paths:
+      - selfhost-artifacts/

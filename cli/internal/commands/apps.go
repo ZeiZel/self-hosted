@@ -64,5 +64,6 @@ func newAppsCmd() *cobra.Command {
 	cmd.AddCommand(list, migrate)
 	cmd.AddCommand(chartInspectionCommands()...)
 	cmd.AddCommand(scaffoldCmd())
+	cmd.AddCommand(packagePipelineCommands()...)
 	return cmd
 }
