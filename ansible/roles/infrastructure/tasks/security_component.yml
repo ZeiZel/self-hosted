@@ -1,0 +1,23 @@
+---
+- name: Require pinned chart, reviewed values and per-replica capacity
+  ansible.builtin.assert:
+    that:
+      - component.value.chart is match('^/[a-zA-Z0-9/_.-]+[.]tgz$')
+      - component.value.values is match('^/[a-zA-Z0-9/_.-]+[.]ya?ml$')
+      - component.value.replicas | int > 0
+      - component.value.millicores | int > 0
+      - component.value.memory_mib | int > 0
+      - security_gate_identity is match('^https://')
+      - security_gate_issuer is match('^https://')
+
+- name: Verify the approved configuration and chart against their detached signatures
+  ansible.builtin.command:
+    argv: [cosign, verify-blob, --bundle, "{{ item }}.bundle", --certificate-identity, "{{ security_gate_identity }}", --certificate-oidc-issuer, "{{ security_gate_issuer }}", "{{ item }}"]
+  loop: ["{{ component.value.chart }}", "{{ component.value.values }}"]
+  check_mode: false
+  changed_when: false
+
+- name: Account for the requested number of agents
+  ansible.builtin.set_fact:
+    security_cpu_required: "{{ security_cpu_required | int + component.value.millicores | int * component.value.replicas | int }}"
+    security_memory_required: "{{ security_memory_required | int + component.value.memory_mib | int * component.value.replicas | int }}"

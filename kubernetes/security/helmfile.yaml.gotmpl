@@ -1,0 +1,16 @@
+﻿repositories:
+  - name: kyverno
+    url: https://kyverno.github.io/kyverno/
+releases:
+  - name: kyverno
+    namespace: security
+    createNamespace: true
+    chart: kyverno/kyverno
+    version: 3.3.8
+  - name: selfhost-security-policies
+    namespace: security
+    chart: ./policies
+    needs:
+      - security/kyverno
+    values:
+      - validationFailureAction: {{ requiredEnv "SELFHOST_POLICY_MODE" | quote }}

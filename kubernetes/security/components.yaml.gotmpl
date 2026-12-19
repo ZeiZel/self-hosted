@@ -1,0 +1,11 @@
+releases:
+{{- range $name, $component := requiredEnv "SELFHOST_SECURITY_COMPONENTS" | mustFromJson }}
+  - name: {{ $name | quote }}
+    namespace: security
+    createNamespace: true
+    chart: {{ $component.chart | quote }}
+    values:
+      - {{ $component.values | quote }}
+    wait: true
+    atomic: true
+{{- end }}

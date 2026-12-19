@@ -1,0 +1,80 @@
+﻿apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: selfhost-workload-baseline
+spec:
+  validationFailureAction: {{ .Values.validationFailureAction }}
+  background: true
+  rules:
+    - name: sh-nonroot
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-NONROOT: set pod runAsNonRoot to true."
+        pattern:
+          spec:
+            securityContext:
+              runAsNonRoot: true
+    - name: sh-image-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-IMAGE-TAG: use a pinned image instead of latest."
+        pattern:
+          spec:
+            containers:
+              - image: "!*:latest"
+    - name: sh-privileged
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-PRIVILEGED: privileged containers are prohibited."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  =(privileged): false
+    - name: sh-escalation
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-ESCALATION: disable privilege escalation."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  allowPrivilegeEscalation: false
+    - name: sh-readonly
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-READONLY: use a read-only root filesystem."
+        pattern:
+          spec:
+            containers:
+              - securityContext:
+                  readOnlyRootFilesystem: true
+    - name: sh-limits
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-LIMITS: set CPU and memory limits."
+        pattern:
+          spec:
+            containers:
+              - resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"
