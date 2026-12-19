@@ -1,0 +1,22 @@
+---
+- name: Reconcile reviewed project boundaries
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, development_access]
+  tasks:
+    - name: Require administrator-approved project mappings
+      ansible.builtin.assert:
+        that:
+          - development_access_reviewed | default(false) | bool
+          - gitlab_origin is match('^https://[a-zA-Z0-9.-]+$')
+          - development_projects | length > 0
+    - name: Apply project settings without granting individual users access
+      ansible.builtin.include_tasks:
+        file: tasks/development_project.yml
+        apply:
+          tags: [development_access]
+      loop: "{{ development_projects }}"
+      loop_control:
+        loop_var: project
+        label: "{{ project.id }}"

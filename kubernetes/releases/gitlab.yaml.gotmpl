@@ -5,6 +5,9 @@
 {{- $shell := $gitlab.shell | default dict -}}
 {{- $runner := $gitlab.runner | default dict -}}
 {{- $proxies := required "Set gitlab.trustedProxies to the Traefik pod CIDRs" $gitlab.trustedProxies -}}
+{{- $registry := $gitlab.registryProvider | default "gitlab" -}}
+{{- if not (has $registry (list "gitlab" "harbor" "external")) }}{{ fail "Select gitlab, harbor or external registry" }}{{ end -}}
+{{- if and (ne $registry "gitlab") (not $gitlab.registryMigrationApproved) }}{{ fail "Approve the registry migration before switching providers" }}{{ end -}}
 namespace: code
 
 global:
@@ -147,6 +150,11 @@ gitlab:
     minReplicas: {{ $sidekiq.replicas | default 1 }}
     maxReplicas: {{ $sidekiq.replicas | default 1 }}
     concurrency: {{ $sidekiq.concurrency | default 10 }}
+    {{- if $sidekiq.queues }}
+    pods:
+      - name: worker
+        queues: {{ $sidekiq.queues | toJson }}
+    {{- end }}
     {{- if $sidekiq.resources }}
     resources:
 {{ toYaml $sidekiq.resources | indent 6 }}
@@ -224,7 +232,7 @@ gitlab:
 
 # Registry
 registry:
-  enabled: true
+  enabled: {{ eq $registry "gitlab" }}
   replicaCount: 1
   storage:
     secret: gitlab-minio-secret

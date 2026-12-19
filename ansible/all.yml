@@ -208,3 +208,6 @@
 
 - name: Configure GitLab and Plane project links
   ansible.builtin.import_playbook: plane_integration.yml
+
+- name: Configure reviewed development project access
+  ansible.builtin.import_playbook: development_access.yml
