@@ -280,15 +280,16 @@ func Load(root string) (*Catalog, error) {
 			return nil, fmt.Errorf("%s: invalid application header", path)
 		}
 		if legacy, ok := c.Legacy[m.Metadata.Name]; ok {
-			if m.Metadata.LegacyOrigin != m.Metadata.Name || m.Spec.Source.Type != "local" || (m.Spec.Deployment.Namespace != "" && m.Spec.Deployment.Namespace != legacy.Namespace) {
+			validSource := m.Spec.Source.Type == "local" || (m.Spec.Source.Type == "legacy" && m.Spec.Source.Reference == legacy.Repo+"/"+legacy.Chart && m.Metadata.Version == legacy.Version)
+			if m.Metadata.LegacyOrigin != m.Metadata.Name || !validSource || (m.Spec.Deployment.Namespace != "" && m.Spec.Deployment.Namespace != legacy.Namespace) {
 				return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
 			}
-		} else if m.Metadata.LegacyOrigin != "" {
+		} else if m.Metadata.LegacyOrigin != "" || m.Spec.Source.Type == "legacy" {
 			return nil, fmt.Errorf("%s: legacy origin does not exist", path)
 		}
 		s := m.Spec.Source
 		switch s.Type {
-		case "local", "helm", "oci", "git", "image":
+		case "local", "helm", "oci", "git", "image", "legacy":
 		default:
 			return nil, fmt.Errorf("%s: invalid source type", path)
 		}

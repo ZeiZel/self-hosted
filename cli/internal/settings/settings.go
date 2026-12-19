@@ -68,6 +68,9 @@ func Load(root, id string) (*Package, error) {
 	}
 	var manifest struct {
 		Spec struct {
+			Source struct {
+				Type string `yaml:"type"`
+			} `yaml:"source"`
 			Settings struct {
 				Schema   any            `yaml:"schema"`
 				Defaults map[string]any `yaml:"defaults"`
@@ -118,6 +121,9 @@ func Load(root, id string) (*Package, error) {
 		return nil, fmt.Errorf("invalid schema declaration")
 	}
 	if schema == nil {
+		if manifest.Spec.Source.Type == "legacy" {
+			return nativeSettings(root, id)
+		}
 		return nil, fmt.Errorf("package has no settings schema; create a draft schema before editing")
 	}
 	normalized, e := json.Marshal(schema)
@@ -166,6 +172,9 @@ func Load(root, id string) (*Package, error) {
 		}
 		targets[b.Target] = k
 		bindings[k] = b.Target
+	}
+	if manifest.Spec.Source.Type == "legacy" {
+		return mergeLegacySettings(root, id, schema, bindings, defaults)
 	}
 	return &Package{Schema: schema, Bindings: bindings, Defaults: defaults}, nil
 }
