@@ -1,0 +1,94 @@
+{{- $cfg := .Values.n8n | default dict -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" (required "n8n.host is required" $cfg.host)) -}}{{ fail "n8n.host must be a DNS name" }}{{- end -}}
+{{- if eq $cfg.mode "queue" -}}
+{{- if or (lt (int $cfg.workerReplicas) 1) (lt (int $cfg.workerConcurrency) 1) (not $cfg.redisHost) -}}{{ fail "queue mode requires Redis and positive worker settings" }}{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-worker
+  namespace: {{ .Release.Namespace }}
+  labels: {app.kubernetes.io/name: {{ .Release.Name }}, app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: worker}
+spec:
+  replicas: {{ $cfg.workerReplicas }}
+  selector:
+    matchLabels: {app.kubernetes.io/name: {{ .Release.Name }}, app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: worker}
+  template:
+    metadata:
+      labels: {app.kubernetes.io/name: {{ .Release.Name }}, app.kubernetes.io/instance: {{ .Release.Name }}, app.kubernetes.io/component: worker}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: n8n
+        vault.hashicorp.com/agent-inject-containers: n8n
+        vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-encryption_key: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-encryption_key: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.encryption_key }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-redis_password: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-redis_password: '{{`{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.redis_password }}{{ end }}`}}'
+    spec:
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      initContainers:
+        - name: runner-token
+          image: busybox:1.36.1
+          command: [/bin/sh, -ec]
+          args: ['umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /runner-auth/token']
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: runner-auth, mountPath: /runner-auth}]
+      containers:
+        - name: n8n
+          image: n8nio/n8n:2.29.2
+          command: [/bin/sh, -ec]
+          args: ['export N8N_RUNNERS_AUTH_TOKEN="$(cat /runner-auth/token)"; exec tini -- /docker-entrypoint.sh worker --concurrency={{ int $cfg.workerConcurrency }}']
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          env:
+            - {name: DB_TYPE, value: postgresdb}
+            - {name: DB_POSTGRESDB_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: DB_POSTGRESDB_PORT, value: "5432"}
+            - {name: DB_POSTGRESDB_DATABASE, value: n8n}
+            - {name: DB_POSTGRESDB_USER, value: n8n}
+            - {name: DB_POSTGRESDB_PASSWORD_FILE, value: /vault/secrets/db_password}
+            - {name: N8N_ENCRYPTION_KEY_FILE, value: /vault/secrets/encryption_key}
+            - {name: EXECUTIONS_MODE, value: queue}
+            - {name: QUEUE_BULL_REDIS_HOST, value: {{ $cfg.redisHost | quote }}}
+            - {name: QUEUE_BULL_REDIS_PORT, value: "6379"}
+            - {name: QUEUE_BULL_REDIS_PASSWORD_FILE, value: /vault/secrets/redis_password}
+            - {name: QUEUE_HEALTH_CHECK_ACTIVE, value: "true"}
+            - {name: N8N_RUNNERS_MODE, value: external}
+            - {name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS, value: 127.0.0.1}
+            - {name: N8N_BLOCK_ENV_ACCESS_IN_NODE, value: "true"}
+            - {name: N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES, value: "true"}
+            - {name: N8N_RESTRICT_FILE_ACCESS_TO, value: /workflow-files}
+            - {name: NODES_EXCLUDE, value: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'}
+          ports: [{name: health, containerPort: 5678}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: data, mountPath: /home/node/.n8n}, {name: main-tmp, mountPath: /tmp}, {name: runner-auth, mountPath: /runner-auth, readOnly: true}, {name: workflow-files, mountPath: /workflow-files}]
+          startupProbe: {httpGet: {path: /healthz, port: health}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: health}}
+          livenessProbe: {httpGet: {path: /healthz, port: health}}
+        - name: task-runner
+          image: n8nio/runners:2.29.2
+          command: [/bin/sh, -ec]
+          args: ['export N8N_RUNNERS_AUTH_TOKEN="$(cat /runner-auth/token)"; exec tini -- /usr/local/bin/task-runner-launcher javascript python']
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          env: [{name: N8N_RUNNERS_TASK_BROKER_URI, value: "http://127.0.0.1:5679"}]
+          ports: [{name: runner-health, containerPort: 5680}]
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: runner-auth, mountPath: /runner-auth, readOnly: true}, {name: runner-tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /healthz, port: runner-health}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: runner-health}}
+          livenessProbe: {httpGet: {path: /healthz, port: runner-health}}
+      volumes:
+        - {name: data, emptyDir: {sizeLimit: 256Mi}}
+        - {name: main-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: runner-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: workflow-files, emptyDir: {sizeLimit: 1Gi}}
+        - {name: runner-auth, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, audience: vault, expirationSeconds: 600}
+{{- end }}
