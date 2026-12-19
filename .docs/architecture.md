@@ -520,3 +520,11 @@ creating K8s Secrets from values).
   and supplies config under a `chart-base:` values key; helmfile vendors the
   dependency at apply time. Routing is Gateway API (HTTPRoute) via the shared
   `Gateway` in the `namespaces` chart. Exempt: `namespaces` and `gitlab-ingress`.
+
+### Private service delivery and client boundaries
+
+The optional `selfhost_personal_services` tag installs controller services behind Unix sockets and mutually authenticated bridges. Management routes reference provisioned client and CA credentials. Supply the service configuration, private addresses and worker paths through protected inventory. The persistent worker consumes explicitly approved operation digests. A claim interrupted during execution requires reconciliation before another approval. Personal grants and provider endpoints remain per-user. Unavailable delegation must deny access.
+
+The separate `nextcloud_household` tag adds approved group memberships. It does not remove existing users or prove share isolation. Browser forward authentication does not grant Git, registry, mail, DAV or synchronization client access. Keep unsupported clients closed until their protocol-specific access and revocation path has been exercised.
+
+Signed OCI cache authentication uses a private controller key at `/etc/selfhost/catalog-cache-key` (32–4096 bytes) and an approved fetch image at `/etc/selfhost/catalog-fetch-image`. Rotation invalidates previous cache authentication. Imports require explicit review and a separate chart lock per release.

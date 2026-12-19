@@ -211,3 +211,9 @@
 
 - name: Configure reviewed development project access
   ansible.builtin.import_playbook: development_access.yml
+
+- name: Provision approved household groups
+  ansible.builtin.import_playbook: nextcloud_household.yml
+
+- name: Install personal endpoints and the operator worker
+  ansible.builtin.import_playbook: personal-services.yml
