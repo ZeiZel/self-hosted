@@ -217,3 +217,7 @@ istio_policy_values_file: ""
 keda_admission_policy_enabled: false
 keda_admission_controller_ready: false
 keda_operator_service_account: keda-operator
+
+security_components: {}
+security_component_capacity_mib: 0
+security_component_capacity_millicores: 0

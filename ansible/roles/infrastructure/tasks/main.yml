@@ -77,6 +77,11 @@
   when: security_admission_enabled | bool
   tags: [infrastructure, security]
 
+- name: Deploy selected security agents within the approved capacity
+  ansible.builtin.include_tasks: security_components.yml
+  when: security_components | length > 0
+  tags: [infrastructure, security]
+
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
   when: selfhost_plan_path | default('') | length > 0

@@ -1,0 +1,37 @@
+---
+- name: Ensure only reviewed security components can be selected
+  ansible.builtin.assert:
+    that:
+      - security_components is mapping
+      - security_components.keys() | difference(['falco', 'trivy-operator', 'crowdsec', 'wazuh']) | length == 0
+      - security_component_capacity_mib | int > 0
+      - security_component_capacity_millicores | int > 0
+
+- name: Calculate total requested security capacity
+  ansible.builtin.set_fact:
+    security_cpu_required: 0
+    security_memory_required: 0
+
+- name: Review each signed chart and its resource reservation
+  ansible.builtin.include_tasks: security_component.yml
+  loop: "{{ security_components | dict2items }}"
+  loop_control:
+    loop_var: component
+    label: "{{ component.key }}"
+
+- name: Require capacity for selected security agents and controllers
+  ansible.builtin.assert:
+    that:
+      - security_cpu_required | int <= security_component_capacity_millicores | int
+      - security_memory_required | int <= security_component_capacity_mib | int
+    fail_msg: "Insufficient capacity for security components. Required {{ security_cpu_required }}m CPU and {{ security_memory_required }} MiB memory."
+
+- name: Deploy reviewed security components independently
+  ansible.builtin.command:
+    argv: [helmfile, --file, "{{ kubernetes_path }}/security/components.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_SECURITY_COMPONENTS: "{{ security_components | to_json }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode
