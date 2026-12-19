@@ -3,6 +3,11 @@
 {{- $sidekiq := $gitlab.sidekiq | default dict -}}
 {{- $gitaly := $gitlab.gitaly | default dict -}}
 {{- $shell := $gitlab.shell | default dict -}}
+{{- $runner := $gitlab.runner | default dict -}}
+{{- $proxies := required "Set gitlab.trustedProxies to the Traefik pod CIDRs" $gitlab.trustedProxies -}}
+{{- $registry := $gitlab.registryProvider | default "gitlab" -}}
+{{- if not (has $registry (list "gitlab" "harbor" "external")) }}{{ fail "Select gitlab, harbor or external registry" }}{{ end -}}
+{{- if and (ne $registry "gitlab") (not $gitlab.registryMigrationApproved) }}{{ fail "Approve the registry migration before switching providers" }}{{ end -}}
 namespace: code
 
 global:
@@ -32,12 +37,14 @@ global:
       secret: gitlab-postgres-secret
       key: password
 
-  # External Redis (Valkey) - no authentication
+  # Redis credentials are supplied through the configured Vault post-renderer.
   redis:
     host: valkey-primary.db.svc.cluster.local
     port: 6379
-    password:
-      enabled: false
+    auth:
+      enabled: true
+      secret: gitlab-redis-secret
+      key: password
 
   # External MinIO for object storage
   minio:
@@ -46,9 +53,7 @@ global:
   appConfig:
     # Trust proxies for X-Forwarded-* headers (Traefik terminates TLS)
     trustedProxies:
-      - 10.0.0.0/8
-      - 172.16.0.0/12
-      - 192.168.0.0/16
+{{ toYaml $proxies | indent 6 }}
 
     # OIDC/SSO Configuration (Authentik)
     omniauth:
@@ -57,10 +62,10 @@ global:
       syncProfileFromProvider: []
       syncProfileAttributes: ['email']
       allowSingleSignOn: ['openid_connect']
-      blockAutoCreatedUsers: false
+      blockAutoCreatedUsers: true
       autoLinkLdapUser: false
       autoLinkSamlUser: false
-      autoLinkUser: ['openid_connect']
+      autoLinkUser: []
       externalProviders: []
       providers:
         - secret: gitlab-oidc-secret
@@ -127,16 +132,12 @@ gitlab:
     # Workhorse configuration for reverse proxy
     workhorse:
       trustedCIDRsForXForwardedFor:
-        - 10.0.0.0/8
-        - 172.16.0.0/12
-        - 192.168.0.0/16
+{{ toYaml $proxies | indent 8 }}
       trustedCIDRsForPropagation:
-        - 10.0.0.0/8
-        - 172.16.0.0/12
-        - 192.168.0.0/16
+{{ toYaml $proxies | indent 8 }}
     # Extra environment variables for Rails trusted proxies
     extraEnv:
-      GITLAB_TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      GITLAB_TRUSTED_PROXIES: {{ join "," $proxies | quote }}
     # Monitoring annotations
     podAnnotations:
       prometheus.io/scrape: "true"
@@ -149,6 +150,11 @@ gitlab:
     minReplicas: {{ $sidekiq.replicas | default 1 }}
     maxReplicas: {{ $sidekiq.replicas | default 1 }}
     concurrency: {{ $sidekiq.concurrency | default 10 }}
+    {{- if $sidekiq.queues }}
+    pods:
+      - name: worker
+        queues: {{ $sidekiq.queues | toJson }}
+    {{- end }}
     {{- if $sidekiq.resources }}
     resources:
 {{ toYaml $sidekiq.resources | indent 6 }}
@@ -226,7 +232,7 @@ gitlab:
 
 # Registry
 registry:
-  enabled: true
+  enabled: {{ eq $registry "gitlab" }}
   replicaCount: 1
   storage:
     secret: gitlab-minio-secret
@@ -237,7 +243,10 @@ registry:
     prometheus.io/path: "/metrics"
     co.elastic.logs/enabled: "true"
 
-# GitLab Runner - disabled initially for faster deployment
+# Use separate managed pools or external runners with GitLab-issued tokens.
+{{- if $runner.enabled }}
+{{- fail "Select isolated runner pools instead of the legacy GitLab runner subchart" }}
+{{- end }}
 gitlab-runner:
   install: false
 

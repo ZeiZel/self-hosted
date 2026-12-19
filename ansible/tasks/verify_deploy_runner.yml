@@ -1,0 +1,65 @@
+---
+- name: Require deploy-runner verification settings
+  ansible.builtin.assert:
+    that:
+      - selfhost_gitlab_url is match('^https://[^/]+/?$')
+      - selfhost_vault_url is match('^https://[^/]+/?$')
+      - selfhost_gitlab_runner_api_token_file is defined
+      - selfhost_vault_agent_token_file is defined
+      - selfhost_gitlab_runner_verify_system_id is match('^s_[a-zA-Z0-9]+$')
+      - selfhost_gitlab_deploy_runner_tag is defined
+      - selfhost_gitlab_deploy_runner_tag | length > 0
+    quiet: true
+  no_log: true
+
+- name: Read deploy-runner token from Vault
+  ansible.builtin.uri:
+    url: "{{ selfhost_vault_url | regex_replace('/$', '') }}/v1/secret/data/ci/deploy"
+    method: GET
+    headers:
+      X-Vault-Token: "{{ lookup('ansible.builtin.file', selfhost_vault_agent_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+    return_content: true
+  register: selfhost_deploy_runner_secret
+  changed_when: false
+  no_log: true
+
+- name: Identify the runner represented by the Vault token
+  ansible.builtin.uri:
+    url: "{{ selfhost_gitlab_url | regex_replace('/$', '') }}/api/v4/runners/verify"
+    method: POST
+    body_format: json
+    body:
+      token: "{{ selfhost_deploy_runner_secret.json.data.data.token }}"
+      system_id: "{{ selfhost_gitlab_runner_verify_system_id }}"
+    status_code: 200
+    validate_certs: true
+    return_content: true
+  register: selfhost_deploy_runner_identity
+  changed_when: false
+  no_log: true
+
+- name: Read GitLab deploy-runner policy
+  ansible.builtin.uri:
+    url: "{{ selfhost_gitlab_url | regex_replace('/$', '') }}/api/v4/runners/{{ selfhost_deploy_runner_identity.json.id | int }}"
+    method: GET
+    headers:
+      PRIVATE-TOKEN: "{{ lookup('ansible.builtin.file', selfhost_gitlab_runner_api_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+    return_content: true
+  register: selfhost_deploy_runner_policy
+  changed_when: false
+  no_log: true
+
+- name: Reject unprotected deployment runners
+  ansible.builtin.assert:
+    that:
+      - selfhost_deploy_runner_identity.json.id | int > 0
+      - selfhost_deploy_runner_policy.json.access_level == 'ref_protected'
+      - not selfhost_deploy_runner_policy.json.run_untagged | bool
+      - selfhost_gitlab_deploy_runner_tag in selfhost_deploy_runner_policy.json.tag_list
+    quiet: true
+    fail_msg: "The Vault-backed deploy runner must be protected and require the configured deployment tag."
+  no_log: true

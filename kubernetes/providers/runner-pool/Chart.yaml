@@ -1,0 +1,4 @@
+apiVersion: v2
+name: runner-pool
+description: Namespace-scoped GitLab Kubernetes executor
+version: 0.1.0
