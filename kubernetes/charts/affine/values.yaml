@@ -131,7 +131,6 @@ chart-base:
           - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
             podSelector: {matchLabels: {app.kubernetes.io/name: minio}}
         ports: [{protocol: TCP, port: 9000}]
-
   serviceMonitor:
     enabled: true
     port: http

@@ -159,12 +159,8 @@ chart-base:
     baselineEgress:
       - to:
           - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
-            podSelector: {matchLabels: {app.kubernetes.io/name: p}}
-        ports: [{protocol: TCP, port: o}]
-      - to:
-          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
-            podSelector: {matchLabels: {app.kubernetes.io/name: 5432}}
-        ports: [{protocol: TCP, port: }]
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
     extraIngress:
       - from:
           - podSelector: {}
