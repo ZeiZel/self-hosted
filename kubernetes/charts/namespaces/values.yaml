@@ -3,6 +3,17 @@ create: true
 
 # Namespaces to create
 namespaces:
+  identity: {enabled: false, description: "Isolated identity workloads"}
+  secrets: {enabled: false, description: "Isolated secrets workloads"}
+  management: {enabled: false, description: "Isolated management workloads"}
+  observability: {enabled: false, description: "Isolated observability workloads"}
+  security: {enabled: false, description: "Isolated security workloads"}
+  ci: {enabled: false, description: "Isolated ci workloads"}
+  workspaces: {enabled: false, description: "Isolated workspaces workloads"}
+  egress: {enabled: false, description: "Isolated egress workloads"}
+  storage: {enabled: false, description: "Isolated storage workloads"}
+  backup: {enabled: false, description: "Isolated backup workloads"}
+  ai: {enabled: false, description: "Isolated ai workloads"}
   # Ingress and routing
   ingress:
     enabled: true
