@@ -58,6 +58,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional KEDA controller
+  ansible.builtin.include_tasks: keda.yml
+  when: keda_enabled | bool
+  tags: [infrastructure, keda]
+
 - name: Include isolated recovery
   ansible.builtin.include_tasks: recovery.yml
   when: recovery_enabled | bool

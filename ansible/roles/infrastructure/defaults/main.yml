@@ -138,3 +138,8 @@ recovery_backup: ""
 recovery_source_namespace: ""
 recovery_target_namespace: ""
 recovery_network_policy_enforced: false
+
+keda_enabled: false
+keda_chart_version: ""
+keda_values_file: ""
+keda_scaling_conflicts_reviewed: false

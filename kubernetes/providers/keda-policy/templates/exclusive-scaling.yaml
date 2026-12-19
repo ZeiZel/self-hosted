@@ -1,0 +1,62 @@
+﻿apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: selfhost-exclusive-scaling
+spec:
+  validationFailureAction: Enforce
+  failurePolicy: Fail
+  background: false
+  rules:
+    - name: hpa-must-not-compete-with-keda
+      match:
+        any:
+          - resources:
+              kinds: [HorizontalPodAutoscaler]
+              operations: [CREATE, UPDATE]
+      preconditions:
+        all:
+          - key: '{{ "{{" }} request.userInfo.username {{ "}}" }}'
+            operator: NotEquals
+            value: {{ printf "system:serviceaccount:%s:%s" .Values.operatorNamespace .Values.operatorServiceAccount | quote }}
+      context:
+        - name: scaledObjects
+          apiCall:
+            urlPath: '/apis/keda.sh/v1alpha1/namespaces/{{ "{{" }} request.namespace {{ "}}" }}/scaledobjects'
+      validate:
+        message: "HPA conflicts with an existing KEDA ScaledObject for this scale target."
+        foreach:
+          - list: "scaledObjects.items"
+            preconditions:
+              all:
+                - key: '{{ "{{" }} element.spec.scaleTargetRef.name {{ "}}" }}'
+                  operator: Equals
+                  value: '{{ "{{" }} request.object.spec.scaleTargetRef.name {{ "}}" }}'
+            deny: {}
+    - name: scaledobject-must-not-compete-with-hpa
+      match:
+        any:
+          - resources:
+              kinds: [ScaledObject]
+              operations: [CREATE, UPDATE]
+      context:
+        - name: hpas
+          apiCall:
+            urlPath: '/apis/autoscaling/v2/namespaces/{{ "{{" }} request.namespace {{ "}}" }}/horizontalpodautoscalers'
+      validate:
+        message: "KEDA ScaledObject conflicts with an existing HPA for this scale target."
+        foreach:
+          - list: "hpas.items"
+            preconditions:
+              all:
+                - key: '{{ "{{" }} element.spec.scaleTargetRef.name {{ "}}" }}'
+                  operator: Equals
+                  value: '{{ "{{" }} request.object.spec.scaleTargetRef.name {{ "}}" }}'
+            deny:
+              conditions:
+                any:
+                  - key: '{{ "{{" }} element.metadata.ownerReferences[0].kind || `""` {{ "}}" }}'
+                    operator: NotEquals
+                    value: ScaledObject
+                  - key: '{{ "{{" }} element.metadata.ownerReferences[0].name || `""` {{ "}}" }}'
+                    operator: NotEquals
+                    value: '{{ "{{" }} request.object.metadata.name {{ "}}" }}'

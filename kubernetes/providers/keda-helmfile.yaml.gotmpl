@@ -1,0 +1,20 @@
+repositories:
+  - name: kedacore
+    url: https://kedacore.github.io/charts
+releases:
+  - name: keda
+    namespace: operations
+    createNamespace: true
+    chart: kedacore/keda
+    version: {{ requiredEnv "SELFHOST_KEDA_VERSION" | quote }}
+    values:
+      - {{ requiredEnv "SELFHOST_KEDA_VALUES" | quote }}
+
+{{- if eq (env "SELFHOST_KEDA_POLICY_ENABLED") "true" }}
+  - name: selfhost-keda-policy
+    namespace: operations
+    chart: ./keda-policy
+    needs: [operations/keda]
+    values:
+      - operatorServiceAccount: {{ requiredEnv "SELFHOST_KEDA_OPERATOR_SA" | quote }}
+{{- end }}

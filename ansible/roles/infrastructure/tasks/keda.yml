@@ -1,0 +1,36 @@
+---
+- name: Validate KEDA provider settings
+  ansible.builtin.assert:
+    that:
+      - keda_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+      - keda_values_file | length > 0
+      - keda_scaling_conflicts_reviewed | bool
+      - not (keda_admission_policy_enabled | bool) or keda_admission_controller_ready | bool
+      - not (keda_admission_policy_enabled | bool) or keda_operator_service_account is match('^[a-z0-9]([-a-z0-9]*[a-z0-9])?$')
+    fail_msg: "Provide a pinned KEDA chart, values, and review scale-target conflicts."
+
+- name: Reject competing scale controllers
+  ansible.builtin.command:
+    argv: "{{ ['python3', role_path ~ '/files/scaling_conflicts.py'] + (['--candidates', keda_candidate_file] if keda_candidate_file | length > 0 else []) }}"
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  changed_when: false
+  check_mode: false
+
+- name: Deploy optional KEDA controller
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/keda-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_KEDA_VERSION: "{{ keda_chart_version }}"
+    SELFHOST_KEDA_VALUES: "{{ keda_values_file }}"
+    SELFHOST_KEDA_POLICY_ENABLED: "{{ keda_admission_policy_enabled | bool | ternary('true', 'false') }}"
+    SELFHOST_KEDA_OPERATOR_SA: "{{ keda_operator_service_account }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode
