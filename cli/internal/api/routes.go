@@ -70,7 +70,8 @@ func (c ServerConfig) openControl() (*control, error) {
  CREATE TABLE IF NOT EXISTS local_rules(environment TEXT,namespace TEXT,version INTEGER,body BLOB,PRIMARY KEY(environment,namespace));
  CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
  CREATE TABLE IF NOT EXISTS audit (event BLOB NOT NULL, environment TEXT, namespace TEXT);
- CREATE TABLE IF NOT EXISTS locks (instance TEXT PRIMARY KEY, operation TEXT UNIQUE);`)
+ CREATE TABLE IF NOT EXISTS locks (instance TEXT PRIMARY KEY, operation TEXT UNIQUE);
+ CREATE TABLE IF NOT EXISTS operation_approvals (operation TEXT PRIMARY KEY, digest TEXT NOT NULL, reviewer TEXT NOT NULL, approved_at INTEGER NOT NULL, status TEXT NOT NULL);`)
 	if err != nil {
 		store.Close()
 		return nil, err

@@ -115,3 +115,35 @@
     state: started
   loop: "{{ selfhost_personal_services }}"
   when: item.bridge is defined
+
+- name: Require explicit worker write paths
+  ansible.builtin.assert:
+    that:
+      - item.name == 'api-serve'
+      - item.worker_read_write_paths | default([]) | length > 0
+      - item.config.repository in item.worker_read_write_paths
+      - item.config.database | dirname in item.worker_read_write_paths
+      - item.worker_read_write_paths | select('match', '^/[^\s]+$') | list | length == item.worker_read_write_paths | length
+  loop: "{{ selfhost_personal_services }}"
+  when: item.worker_enabled | default(false) | bool
+  no_log: true
+
+- name: Install approved operation worker
+  ansible.builtin.template:
+    src: worker.service.j2
+    dest: /etc/systemd/system/selfhost-api-worker.service
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ selfhost_personal_services }}"
+  when: item.worker_enabled | default(false) | bool
+  notify: Restart approved operation worker
+
+- name: Start approved operation worker
+  ansible.builtin.systemd:
+    name: selfhost-api-worker.service
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop: "{{ selfhost_personal_services }}"
+  when: item.worker_enabled | default(false) | bool

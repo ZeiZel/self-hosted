@@ -13,3 +13,9 @@
     state: restarted
   loop: "{{ selfhost_personal_services }}"
   when: item.bridge is defined
+
+- name: Restart approved operation worker
+  ansible.builtin.systemd:
+    name: selfhost-api-worker.service
+    daemon_reload: true
+    state: restarted
