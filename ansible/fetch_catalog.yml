@@ -1,0 +1,97 @@
+---
+- name: Fetch a pinned catalog source in a restricted container
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  vars:
+    private_source: "{{ selfhost_fetch_credential | default('') | length > 0 }}"
+    fetch_sandbox:
+      - docker
+      - run
+      - --rm
+      - --pull=never
+      - --read-only
+      - --cap-drop=ALL
+      - --security-opt=no-new-privileges
+      - --memory=256m
+      - --cpus=1
+      - --pids-limit=64
+      - --user=65534:65534
+      - --tmpfs=/tmp:rw,noexec,nosuid,size=32m
+      - --mount=type=volume,source={{ selfhost_fetch_volume }},target=/work
+  tasks:
+    - name: Validate immutable source parameters
+      ansible.builtin.assert:
+        that:
+          - not (private_source | bool) or selfhost_fetch_credential is match('^[a-f0-9]{64}$')
+          - not (private_source | bool) or lookup('file', '/etc/selfhost/catalog-fetch-image') | trim == selfhost_fetch_image
+          - selfhost_fetch_type in ['git', 'helm', 'oci']
+          - selfhost_fetch_image is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
+          - selfhost_fetch_volume is match('^selfhost-fetch-[a-z0-9-]+$')
+          - selfhost_fetch_output is match('^/[^,\n]+$')
+          - selfhost_fetch_type != 'git' or selfhost_fetch_ref is match('^[a-f0-9]{40}$')
+          - selfhost_fetch_type != 'oci' or selfhost_fetch_ref is match('^sha256:[a-f0-9]{64}$')
+          - selfhost_fetch_type != 'helm' or selfhost_fetch_artifact is match('^[a-z0-9][a-z0-9._-]*$')
+          - selfhost_fetch_type != 'helm' or selfhost_fetch_ref is match('^[0-9]+\.[0-9]+\.[0-9]+([-+][A-Za-z0-9.-]+)?$')
+      no_log: true
+    - name: Fetch and export within bounded temporary storage
+      block:
+        - name: Create bounded temporary volume
+          ansible.builtin.command:
+            argv: [docker, volume, create, --driver, local, --opt, type=tmpfs, --opt, device=tmpfs, --opt, 'o=size=220m,uid=65534,gid=65534,mode=0700', '{{ selfhost_fetch_volume }}']
+          no_log: true
+          changed_when: false
+        - name: Fetch from a private source using a read-only Vault Agent credential
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--mount=type=bind,source=/run/vault-agent/catalog/' ~ selfhost_fetch_credential ~ '.json,target=/run/source.json,readonly', '--mount=type=bind,source=' ~ playbook_dir ~ '/roles/infrastructure/files/private_catalog.py,target=/private_catalog.py,readonly', '--entrypoint=python3', selfhost_fetch_image, '-I', '/private_catalog.py', selfhost_fetch_type, selfhost_fetch_url, selfhost_fetch_ref, selfhost_fetch_artifact, selfhost_fetch_image] }}"
+          async: 180
+          poll: 2
+          when: private_source | bool
+          no_log: true
+          changed_when: false
+        - name: Clone pinned Git source without checkout or hooks
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--env=GIT_TERMINAL_PROMPT=0', '--env=GIT_CONFIG_GLOBAL=/dev/null', '--env=GIT_CONFIG_SYSTEM=/dev/null', '--env=GIT_LFS_SKIP_SMUDGE=1', '--entrypoint=git', selfhost_fetch_image, '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never', 'clone', '--no-checkout', '--filter=blob:none', '--', selfhost_fetch_url, '/work/repository'] }}"
+          async: 180
+          poll: 2
+          when: not (private_source | bool) and selfhost_fetch_type == 'git'
+          no_log: true
+          changed_when: false
+        - name: Check out the exact Git commit without hooks
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--env=GIT_TERMINAL_PROMPT=0', '--env=GIT_CONFIG_GLOBAL=/dev/null', '--env=GIT_CONFIG_SYSTEM=/dev/null', '--env=GIT_LFS_SKIP_SMUDGE=1', '--entrypoint=git', selfhost_fetch_image, '-C', '/work/repository', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never', 'checkout', '--detach', selfhost_fetch_ref] }}"
+          async: 180
+          poll: 2
+          when: not (private_source | bool) and selfhost_fetch_type == 'git'
+          no_log: true
+          changed_when: false
+        - name: Fetch exact Helm chart version
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--env=HELM_PLUGINS=/tmp/empty-plugins', '--env=HELM_CONFIG_HOME=/tmp/helm', '--env=HELM_CACHE_HOME=/tmp/cache', '--env=HELM_DATA_HOME=/tmp/data', '--entrypoint=helm', selfhost_fetch_image, 'pull', '--repo', selfhost_fetch_url, selfhost_fetch_artifact, '--version', selfhost_fetch_ref, '--destination', '/work'] }}"
+          async: 180
+          poll: 2
+          when: not (private_source | bool) and selfhost_fetch_type == 'helm'
+          no_log: true
+          changed_when: false
+        - name: Fetch digest-pinned OCI chart
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--env=HELM_PLUGINS=/tmp/empty-plugins', '--env=HELM_CONFIG_HOME=/tmp/helm', '--env=HELM_CACHE_HOME=/tmp/cache', '--env=HELM_DATA_HOME=/tmp/data', '--entrypoint=helm', selfhost_fetch_image, 'pull', selfhost_fetch_url ~ '@' ~ selfhost_fetch_ref, '--destination', '/work'] }}"
+          async: 180
+          poll: 2
+          when: not (private_source | bool) and selfhost_fetch_type == 'oci'
+          no_log: true
+          changed_when: false
+        - name: Export fetched source without network access
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=none', '--ulimit=fsize=104857600:104857600', '--mount=type=bind,source=' ~ selfhost_fetch_output ~ ',target=/export', '--entrypoint=tar', selfhost_fetch_image, '-czf', '/export/source.tgz', '--exclude=.git', '-C', ('/work/repository' if selfhost_fetch_type == 'git' else '/work'), '.'] }}"
+          async: 180
+          poll: 2
+          no_log: true
+          changed_when: false
+      always:
+        - name: Remove temporary source volume
+          ansible.builtin.command:
+            argv: [docker, volume, rm, '{{ selfhost_fetch_volume }}']
+          failed_when: false
+          changed_when: false
+          no_log: true
