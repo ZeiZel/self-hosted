@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -207,6 +206,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "connector unavailable", 502)
 		return
 	}
+	if bytes.Contains(data, []byte(token)) {
+		http.Error(w, "connector response rejected", 502)
+		return
+	}
 	if req.Method == "tools/list" {
 		var response struct {
 			JSONRPC string          `json:"jsonrpc"`
@@ -250,5 +253,3 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	_, _ = w.Write(data)
 }
-
-var _ = fmt.Sprintf

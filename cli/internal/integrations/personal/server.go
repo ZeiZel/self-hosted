@@ -1,0 +1,280 @@
+// Package personal exposes read-only service operations under personal credentials.
+package personal
+
+import (
+	"bytes"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/ZeiZel/self-hosted/cli/internal/mcpbroker"
+)
+
+type Connection struct {
+	Identity  mcpbroker.Identity `json:"identity"`
+	Service   string             `json:"service"`
+	BaseURL   string             `json:"baseURL"`
+	TokenEnv  string             `json:"tokenEnv"`
+	Workspace string             `json:"workspace"`
+	Allowed   []string           `json:"allowed"`
+}
+type Config struct {
+	Socket      string            `json:"socket"`
+	Database    string            `json:"database"`
+	Audience    string            `json:"audience"`
+	Grants      []mcpbroker.Grant `json:"grants"`
+	Connections []Connection      `json:"connections"`
+}
+type Server struct {
+	config Config
+	broker *mcpbroker.Broker
+	client *http.Client
+}
+
+var segment = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+func Open(cfg Config) (*Server, error) {
+	if cfg.Audience == "" || len(cfg.Connections) == 0 {
+		return nil, errors.New("audience and personal connections required")
+	}
+	used := map[string]mcpbroker.Identity{}
+	seen := map[string]bool{}
+	for _, c := range cfg.Connections {
+		u, e := url.Parse(c.BaseURL)
+		token := os.Getenv(c.TokenEnv)
+		k := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Service
+		if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || token == "" || len(c.Allowed) == 0 || seen[k] {
+			return nil, errors.New("invalid personal service connection")
+		}
+		switch c.Service {
+		case "gitlab", "plane", "affine", "n8n":
+		default:
+			return nil, errors.New("unsupported service")
+		}
+		if c.Service == "plane" && !segment.MatchString(c.Workspace) {
+			return nil, errors.New("invalid Plane workspace")
+		}
+		for _, a := range c.Allowed {
+			parts := strings.Split(a, "/")
+			if len(parts) > 2 || len(parts) == 0 {
+				return nil, errors.New("invalid resource allowance")
+			}
+			for _, p := range parts {
+				if !segment.MatchString(p) {
+					return nil, errors.New("invalid resource allowance")
+				}
+			}
+		}
+		if owner, ok := used[token]; ok && owner != c.Identity {
+			return nil, errors.New("personal credentials must not be shared")
+		}
+		used[token] = c.Identity
+		seen[k] = true
+	}
+	broker, e := mcpbroker.Open(cfg.Database, cfg.Grants)
+	if e != nil {
+		return nil, e
+	}
+	return &Server{config: cfg, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+}
+func (s *Server) Close() error { return s.broker.Close() }
+func header(h http.Header, name string) string {
+	v := h.Values(name)
+	if len(v) != 1 {
+		return ""
+	}
+	return strings.TrimSpace(v[0])
+}
+func allowed(values []string, value string) bool {
+	for _, v := range values {
+		if v == value {
+			return true
+		}
+	}
+	return false
+}
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", 405)
+		return
+	}
+	id := mcpbroker.Identity{Issuer: header(r.Header, "X-Authentik-Issuer"), Subject: header(r.Header, "X-Authentik-Sub")}
+	token := header(r.Header, "X-Selfhost-Session")
+	if id.Issuer == "" || id.Subject == "" || token == "" {
+		http.Error(w, "unauthorized", 401)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/mcp" {
+		s.serveMCP(w, r, id, token)
+		return
+	}
+	if r.URL.Path == "/tools/list" {
+		type entry struct {
+			Name    string `json:"name"`
+			Service string `json:"service"`
+		}
+		list := []entry{}
+		for _, c := range s.config.Connections {
+			if c.Identity != id || os.Getenv(c.TokenEnv) == "" {
+				continue
+			}
+			scope := c.Service + ":read"
+			if _, e := s.broker.Authorize(r.Context(), token, id, s.config.Audience, scope); e != nil {
+				continue
+			}
+			switch c.Service {
+			case "gitlab":
+				list = append(list, entry{"gitlab.project", c.Service}, entry{"gitlab.merge_request", c.Service})
+			case "plane":
+				list = append(list, entry{"plane.work_item", c.Service})
+			case "affine":
+				list = append(list, entry{"affine.document", c.Service})
+			case "n8n":
+				list = append(list, entry{"n8n.workflow", c.Service})
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(list)
+		return
+	}
+	if r.URL.Path != "/tools/call" {
+		http.NotFound(w, r)
+		return
+	}
+	var request struct {
+		Tool     string `json:"tool"`
+		Resource string `json:"resource"`
+		Item     string `json:"item"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&request) != nil {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	service := ""
+	switch request.Tool {
+	case "gitlab.project", "gitlab.merge_request":
+		service = "gitlab"
+	case "plane.work_item":
+		service = "plane"
+	case "affine.document":
+		service = "affine"
+	case "n8n.workflow":
+		service = "n8n"
+	default:
+		http.Error(w, "tool unavailable", 403)
+		return
+	}
+	if _, err := s.broker.Authorize(r.Context(), token, id, s.config.Audience, service+":read"); err != nil {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	var conn *Connection
+	for i := range s.config.Connections {
+		c := &s.config.Connections[i]
+		if c.Identity == id && c.Service == service {
+			conn = c
+			break
+		}
+	}
+	if conn == nil || !segment.MatchString(request.Resource) {
+		http.Error(w, "tool unavailable", 403)
+		return
+	}
+	resource := request.Resource
+	if service == "affine" {
+		if !segment.MatchString(request.Item) {
+			http.Error(w, "invalid resource", 400)
+			return
+		}
+		resource += "/" + request.Item
+	}
+	if !allowed(conn.Allowed, resource) {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	endpoint := strings.TrimRight(conn.BaseURL, "/")
+	switch request.Tool {
+	case "gitlab.project":
+		endpoint += "/api/v4/projects/" + url.PathEscape(request.Resource)
+	case "gitlab.merge_request":
+		if !segment.MatchString(request.Item) {
+			http.Error(w, "invalid merge request", 400)
+			return
+		}
+		endpoint += "/api/v4/projects/" + url.PathEscape(request.Resource) + "/merge_requests/" + url.PathEscape(request.Item)
+	case "plane.work_item":
+		endpoint += "/api/v1/workspaces/" + url.PathEscape(conn.Workspace) + "/work-items/" + url.PathEscape(request.Resource) + "/"
+	case "affine.document":
+		endpoint += "/api/workspaces/" + url.PathEscape(request.Resource) + "/docs/" + url.PathEscape(request.Item)
+	case "n8n.workflow":
+		endpoint += "/api/v1/workflows/" + url.PathEscape(request.Resource)
+	}
+	credential := os.Getenv(conn.TokenEnv)
+	if credential == "" {
+		http.Error(w, "connector unavailable", 503)
+		return
+	}
+	upstream, err := http.NewRequestWithContext(r.Context(), http.MethodGet, endpoint, nil)
+	if err != nil {
+		http.Error(w, "connector unavailable", 502)
+		return
+	}
+	switch service {
+	case "gitlab":
+		upstream.Header.Set("PRIVATE-TOKEN", credential)
+	case "plane":
+		upstream.Header.Set("X-API-Key", credential)
+	case "n8n":
+		upstream.Header.Set("X-N8N-API-KEY", credential)
+	case "affine":
+		upstream.Header.Set("Authorization", "Bearer "+credential)
+	}
+	res, err := s.client.Do(upstream)
+	if err != nil {
+		http.Error(w, "connector unavailable", 502)
+		return
+	}
+	defer res.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
+	if err != nil || len(data) > 4<<20 || res.StatusCode != 200 {
+		http.Error(w, "resource unavailable", 502)
+		return
+	}
+	if bytes.Contains(data, []byte(credential)) {
+		http.Error(w, "connector response rejected", 502)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if service == "affine" {
+		_ = json.NewEncoder(w).Encode(map[string]string{"format": "yjs-update-base64", "data": base64.StdEncoding.EncodeToString(data)})
+		return
+	}
+	if service == "n8n" {
+		var workflow struct {
+			ID     string `json:"id"`
+			Name   string `json:"name"`
+			Active bool   `json:"active"`
+		}
+		if json.Unmarshal(data, &workflow) != nil {
+			http.Error(w, "invalid response", 502)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(workflow)
+		return
+	}
+	if !json.Valid(data) {
+		http.Error(w, "invalid response", 502)
+		return
+	}
+	_, _ = w.Write(data)
+}
