@@ -1,108 +1,92 @@
-# n8n — rendered entirely by the chart-base subchart.
-# Workflow automation. Connects to PostgreSQL and Valkey (Redis) in the db namespace.
 chart-base:
+  serviceAccount: {create: true, automount: false}
+  rbac: {create: true, rules: []}
   workloads:
-    - kind: Deployment
+    - name: web
+      kind: Deployment
       replicas: 1
+      strategy: {type: Recreate}
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: n8n
+        vault.hashicorp.com/agent-inject-containers: n8n
+        vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.db_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-encryption_key: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-encryption_key: '{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.encryption_key }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-redis_password: secret/data/n8n/runtime
+        vault.hashicorp.com/agent-inject-template-redis_password: '{{ with secret "secret/data/n8n/runtime" }}{{ .Data.data.redis_password }}{{ end }}'
+      initContainers:
+        - name: runner-token
+          image: busybox:1.36.1
+          command: [/bin/sh, -ec]
+          args: ['umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d " \n" > /runner-auth/token']
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+          volumeMounts: [{name: runner-auth, mountPath: /runner-auth}]
       containers:
         - name: n8n
           image: n8nio/n8n:2.29.2
-          imagePullPolicy: IfNotPresent
-          ports:
-            - { name: http, containerPort: 5678 }
+          command: [/bin/sh, -ec]
+          args: ['export N8N_RUNNERS_AUTH_TOKEN="$(cat /runner-auth/token)"; exec tini -- /docker-entrypoint.sh']
+          ports: [{name: http, containerPort: 5678}]
           env:
-            - { name: N8N_PORT, value: "5678" }
-            - { name: N8N_PROTOCOL, value: "https" }
-            - { name: N8N_HOST, value: "n8n.zeizel.ru" }
-            - { name: WEBHOOK_URL, value: "https://n8n.zeizel.ru/" }
-            - { name: GENERIC_TIMEZONE, value: "Europe/Moscow" }
-            - { name: DB_TYPE, value: "postgresdb" }
-            - { name: DB_POSTGRESDB_HOST, value: "postgresql.db.svc.cluster.local" }
-            - { name: DB_POSTGRESDB_PORT, value: "5432" }
-            - { name: DB_POSTGRESDB_DATABASE, value: "n8n" }
-            - { name: DB_POSTGRESDB_USER, value: "n8n" }
-            # Password injected via Vault / SOPS override in production
-            - { name: DB_POSTGRESDB_PASSWORD, value: "" }
-            - { name: EXECUTIONS_MODE, value: "queue" }
-            - { name: QUEUE_BULL_REDIS_HOST, value: "valkey-primary.db.svc.cluster.local" }
-            - { name: QUEUE_BULL_REDIS_PORT, value: "6379" }
-          resources:
-            requests: { cpu: 100m, memory: 256Mi }
-            limits: { cpu: 1000m, memory: 1Gi }
-          volumeMounts:
-            - { name: data, mountPath: /home/node/.n8n }
-          livenessProbe:
-            httpGet: { path: /healthz, port: 5678 }
-            initialDelaySeconds: 30
-            periodSeconds: 10
-          readinessProbe:
-            httpGet: { path: /healthz, port: 5678 }
-            initialDelaySeconds: 10
-            periodSeconds: 5
+            - {name: N8N_PORT, value: "5678"}
+            - {name: N8N_PROTOCOL, value: https}
+            - {name: DB_TYPE, value: postgresdb}
+            - {name: DB_POSTGRESDB_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: DB_POSTGRESDB_PORT, value: "5432"}
+            - {name: DB_POSTGRESDB_DATABASE, value: n8n}
+            - {name: DB_POSTGRESDB_USER, value: n8n}
+            - {name: DB_POSTGRESDB_PASSWORD_FILE, value: /vault/secrets/db_password}
+            - {name: N8N_ENCRYPTION_KEY_FILE, value: /vault/secrets/encryption_key}
+            - {name: N8N_RUNNERS_MODE, value: external}
+            - {name: N8N_RUNNERS_BROKER_LISTEN_ADDRESS, value: 127.0.0.1}
+            - {name: N8N_BLOCK_ENV_ACCESS_IN_NODE, value: "true"}
+            - {name: N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES, value: "true"}
+            - {name: N8N_RESTRICT_FILE_ACCESS_TO, value: /workflow-files}
+            - {name: NODES_EXCLUDE, value: '["n8n-nodes-base.executeCommand","n8n-nodes-base.localFileTrigger"]'}
+            - {name: N8N_METRICS, value: "true"}
+            - {name: EXECUTIONS_MODE, value: regular}
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: data, mountPath: /home/node/.n8n}, {name: main-tmp, mountPath: /tmp}, {name: runner-auth, mountPath: /runner-auth, readOnly: true}, {name: workflow-files, mountPath: /workflow-files}]
+          startupProbe: {httpGet: {path: /healthz, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: http}}
+          livenessProbe: {httpGet: {path: /healthz, port: http}}
+        - name: task-runner
+          image: n8nio/runners:2.29.2
+          command: [/bin/sh, -ec]
+          args: ['export N8N_RUNNERS_AUTH_TOKEN="$(cat /runner-auth/token)"; exec tini -- /usr/local/bin/task-runner-launcher javascript python']
+          env: [{name: N8N_RUNNERS_TASK_BROKER_URI, value: "http://127.0.0.1:5679"}]
+          ports: [{name: runner-health, containerPort: 5680}]
+          resources: {requests: {cpu: 50m, memory: 128Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: runner-auth, mountPath: /runner-auth, readOnly: true}, {name: runner-tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /healthz, port: runner-health}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /healthz, port: runner-health}}
+          livenessProbe: {httpGet: {path: /healthz, port: runner-health}}
       volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: n8n-data
-
+        - {name: data, persistentVolumeClaim: {claimName: n8n-data}}
+        - {name: main-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: runner-tmp, emptyDir: {sizeLimit: 256Mi}}
+        - {name: workflow-files, emptyDir: {sizeLimit: 1Gi}}
+        - {name: runner-auth, emptyDir: {medium: Memory, sizeLimit: 1Mi}}
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, audience: vault, expirationSeconds: 600}
   services:
-    - ports:
-        - { name: http, port: 5678, targetPort: http, protocol: TCP }
-
-  pvcs:
-    - { name: data, accessModes: [ReadWriteOnce], storageClass: local-path, size: 5Gi }
-
-  serviceAccount:
-    create: true
-    automount: false
-
-  rbac:
-    create: true
-    rules: []
-
+    - component: web
+      ports: [{name: http, port: 5678, targetPort: http}]
+  pvcs: [{name: data, accessModes: [ReadWriteOnce], storageClass: local-path, size: 5Gi}]
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
     extraEgress:
-      # External HTTPS/HTTP for webhooks & integrations
-      - to:
-          - namespaceSelector: {}
-        ports:
-          - { protocol: TCP, port: 443 }
-          - { protocol: TCP, port: 80 }
-      # Consul service mesh
-      - to:
-          - namespaceSelector:
-              matchLabels:
-                name: service
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: consul
-        ports:
-          - { protocol: TCP, port: 8500 }
-          - { protocol: TCP, port: 8600 }
-      # Vault
-      - to:
-          - namespaceSelector:
-              matchLabels:
-                name: service
-            podSelector:
-              matchLabels:
-                app.kubernetes.io/name: vault
-        ports:
-          - { protocol: TCP, port: 8200 }
-
-  serviceMonitor:
-    enabled: true
-    port: http
-    path: /metrics
-
-  routing:
-    httpRoutes:
-      - host: n8n.zeizel.ru
-        port: 5678
-        authentik:
-          enabled: false
-
-  tests:
-    enabled: true
-    port: 5678
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
+  serviceMonitor: {enabled: true, port: http, path: /metrics}

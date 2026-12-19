@@ -1,11 +1,37 @@
-# n8n release overrides.
-# Base config lives in charts/n8n/values.yaml under the "chart-base:" key.
-# Add env-specific overrides here, nested under "chart-base:" (subchart scoping).
-# Example:
-#   chart-base:
-#     workloads:
-#       - containers:
-#           - name: n8n
-#             env:
-#               - name: EXAMPLE
-#                 value: "value"
+{{- $cfg := .Values.n8n | default dict -}}
+{{- $host := required "Set n8n.host" $cfg.host -}}
+{{- $auth := required "Set n8n.authentikAddress" $cfg.authentikAddress -}}
+{{- $mode := $cfg.mode | default "regular" -}}
+{{- if not (has $mode (list "regular" "queue")) -}}{{ fail "n8n mode must be regular or queue" }}{{- end -}}
+{{- if and (eq $mode "queue") (or (lt (int ($cfg.workerReplicas | default 0)) 1) (not $cfg.redisHost)) -}}{{ fail "n8n queue mode requires workers and Redis" }}{{- end }}
+n8n:
+  host: {{ $host | quote }}
+  mode: {{ $mode | quote }}
+  workerReplicas: {{ $cfg.workerReplicas | default 0 }}
+  workerConcurrency: {{ $cfg.workerConcurrency | default 5 }}
+  redisTLS: {{ $cfg.redisTLS | default false }}
+  redisHost: {{ $cfg.redisHost | default "" | quote }}
+  webhookMiddleware: {{ $cfg.webhookMiddleware | default "" | quote }}
+chart-base:
+  {{- if and (eq $mode "queue") (not $cfg.redisTLS) }}
+  networkPolicy:
+    connectionEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: valkey}}
+        ports: [{protocol: TCP, port: 6379}]
+  {{- end }}
+  containerEnvOverrides:
+    n8n:
+      N8N_HOST: {{ $host | quote }}
+      WEBHOOK_URL: {{ printf "https://%s/" $host | quote }}
+      EXECUTIONS_MODE: {{ $mode | quote }}
+      {{- if eq $mode "queue" }}
+      QUEUE_BULL_REDIS_HOST: {{ $cfg.redisHost | quote }}
+      QUEUE_BULL_REDIS_PORT: "6379"
+      QUEUE_BULL_REDIS_PASSWORD_FILE: /vault/secrets/redis_password
+      {{- end }}
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}

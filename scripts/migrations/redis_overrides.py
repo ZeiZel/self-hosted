@@ -35,14 +35,14 @@ def main():
         raise ValueError("Host must be a Kubernetes service FQDN in the destination namespace")
     if not 1 <= a.port <= 65535 or not re.fullmatch(r"[a-z0-9][a-z0-9-]*\.json", a.output):
         raise ValueError("Invalid destination port or output name")
-    values = {"chart-base": {"containerEnvOverrides": {"n8n": {
+    values = {"n8n": {"redisTLS": True, "redisHost": a.host}, "chart-base": {"containerEnvOverrides": {"n8n": {
         "QUEUE_BULL_REDIS_HOST": a.host,
         "QUEUE_BULL_REDIS_PORT": str(a.port),
         "QUEUE_BULL_REDIS_TLS": "true",
         "QUEUE_BULL_REDIS_USERNAME": a.redis_user,
         "QUEUE_BULL_REDIS_PASSWORD_FILE": "/vault/secrets/redis_password",
         "NODE_EXTRA_CA_CERTS": "/vault/secrets/redis_ca.pem"}},
-        "serviceAccount": {"automount": True},
+        "serviceAccount": {"automount": False},
         "workloadPodAnnotations": {
             "vault.hashicorp.com/agent-inject": "true",
             "vault.hashicorp.com/role": a.vault_role,

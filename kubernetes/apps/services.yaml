@@ -310,7 +310,6 @@ apps:
       - ingress/traefik
       - service/consul
       - db/postgres
-      - db/valkey
       - service/vault
 
   # CONTENT
