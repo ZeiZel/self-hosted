@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"time"
 )
 
@@ -22,6 +23,7 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
+	Owners           []Notification
 	PanelLinks       []PanelLink
 	Revokers         []Revoker              `json:"revokers"`
 	OAuth            *identityverify.Config `json:"oauth"`
@@ -55,6 +57,13 @@ func Serve(config ServerConfig) error {
 	}
 	if !dir.IsDir() || dir.Mode().Perm()&0077 != 0 {
 		return fmt.Errorf("socket directory must be private")
+	}
+	providers := map[string]bool{}
+	for _, provider := range config.Revokers {
+		if !regexp.MustCompile("^[a-z][a-z0-9-]{0,62}$").MatchString(provider.Name) || providers[provider.Name] {
+			return fmt.Errorf("invalid or duplicate connector name")
+		}
+		providers[provider.Name] = true
 	}
 	for i, grant := range config.Grants {
 		if grant.Issuer == "" || grant.Subject == "" || grant.Environment == "" || grant.Namespace == "" {

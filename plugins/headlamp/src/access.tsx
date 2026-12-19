@@ -161,7 +161,11 @@ export function AccessPanel({ session }: { session: Session }) {
           <button disabled={busy} onClick={() => run(() => mutate('requests/'+r.ID+'/revoke',{}))}>Revoke</button>
         </>}</li>)}</ul>
     </> : view === 'sessions' ? <ul>{(data as Active[]).map(s => <li key={s.issuer + s.subject}>{s.issuer} · {s.subject} · {s.lastSeen}
-      {s.suspended ? ' Suspended' : can('access:suspend') && <button disabled={busy} onClick={() => {
+      {s.suspended ? <> Suspended {can('access:onboard') && [false,true].map(activate =>
+        <button key={String(activate)} disabled={busy} onClick={() => {
+          const reason=window.prompt('Reason for '+(activate?'account activation':'provider provisioning'));
+          if (reason) void run(() => mutate('onboard',{issuer:s.issuer,subject:s.subject,reason,activate}));
+        }}>{activate?'Activate after confirmation':'Provision providers'}</button>)}</> : can('access:suspend') && <button disabled={busy} onClick={() => {
         if (window.confirm('Suspend ' + s.subject + ' and revoke provider access?')) void run(() => mutate('offboard', { issuer: s.issuer, subject: s.subject }));
       }}>Suspend and revoke</button>}</li>)}</ul> : <pre>{JSON.stringify(data,null,2)}</pre>}
   </section>;

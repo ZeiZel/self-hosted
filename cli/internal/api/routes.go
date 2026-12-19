@@ -114,6 +114,7 @@ func (a *control) mount(m *http.ServeMux) error {
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
 	handle("POST /api/v1/operations", "operations:submit", a.submit)
 	handle("GET /api/v1/access/sessions", "access:read", a.sessions)
+	handle("POST /api/v1/access/onboard", "access:onboard", a.onboard)
 	handle("POST /api/v1/access/offboard", "access:suspend", a.offboard)
 	handle("GET /api/v1/access/offboard", "access:read", a.offboard)
 	return nil

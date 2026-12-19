@@ -138,6 +138,7 @@ func (a *control) requests(w http.ResponseWriter, r *http.Request, g SessionGran
 		problem(w, 503, "Decision recorded, audit unavailable")
 		return
 	}
+	a.notifyDecision(scope, action, id)
 	respond(w, 200, map[string]string{"id": id, "action": action})
 }
 func (a *control) mountTemporary(register func(string, string, route)) error {

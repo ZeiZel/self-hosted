@@ -16,6 +16,7 @@ import (
 )
 
 type Revoker struct {
+	Provision bool
 	Name      string `json:"name"`
 	Endpoint  string `json:"endpoint"`
 	TokenFile string `json:"tokenFile"`
@@ -130,8 +131,12 @@ func (a *control) offboard(w http.ResponseWriter, r *http.Request, g SessionGran
 		problem(w, 503, "Cannot revoke temporary access")
 		return
 	}
+	if _, err = tx.Exec("DELETE FROM revocations WHERE issuer=? AND subject=? AND provider LIKE 'onboard:%'", target.Issuer, target.Subject); err != nil {
+		problem(w, 503, "Cannot cancel onboarding")
+		return
+	}
 	for _, provider := range a.Revokers {
-		if _, err = tx.Exec(`INSERT OR IGNORE INTO revocations VALUES (?,?,?,?,?,?,'pending',0,0)`, uuid.NewString(), provider.Name, target.Issuer, target.Subject, g.Environment, g.Namespace); err != nil {
+		if _, err = tx.Exec(`INSERT INTO revocations VALUES (?,?,?,?,?,?,'pending',0,0) ON CONFLICT(provider,issuer,subject) DO UPDATE SET id=excluded.id,status='pending',attempts=0,next=0`, uuid.NewString(), provider.Name, target.Issuer, target.Subject, g.Environment, g.Namespace); err != nil {
 			problem(w, 503, "Cannot queue provider revocation")
 			return
 		}
@@ -159,7 +164,14 @@ func (c Revoker) revoke(ctx context.Context, job Revocation) bool {
 	if e != nil || len(bytes.TrimSpace(token)) == 0 {
 		return false
 	}
-	body, _ := json.Marshal(map[string]string{"operation": job.ID, "issuer": job.Issuer, "subject": job.Subject, "namespace": job.Namespace, "environment": job.Environment, "action": "revoke"})
+	action := "revoke"
+	if strings.HasPrefix(job.Provider, "onboard:") {
+		if !c.Provision {
+			return false
+		}
+		action = "provision"
+	}
+	body, _ := json.Marshal(map[string]string{"operation": job.ID, "issuer": job.Issuer, "subject": job.Subject, "namespace": job.Namespace, "environment": job.Environment, "action": action})
 	req, e := http.NewRequestWithContext(ctx, "POST", c.Endpoint, bytes.NewReader(body))
 	if e != nil {
 		return false
@@ -175,9 +187,9 @@ func (c Revoker) revoke(ctx context.Context, job Revocation) bool {
 	defer res.Body.Close()
 	var ack struct {
 		Operation, Issuer, Subject string
-		Revoked                    bool
+		Revoked, Provisioned       bool
 	}
-	return res.StatusCode == 200 && json.NewDecoder(io.LimitReader(res.Body, 16384)).Decode(&ack) == nil && ack.Operation == job.ID && ack.Issuer == job.Issuer && ack.Subject == job.Subject && ack.Revoked
+	return res.StatusCode == 200 && json.NewDecoder(io.LimitReader(res.Body, 16384)).Decode(&ack) == nil && ack.Operation == job.ID && ack.Issuer == job.Issuer && ack.Subject == job.Subject && (action == "revoke" && ack.Revoked || action == "provision" && ack.Provisioned)
 }
 func (a *control) retry(ctx context.Context) {
 	ticker := time.NewTicker(10 * time.Second)
@@ -191,13 +203,20 @@ func (a *control) retry(ctx context.Context) {
 		for _, c := range a.Revokers {
 			var j Revocation
 			now := time.Now().Unix()
-			e := a.db.QueryRowContext(ctx, `UPDATE revocations SET attempts=attempts+1,next=? WHERE id=(SELECT id FROM revocations WHERE provider=? AND next<=? AND status!='revoked' ORDER BY next LIMIT 1) RETURNING id,provider,issuer,subject,environment,namespace,attempts`, now+60, c.Name, now).Scan(&j.ID, &j.Provider, &j.Issuer, &j.Subject, &j.Environment, &j.Namespace, &j.Attempts)
+			e := a.db.QueryRowContext(ctx, `UPDATE revocations SET attempts=attempts+1,next=? WHERE id=(SELECT id FROM revocations WHERE (provider=? OR provider=?) AND next<=? AND status NOT IN ('revoked','confirmed') ORDER BY next LIMIT 1) RETURNING id,provider,issuer,subject,environment,namespace,attempts`, now+60, c.Name, "onboard:"+c.Name, now).Scan(&j.ID, &j.Provider, &j.Issuer, &j.Subject, &j.Environment, &j.Namespace, &j.Attempts)
 			if e != nil {
 				continue
 			}
 			status := "incomplete"
+			action := "revoke"
+			if strings.HasPrefix(j.Provider, "onboard:") {
+				action = "provision"
+			}
 			if c.revoke(ctx, j) {
 				status = "revoked"
+				if action == "provision" {
+					status = "confirmed"
+				}
 			}
 			next := now + min(3600, 10<<min(j.Attempts, 9))
 			tx, e := a.db.BeginTx(ctx, nil)
@@ -205,7 +224,7 @@ func (a *control) retry(ctx context.Context) {
 				continue
 			}
 			_, e = tx.Exec("UPDATE revocations SET status=?,next=? WHERE id=?", status, next, j.ID)
-			event, _ := json.Marshal(AuditEvent{Actor{"selfhost", "offboarding"}, Scope{j.Environment, j.Namespace, j.Subject, "revoke"}, status, fmt.Sprintf("%s %s", j.Provider, j.ID), time.Now().UTC()})
+			event, _ := json.Marshal(AuditEvent{Actor{"selfhost", "offboarding"}, Scope{j.Environment, j.Namespace, j.Subject, action}, status, fmt.Sprintf("%s %s", j.Provider, j.ID), time.Now().UTC()})
 			if e == nil {
 				_, e = tx.Exec("INSERT INTO audit VALUES(?,?,?)", event, j.Environment, j.Namespace)
 			}
