@@ -19,13 +19,13 @@
       "status": "legacy-authoritative",
       "legacyNeeds": [
         "ingress/traefik",
+        "db/mongodb",
+        "db/minio",
         "service/vault"
       ],
       "legacyValueFiles": [],
       "retainedData": true,
-      "exceptions": [
-        "local chart is absent"
-      ]
+      "exceptions": []
     }
   }
 }

@@ -1,0 +1,39 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "flipt-dev",
+    "version": "1.0.0",
+    "legacyOrigin": "flipt-dev",
+    "license": "LicenseRef-Flipt-FCL",
+    "edition": "v2",
+    "restrictions": [
+      "Review the FCL terms and SSO availability for this edition before deployment."
+    ]
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/flipt"
+    },
+    "deployment": {
+      "namespace": "code"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "legacyValueFiles": [
+        "flipt.yaml.gotmpl"
+      ],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

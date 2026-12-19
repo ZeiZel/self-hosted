@@ -25,9 +25,7 @@
       ],
       "legacyValueFiles": [],
       "retainedData": true,
-      "exceptions": [
-        "local chart is absent"
-      ]
+      "exceptions": []
     }
   }
 }

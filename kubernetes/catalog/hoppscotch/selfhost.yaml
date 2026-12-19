@@ -3,14 +3,14 @@
   "kind": "Application",
   "metadata": {
     "name": "hoppscotch",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "legacyOrigin": "hoppscotch"
   },
   "spec": {
     "level": "Basic",
     "source": {
       "type": "legacy",
-      "reference": "charts/terra-app"
+      "reference": "charts/hoppscotch"
     },
     "deployment": {
       "namespace": "code"
@@ -22,9 +22,7 @@
         "service/vault",
         "db/postgres"
       ],
-      "legacyValueFiles": [
-        "terra-app.yaml.gotmpl"
-      ],
+      "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": [
         "disabled in legacy registry"

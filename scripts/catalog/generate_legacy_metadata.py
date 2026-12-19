@@ -16,6 +16,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--kubernetes-path", required=True)
     p.add_argument("--write", action="store_true")
+    p.add_argument("--refresh-links", action="store_true", help="Refresh fields derived from legacy releases while retaining operator settings")
     args = p.parse_args()
     root = Path(args.kubernetes_path).resolve()
     legacy = {}
@@ -63,6 +64,15 @@ def main():
             existing = yaml.safe_load(target.read_text(encoding="utf-8-sig"))
             if not isinstance(existing, dict) or existing.get("metadata", {}).get("legacyOrigin") != name:
                 raise ValueError("Existing metadata is not linked to the expected legacy release")
+            if args.refresh_links:
+                if existing["metadata"].get("name") != name or existing.get("spec", {}).get("source", {}).get("type") != "legacy":
+                    raise ValueError("Only linked legacy descriptors may be refreshed: " + name)
+                existing["metadata"]["version"] = version
+                spec = existing["spec"]
+                spec["source"] = manifest["spec"]["source"]
+                spec.setdefault("deployment", {})["namespace"] = namespace
+                spec["migration"] = manifest["spec"]["migration"]
+                manifest = existing
             for key in ("settings", "bindings"):
                 if key in existing.get("spec", {}):
                     manifest["spec"][key] = existing["spec"][key]
@@ -72,12 +82,18 @@ def main():
     status = {"schemaVersion": 1, "registryEntries": len(legacy), "linked": len(outputs), "exceptions": exceptions}
     outputs[root / "catalog" / "legacy-migration-status.json"] = json.dumps(status, indent=2, ensure_ascii=False) + "\n"
     for file, data in outputs.items():
-        if file.exists() and file.read_text(encoding="utf-8-sig") != data:
+        if not args.refresh_links and file.exists() and file.read_text(encoding="utf-8-sig") != data:
             raise ValueError("Refusing to overwrite existing catalog metadata: " + str(file))
     if args.write:
         for file, data in outputs.items():
             file.parent.mkdir(parents=True, exist_ok=True)
-            if not file.exists():
+            if file.exists() and args.refresh_links:
+                if file.read_text(encoding="utf-8-sig") != data:
+                    import tempfile
+                    with tempfile.NamedTemporaryFile(mode="w", dir=file.parent, encoding="utf-8", delete=False) as out:
+                        out.write(data)
+                    os.replace(out.name, file)
+            elif not file.exists():
                 fd = os.open(file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
                 with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
                     out.write(data)
