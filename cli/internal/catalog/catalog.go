@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -45,12 +46,13 @@ type Instance struct {
 	ValueFiles        []string    `json:"valueFiles,omitempty"`
 }
 type LegacyEntry struct {
-	Repo      string   `yaml:"repo"`
-	Chart     string   `yaml:"chart"`
-	Namespace string   `yaml:"namespace"`
-	Version   string   `yaml:"version"`
-	Installed *bool    `yaml:"installed"`
-	Needs     []string `yaml:"needs"`
+	ValueFiles []string `yaml:"valueFiles"`
+	Repo       string   `yaml:"repo"`
+	Chart      string   `yaml:"chart"`
+	Namespace  string   `yaml:"namespace"`
+	Version    string   `yaml:"version"`
+	Installed  *bool    `yaml:"installed"`
+	Needs      []string `yaml:"needs"`
 }
 type Catalog struct {
 	Root      string `json:"-"`
@@ -261,6 +263,12 @@ func Load(root string) (*Catalog, error) {
 				LegacyOrigin string `yaml:"legacyOrigin"`
 			} `yaml:"metadata"`
 			Spec struct {
+				Migration *struct {
+					LegacyNeeds      []string `yaml:"legacyNeeds"`
+					LegacyValueFiles []string `yaml:"legacyValueFiles"`
+					Exceptions       []string `yaml:"exceptions"`
+					Status           string   `yaml:"status"`
+				} `yaml:"migration"`
 				Level      string `yaml:"level"`
 				Deployment struct {
 					Namespace string `yaml:"namespace"`
@@ -280,6 +288,14 @@ func Load(root string) (*Catalog, error) {
 			return nil, fmt.Errorf("%s: invalid application header", path)
 		}
 		if legacy, ok := c.Legacy[m.Metadata.Name]; ok {
+			if track := m.Spec.Migration; track != nil && m.Spec.Source.Type == "legacy" {
+				if !slices.Equal(legacy.Needs, track.LegacyNeeds) || !slices.Equal(legacy.ValueFiles, track.LegacyValueFiles) {
+					return nil, fmt.Errorf("%s: migration dependencies or value files differ from %s", path, origins[m.Metadata.Name][0].Path)
+				}
+				for _, reason := range track.Exceptions {
+					c.Warnings = append(c.Warnings, m.Metadata.Name+": "+reason)
+				}
+			}
 			validSource := m.Spec.Source.Type == "local" || (m.Spec.Source.Type == "legacy" && m.Spec.Source.Reference == legacy.Repo+"/"+legacy.Chart && m.Metadata.Version == legacy.Version)
 			if m.Metadata.LegacyOrigin != m.Metadata.Name || !validSource || (m.Spec.Deployment.Namespace != "" && m.Spec.Deployment.Namespace != legacy.Namespace) {
 				return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
