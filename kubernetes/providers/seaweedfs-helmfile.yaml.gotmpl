@@ -1,0 +1,41 @@
+﻿{{- $vaultPath := requiredEnv "SELFHOST_S3_VAULT_PATH" -}}
+{{- $vaultRole := requiredEnv "SELFHOST_S3_VAULT_ROLE" -}}
+{{- $account := requiredEnv "SELFHOST_S3_SERVICE_ACCOUNT" -}}
+{{- if or (not (regexMatch "^[a-zA-Z0-9_/-]+$" $vaultPath)) (contains ".." $vaultPath) }}{{ fail "Invalid S3 Vault path" }}{{ end }}
+repositories:
+  - name: seaweedfs
+    url: https://seaweedfs.github.io/seaweedfs/helm
+releases:
+  - name: seaweed-identity
+    namespace: storage
+    createNamespace: true
+    chart: ../chart-base
+    values:
+      - fullnameOverride: seaweed-identity
+        serviceAccount:
+          create: true
+          name: {{ $account | quote }}
+          automount: true
+  - name: seaweedfs
+    namespace: storage
+    createNamespace: true
+    chart: seaweedfs/seaweedfs
+    version: {{ requiredEnv "SELFHOST_S3_CHART_VERSION" | quote }}
+    needs: [storage/seaweed-identity]
+    values:
+      - {{ requiredEnv "SELFHOST_S3_VALUES_FILE" | quote }}
+      - allInOne: {enabled: false}
+        filer:
+          s3: {enabled: false}
+        s3:
+          enabled: true
+          enableAuth: false
+          serviceAccountName: {{ $account | quote }}
+          extraArgs: ["-config=/vault/secrets/s3.json"]
+          podAnnotations:
+            vault.hashicorp.com/agent-inject: "true"
+            vault.hashicorp.com/role: {{ $vaultRole | quote }}
+            vault.hashicorp.com/agent-inject-secret-s3.json: {{ $vaultPath | quote }}
+            vault.hashicorp.com/agent-inject-template-s3.json: {{ printf "{{ with secret %q }}{{ .Data.data.config }}{{ end }}" $vaultPath | quote }}
+            vault.hashicorp.com/error-on-missing-key-s3.json: "true"
+            vault.hashicorp.com/agent-inject-perms-s3.json: "0444"

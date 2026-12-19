@@ -110,3 +110,8 @@ redis_provider_image: ""
 redis_provider_acl_secret: ""
 redis_provider_tls_secret: ""
 redis_provider_values_file: ""
+
+s3_provider_enabled: false
+s3_provider_mode: external
+s3_provider_chart_version: ""
+s3_provider_values_file: ""
