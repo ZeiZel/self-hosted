@@ -5,3 +5,11 @@
     daemon_reload: true
     state: restarted
   loop: "{{ selfhost_personal_services }}"
+
+- name: Restart personal bridges
+  ansible.builtin.systemd:
+    name: "selfhost-{{ item.name }}-bridge.service"
+    daemon_reload: true
+    state: restarted
+  loop: "{{ selfhost_personal_services }}"
+  when: item.bridge is defined
