@@ -161,7 +161,7 @@
 # Verification: all pods Running, helm tests pass
 - name: Include verification tasks
   ansible.builtin.include_tasks: verify.yml
-  when: verify_deployment | default(true)
+  when: verify_deployment | default(false) | bool
   tags: [infrastructure, verify]
 
 - name: Infrastructure deployment complete

@@ -19,6 +19,14 @@
 {{- $_ := set $base "networkPolicy" $network }}
 {{- $_ := set $app "chart-base" $base }}
 {{- end }}
+{{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
+{{- $apps := .Values | getOrNil "apps" | default dict }}
+{{- $entry := index $apps .Release.Name | default dict }}
+{{- if and ($discovery.kubernetesOnly | default false) (or (eq $entry.repo "charts") (eq $entry.repo "catalog")) }}
+{{- $base := index $app "chart-base" | default dict }}
+{{- $_ := set $base "kubernetesDiscoveryOnly" true }}
+{{- $_ := set $app "chart-base" $base }}
+{{- end }}
 {{- if $app }}
 {{ toYaml $app }}
 {{- end }}
