@@ -12,3 +12,6 @@
 {{- end -}}
 {{- if not (index ($base.routing.identity | default dict) "enabled") -}}{{ fail "SparkyFitness requires managed Authentik identity" }}{{- end -}}
 {{- if not $base.routing.httpRoutes -}}{{ fail "SparkyFitness requires an Authentik-protected route" }}{{- end -}}
+{{- range $route := $base.routing.httpRoutes -}}
+{{- if or (ne ($route.service | default "") (printf "%s-frontend" $.Release.Name)) (ne (int $route.port) 8080) -}}{{ fail "SparkyFitness routes must target only its frontend" }}{{- end -}}
+{{- end -}}
