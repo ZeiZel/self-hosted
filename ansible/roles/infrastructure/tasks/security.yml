@@ -1,0 +1,22 @@
+﻿---
+- name: Validate security admission rollout
+  ansible.builtin.assert:
+    that:
+      - security_policy_mode in ['Audit', 'Enforce']
+      - security_policy_mode != 'Enforce' or security_audit_reviewed | bool
+    fail_msg: "Select Audit, or explicitly confirm an audit review before Enforce."
+
+- name: Deploy optional security admission stack
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/security/helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_POLICY_MODE: "{{ security_policy_mode }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

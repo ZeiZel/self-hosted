@@ -90,6 +90,11 @@ verify_helm_test_timeout: 120
 rollback_on_failure: true
 skip_on_error: false
 
+# Optional admission stack; audit findings must be reviewed before enforcement.
+security_admission_enabled: false
+security_policy_mode: Audit
+security_audit_reviewed: false
+
 openbao_enabled: false
 openbao_chart_version: ""
 openbao_tls_secret: ""

@@ -1,0 +1,21 @@
+selfhost:security:baseline:
+  stage: test
+  rules:
+    - if: '$CI_COMMIT_REF_PROTECTED == "true"'
+      when: manual
+    - when: never
+  allow_failure: false
+  script:
+    - |
+      python3 - <<'PY'
+      import os
+      from pathlib import Path
+      import subprocess
+      import sys
+
+      root = Path.cwd().resolve()
+      manifest = (root / os.environ["SELFHOST_SECURITY_MANIFEST"]).resolve(strict=True)
+      if not manifest.is_relative_to(root) or not manifest.is_file() or manifest.suffix != ".json":
+          raise SystemExit("Select a repository-local JSON manifest")
+      subprocess.run([sys.executable, "scripts/security/audit.py", "--enforce", str(manifest)], check=True)
+      PY

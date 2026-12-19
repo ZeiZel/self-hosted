@@ -50,6 +50,11 @@
   when: openbao_enabled | bool
   tags: [infrastructure, openbao]
 
+- name: Include optional security admission
+  ansible.builtin.include_tasks: security.yml
+  when: security_admission_enabled | bool
+  tags: [infrastructure, security]
+
 # Verification: all pods Running, helm tests pass
 - name: Include verification tasks
   ansible.builtin.include_tasks: verify.yml
