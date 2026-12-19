@@ -148,3 +148,6 @@ catalog_adapter_enabled: false
 
 listmonk_enabled: false
 listmonk_values_file: ""
+
+sure_enabled: false
+sure_values_file: ""

@@ -1,0 +1,14 @@
+{{- $base := index .Values "chart-base" -}}
+{{- $overrides := index ($base.containerEnvOverrides | default dict) "web" | default dict -}}
+{{- $issuer := required "Set chart-base.containerEnvOverrides.web.OIDC_ISSUER" (index $overrides "OIDC_ISSUER") -}}
+{{- $redirect := required "Set chart-base.containerEnvOverrides.web.OIDC_REDIRECT_URI" (index $overrides "OIDC_REDIRECT_URI") -}}
+{{- $_ := required "Set chart-base.containerEnvOverrides.web.OIDC_CLIENT_ID" (index $overrides "OIDC_CLIENT_ID") -}}
+{{- if or (not (hasPrefix "https://" $issuer)) (not (hasPrefix "https://" $redirect)) -}}{{ fail "Sure OIDC endpoints must use HTTPS" }}{{- end -}}
+{{- range $name, $value := dict "AUTH_LOCAL_LOGIN_ENABLED" "false" "AUTH_PASSKEY_LOGIN_ENABLED" "false" "AUTH_JIT_MODE" "link_only" "ONBOARDING_STATE" "invite_only" -}}
+{{- if and (hasKey $overrides $name) (ne (toString (index $overrides $name)) $value) -}}{{ fail (printf "%s cannot be relaxed" $name) }}{{- end -}}
+{{- end -}}
+{{- if not (index ($base.routing.identity | default dict) "enabled") -}}{{ fail "Sure requires managed Authentik identity" }}{{- end -}}
+{{- if not $base.routing.httpRoutes -}}{{ fail "Sure requires an Authentik-protected route" }}{{- end -}}
+{{- range $route := $base.routing.httpRoutes -}}
+{{- if or (ne ($route.service | default $.Release.Name) $.Release.Name) (ne (int $route.port) 3000) -}}{{ fail "Sure routes must target only the finance web service" }}{{- end -}}
+{{- end -}}

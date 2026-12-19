@@ -1,0 +1,80 @@
+﻿chart-base:
+  serviceAccount:
+    create: true
+    automount: true
+  rbac: {create: true, rules: []}
+  workloads:
+    - name: web
+      kind: Deployment
+      replicas: 1
+      podAnnotations: &sureAnnotations
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: sure
+        vault.hashicorp.com/agent-inject-secret-postgres_password: secret/data/sure/runtime
+        vault.hashicorp.com/agent-inject-template-postgres_password: '{{ with secret "secret/data/sure/runtime" }}{{ .Data.data.postgres_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-secret_key_base: secret/data/sure/runtime
+        vault.hashicorp.com/agent-inject-template-secret_key_base: '{{ with secret "secret/data/sure/runtime" }}{{ .Data.data.secret_key_base }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-redis_url: secret/data/sure/runtime
+        vault.hashicorp.com/agent-inject-template-redis_url: '{{ with secret "secret/data/sure/runtime" }}{{ .Data.data.redis_url }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-oidc_client_secret: secret/data/sure/runtime
+        vault.hashicorp.com/agent-inject-template-oidc_client_secret: '{{ with secret "secret/data/sure/runtime" }}{{ .Data.data.oidc_client_secret }}{{ end }}'
+      containers:
+        - name: web
+          image: ghcr.io/we-promise/sure:v0.7.7
+          command: ["/bin/sh", "-ec"]
+          args: ['export POSTGRES_PASSWORD="$(cat /vault/secrets/postgres_password)" SECRET_KEY_BASE="$(cat /vault/secrets/secret_key_base)" REDIS_URL="$(cat /vault/secrets/redis_url)" OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_client_secret)"; exec /rails/bin/docker-entrypoint ./bin/rails server -b 0.0.0.0']
+          env: &sureEnv
+            - {name: SELF_HOSTED, value: "true"}
+            - {name: AUTH_LOCAL_LOGIN_ENABLED, value: "false"}
+            - {name: AUTH_PASSKEY_LOGIN_ENABLED, value: "false"}
+            - {name: AUTH_JIT_MODE, value: link_only}
+            - {name: ONBOARDING_STATE, value: invite_only}
+            - {name: RAILS_ENV, value: production}
+            - {name: DB_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: DB_PORT, value: "5432"}
+            - {name: POSTGRES_DB, value: sure}
+            - {name: POSTGRES_USER, value: sure}
+          ports: [{name: http, containerPort: 3000}]
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "1", memory: 2Gi}}
+          volumeMounts: [{name: storage, mountPath: /rails/storage}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /up, port: http}}
+          livenessProbe: {httpGet: {path: /up, port: http}}
+      volumes: &sureVolumes
+        - {name: storage, persistentVolumeClaim: {claimName: sure-storage}}
+        - {name: tmp, emptyDir: {}}
+    - name: worker
+      kind: Deployment
+      replicas: 1
+      podAnnotations: *sureAnnotations
+      containers:
+        - name: worker
+          image: ghcr.io/we-promise/sure:v0.7.7
+          command: ["/bin/sh", "-ec"]
+          args: ['export POSTGRES_PASSWORD="$(cat /vault/secrets/postgres_password)" SECRET_KEY_BASE="$(cat /vault/secrets/secret_key_base)" REDIS_URL="$(cat /vault/secrets/redis_url)" OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_client_secret)"; exec /rails/bin/docker-entrypoint bundle exec sidekiq']
+          env: *sureEnv
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: storage, mountPath: /rails/storage}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {exec: {command: ["sh", "-c", "kill -0 1"]}, failureThreshold: 20, periodSeconds: 5}
+          readinessProbe: {exec: {command: ["sh", "-c", "kill -0 1"]}}
+          livenessProbe: {exec: {command: ["sh", "-c", "kill -0 1"]}}
+      volumes: *sureVolumes
+  services:
+    - component: web
+      ports: [{name: http, port: 3000, targetPort: http}]
+  pvcs:
+    - {name: storage, accessModes: [ReadWriteMany], size: 10Gi}
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: valkey}}
+        ports: [{protocol: TCP, port: 6379}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+        ports: [{protocol: TCP, port: 8200}, {protocol: TCP, port: 9443}]
