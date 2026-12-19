@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Execute a pinned, ordered plan through Helmfile; never uninstall releases."""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -73,6 +74,7 @@ def main():
         if not isinstance(values, list):
             raise ValueError("valueFiles must be a list")
         flags = []
+        value_checks = []
         generated = (root / ".selfhost-generated").resolve()
         for value in values:
             if not isinstance(value, dict) or set(value) != {"path", "checksum"}:
@@ -86,8 +88,9 @@ def main():
             if hashlib.sha256(resolved.read_bytes()).hexdigest() != value["checksum"]:
                 raise ValueError("Value file checksum changed")
             flags.extend(["--values", str(resolved)])
+            value_checks.append((resolved, value["checksum"]))
         keys.add(key)
-        ordered.append((name, namespace, key, flags))
+        ordered.append((name, namespace, key, flags, value_checks))
     env = dict(os.environ, KUBECONFIG=args.kubeconfig)
     if command(["git", "rev-parse", "HEAD"], root, env).strip() != plan["revision"]:
         raise ValueError("Plan Git revision is stale")
@@ -98,12 +101,19 @@ def main():
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
         raise ValueError("Unexpected Helmfile release list")
-    for name, namespace, _, _ in ordered:
+    for name, namespace, _, _, _ in ordered:
         matches = [r for r in listed if r.get("name") == name and r.get("namespace") == namespace]
-        if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true":
+        if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true" or str(matches[0].get("installed", "true")).lower() != "true":
             raise ValueError("Release missing, disabled, or ambiguous in Helmfile: " + namespace + "/" + name)
     digest = hashlib.sha256(raw).hexdigest()
     state_path = Path(args.state).resolve()
+    state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(str(state_path) + ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        raise ValueError("Another deployment is using this resume state")
     completed = []
     if state_path.exists():
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -112,9 +122,14 @@ def main():
         completed = state.get("completed", [])
         if completed != [item[2] for item in ordered[:len(completed)]]:
             raise ValueError("Resume state is not a valid prefix")
-    for name, namespace, key, flags in ordered:
+    for name, namespace, key, flags, value_checks in ordered:
         if key in completed and not args.check:
             continue
+        if hashlib.sha256(plan_path.read_bytes()).hexdigest() != digest or hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
+            raise ValueError("Plan or lockfile changed during execution")
+        for value_path, checksum in value_checks:
+            if hashlib.sha256(value_path.read_bytes()).hexdigest() != checksum:
+                raise ValueError("Release values changed during execution")
         base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
         command(base + ["diff", "--suppress-secrets"] + flags, root, env)
         if not args.check:
