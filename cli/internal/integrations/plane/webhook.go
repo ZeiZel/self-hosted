@@ -27,6 +27,8 @@ import (
 )
 
 type Project struct {
+	Closed         string `json:"closed_without_merge_state"`
+	BotUserID      int64  `json:"bot_user_id"`
 	GitLabID       int64  `json:"gitlab_id"`
 	Workspace      string `json:"workspace"`
 	PlaneProjectID string `json:"plane_project_id"`
@@ -141,7 +143,7 @@ func Open(cfg Config, token, apiKey string) (*Handler, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1)
-	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, digest TEXT NOT NULL); CREATE TABLE IF NOT EXISTS merge_requests (project INTEGER NOT NULL, mr INTEGER NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(project,mr))`)
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS issue_events(project INTEGER,issue TEXT,updated TEXT NOT NULL,PRIMARY KEY(project,issue)); CREATE TABLE IF NOT EXISTS pipeline_comments(project INTEGER,pipeline INTEGER,issue TEXT,phase TEXT,PRIMARY KEY(project,pipeline,issue)); CREATE TABLE IF NOT EXISTS deliveries (id TEXT PRIMARY KEY, digest TEXT NOT NULL); CREATE TABLE IF NOT EXISTS merge_requests (project INTEGER NOT NULL, mr INTEGER NOT NULL, updated TEXT NOT NULL, PRIMARY KEY(project,mr))`)
 	if err != nil {
 		db.Close()
 		return nil, err
@@ -185,7 +187,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			delivery = r.Header.Get("X-Gitlab-Event-UUID")
 		}
 	}
-	if r.Header.Get("X-Gitlab-Event") != "Merge Request Hook" {
+	hook := r.Header.Get("X-Gitlab-Event")
+	if hook != "Merge Request Hook" && hook != "Pipeline Hook" && hook != "Push Hook" {
 		http.Error(w, "unsupported event", 400)
 		return
 	}
@@ -194,8 +197,54 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var e event
-	if json.Unmarshal(body, &e) != nil || e.ObjectKind != "merge_request" || e.Object.ID <= 0 {
+	var payload struct {
+		UserID int64 `json:"user_id"`
+		User   struct {
+			ID int64 `json:"id"`
+		} `json:"user"`
+		Ref     string `json:"ref"`
+		Before  string `json:"before"`
+		After   string `json:"after"`
+		Commits []struct {
+			Timestamp string `json:"timestamp"`
+		} `json:"commits"`
+		Attributes struct {
+			Ref      string `json:"ref"`
+			Status   string `json:"status"`
+			Finished string `json:"finished_at"`
+		} `json:"object_attributes"`
+	}
+	if json.Unmarshal(body, &e) != nil || json.Unmarshal(body, &payload) != nil || e.Project.ID <= 0 {
 		http.Error(w, "invalid event", 400)
+		return
+	}
+	valid := false
+	switch hook {
+	case "Merge Request Hook":
+		valid = e.ObjectKind == "merge_request" && e.Object.ID > 0
+	case "Pipeline Hook":
+		valid = e.ObjectKind == "pipeline" && e.Object.ID > 0
+		if valid && payload.Attributes.Status != "failed" {
+			w.WriteHeader(204)
+			return
+		}
+		e.Object.SourceBranch = payload.Attributes.Ref
+		if e.Object.UpdatedAt == "" {
+			e.Object.UpdatedAt = payload.Attributes.Finished
+		}
+	case "Push Hook":
+		valid = e.ObjectKind == "push" && strings.HasPrefix(payload.Ref, "refs/heads/")
+		if valid && (!regexp.MustCompile("^0{40,64}$").MatchString(payload.Before) || len(payload.Commits) == 0) {
+			w.WriteHeader(204)
+			return
+		}
+		if valid {
+			e.Object.SourceBranch = strings.TrimPrefix(payload.Ref, "refs/heads/")
+			e.Object.UpdatedAt = payload.Commits[len(payload.Commits)-1].Timestamp
+		}
+	}
+	if !valid {
+		http.Error(w, "invalid event kind", 400)
 		return
 	}
 	var project *Project
@@ -209,6 +258,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "project not allowed", 403)
 		return
 	}
+	if project.BotUserID > 0 && (payload.UserID == project.BotUserID || payload.User.ID == project.BotUserID) {
+		w.WriteHeader(204)
+		return
+	}
 	updated, err := parseTime(e.Object.UpdatedAt)
 	if err != nil {
 		http.Error(w, "invalid timestamp", 400)
@@ -216,6 +269,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	state := ""
 	switch {
+	case hook == "Pipeline Hook":
+		state = ""
+	case hook == "Push Hook":
+		state = project.InProgress
+	case e.Object.State == "closed":
+		if project.Closed == "" {
+			w.WriteHeader(204)
+			return
+		}
+		state = project.Closed
 	case e.Object.State == "merged":
 		state = project.Done
 	case e.Object.Action == "approved":
@@ -252,17 +315,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "storage unavailable", 503)
 		return
 	}
-	var last string
-	err = h.db.QueryRowContext(r.Context(), `SELECT updated FROM merge_requests WHERE project=? AND mr=?`, e.Project.ID, e.Object.ID).Scan(&last)
-	if err != nil && err != sql.ErrNoRows {
-		http.Error(w, "storage unavailable", 503)
-		return
-	}
-	if last != "" {
-		previous, _ := time.Parse(time.RFC3339Nano, last)
-		if !updated.After(previous) {
-			http.Error(w, "stale delivery", 409)
+	if hook == "Merge Request Hook" {
+		var last string
+		err = h.db.QueryRowContext(r.Context(), `SELECT updated FROM merge_requests WHERE project=? AND mr=?`, e.Project.ID, e.Object.ID).Scan(&last)
+		if err != nil && err != sql.ErrNoRows {
+			http.Error(w, "storage unavailable", 503)
 			return
+		}
+		if last != "" {
+			previous, _ := time.Parse(time.RFC3339Nano, last)
+			if !updated.After(previous) {
+				http.Error(w, "stale delivery", 409)
+				return
+			}
 		}
 	}
 	seen := map[string]bool{}
@@ -271,7 +336,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		seen[key] = true
-		if err = h.update(r.Context(), *project, key, state); err != nil {
+		pipeline := int64(0)
+		if hook == "Pipeline Hook" {
+			pipeline = e.Object.ID
+		} else {
+			var last string
+			err = h.db.QueryRowContext(r.Context(), "SELECT updated FROM issue_events WHERE project=? AND issue=?", e.Project.ID, key).Scan(&last)
+			if err != nil && err != sql.ErrNoRows {
+				http.Error(w, "storage unavailable", 503)
+				return
+			}
+			if last != "" {
+				at, _ := time.Parse(time.RFC3339Nano, last)
+				if !updated.After(at) {
+					continue
+				}
+			}
+		}
+		if err = h.update(r.Context(), *project, key, state, pipeline); err != nil {
 			http.Error(w, "Plane update failed", 502)
 			return
 		}
@@ -283,7 +365,24 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer tx.Rollback()
 	_, err = tx.ExecContext(r.Context(), `INSERT INTO deliveries(id,digest) VALUES(?,?)`, delivery, digest)
-	if err == nil {
+	if err == nil && hook != "Pipeline Hook" {
+		for issue := range seen {
+			var last string
+			readErr := tx.QueryRowContext(r.Context(), "SELECT updated FROM issue_events WHERE project=? AND issue=?", e.Project.ID, issue).Scan(&last)
+			if readErr != nil && readErr != sql.ErrNoRows {
+				err = readErr
+				break
+			}
+			at, _ := time.Parse(time.RFC3339Nano, last)
+			if updated.After(at) {
+				_, err = tx.ExecContext(r.Context(), "INSERT OR REPLACE INTO issue_events VALUES(?,?,?)", e.Project.ID, issue, updated.Format(time.RFC3339Nano))
+				if err != nil {
+					break
+				}
+			}
+		}
+	}
+	if err == nil && hook == "Merge Request Hook" {
 		_, err = tx.ExecContext(r.Context(), `INSERT INTO merge_requests(project,mr,updated) VALUES(?,?,?) ON CONFLICT(project,mr) DO UPDATE SET updated=excluded.updated`, e.Project.ID, e.Object.ID, updated.Format(time.RFC3339Nano))
 	}
 	if err != nil || tx.Commit() != nil {
@@ -292,7 +391,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(204)
 }
-func (h *Handler) update(ctx context.Context, p Project, key, state string) error {
+func (h *Handler) update(ctx context.Context, p Project, key, state string, pipeline int64) error {
 	base, _ := url.Parse(h.cfg.BaseURL)
 	base.Path = path.Join(base.Path, "api/v1/workspaces", p.Workspace, "work-items", key) + "/"
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base.String(), nil)
@@ -323,6 +422,39 @@ func (h *Handler) update(ctx context.Context, p Project, key, state string) erro
 		return fmt.Errorf("work item outside configured project")
 	}
 	base.Path = path.Join("/api/v1/workspaces", p.Workspace, "projects", p.PlaneProjectID, "work-items", issue.ID) + "/"
+	if pipeline > 0 {
+		marker := fmt.Sprintf("gitlab-%d-pipeline-%d", p.GitLabID, pipeline)
+		result, e := h.db.ExecContext(ctx, "INSERT OR IGNORE INTO pipeline_comments VALUES(?,?,?,?)", p.GitLabID, pipeline, key, "pending")
+		if e != nil {
+			return e
+		}
+		if n, _ := result.RowsAffected(); n == 0 {
+			var phase string
+			if h.db.QueryRowContext(ctx, "SELECT phase FROM pipeline_comments WHERE project=? AND pipeline=? AND issue=?", p.GitLabID, pipeline, key).Scan(&phase) == nil && phase == "posted" {
+				return nil
+			}
+			return fmt.Errorf("unconfirmed comment requires reconciliation")
+		}
+		base.Path += "comments/"
+		raw, _ := json.Marshal(map[string]string{"comment_html": fmt.Sprintf("<p>GitLab pipeline #%d failed.</p>", pipeline), "external_id": marker, "external_source": "gitlab"})
+		request, e := http.NewRequestWithContext(ctx, http.MethodPost, base.String(), bytes.NewReader(raw))
+		if e != nil {
+			return e
+		}
+		request.Header.Set("X-API-Key", h.apiKey)
+		request.Header.Set("Content-Type", "application/json")
+		request.Header.Set("Idempotency-Key", marker+"-"+key)
+		response, e := h.client.Do(request)
+		if e != nil {
+			return e
+		}
+		defer response.Body.Close()
+		if response.StatusCode/100 != 2 {
+			return fmt.Errorf("comment rejected")
+		}
+		_, e = h.db.ExecContext(ctx, "UPDATE pipeline_comments SET phase='posted' WHERE project=? AND pipeline=? AND issue=?", p.GitLabID, pipeline, key)
+		return e
+	}
 	data, _ := json.Marshal(map[string]string{"state": state})
 	req, err = http.NewRequestWithContext(ctx, http.MethodPatch, base.String(), bytes.NewReader(data))
 	if err != nil {

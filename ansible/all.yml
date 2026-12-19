@@ -205,3 +205,6 @@
 
 - name: Opt-in dedicated egress
   ansible.builtin.import_playbook: egress_gateway.yml
+
+- name: Configure GitLab and Plane project links
+  ansible.builtin.import_playbook: plane_integration.yml

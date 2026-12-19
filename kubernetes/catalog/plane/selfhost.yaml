@@ -22,10 +22,11 @@
         "service/vault",
         "db/postgres",
         "db/valkey",
-        "db/minio"
+        "db/minio",
+        "db/rabbitmq"
       ],
       "legacyValueFiles": [
-        "terra-app.yaml.gotmpl"
+        "plane.yaml.gotmpl"
       ],
       "retainedData": true,
       "exceptions": [

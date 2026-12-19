@@ -1,0 +1,69 @@
+---
+- name: Validate mapping and repository token references
+  ansible.builtin.assert:
+    that:
+      - mapping.gitlab_id | string is match('^[1-9][0-9]*$')
+      - mapping.workspace is match('^[a-zA-Z0-9_-]+$')
+      - mapping.plane_project_id is match('^[a-zA-Z0-9_-]+$')
+      - mapping.prefix is match('^[A-Z][A-Z0-9]*$')
+      - mapping.admin_token_file is match('^/run/vault-agent/[a-z0-9_-]+$')
+      - mapping.webhook_token_file is match('^/run/vault-agent/[a-z0-9_-]+$')
+      - mapping.webhook_auth in ['signed', 'legacy']
+
+- name: Manage Plane project integration
+  vars:
+    project_api: "{{ gitlab_origin }}/api/v4/projects/{{ mapping.gitlab_id }}"
+    tracker: "{{ plane_origin }}/{{ mapping.workspace }}/projects/{{ mapping.plane_project_id }}/issues"
+    gitlab_headers:
+      PRIVATE-TOKEN: "{{ lookup('file', mapping.admin_token_file) | trim }}"
+  no_log: true
+  block:
+    - name: Discover existing delivery endpoints
+      ansible.builtin.uri:
+        url: "{{ project_api }}/hooks?per_page=100"
+        headers: "{{ gitlab_headers }}"
+        follow_redirects: none
+      check_mode: false
+      register: current_hooks
+    - name: Select a unique existing hook
+      ansible.builtin.set_fact:
+        plane_matches: "{{ current_hooks.json | selectattr('url', 'equalto', plane_webhook_url) | list }}"
+    - name: Refuse incomplete or duplicate mappings
+      ansible.builtin.assert:
+        that:
+          - current_hooks.json | length < 100
+          - plane_matches | length <= 1
+          - lookup('file', mapping.webhook_token_file) | trim | length >= 24
+    - name: Install the GitLab custom tracker
+      ansible.builtin.uri:
+        url: "{{ project_api }}/integrations/custom-issue-tracker"
+        method: PUT
+        follow_redirects: none
+        headers: "{{ gitlab_headers }}"
+        body_format: json
+        body:
+          project_url: "{{ tracker }}/"
+          issues_url: "{{ tracker }}/:id/"
+          new_issue_url: "{{ tracker }}/"
+          issue_reference_pattern: "{{ mapping.prefix }}-[1-9][0-9]*"
+        status_code: [200, 201]
+      when: not ansible_check_mode
+    - name: Bind authenticated merge request, branch and pipeline deliveries
+      ansible.builtin.uri:
+        url: "{{ project_api }}/hooks{{ '/' ~ plane_matches[0].id if plane_matches | length == 1 else '' }}"
+        method: "{{ 'PUT' if plane_matches | length == 1 else 'POST' }}"
+        follow_redirects: none
+        headers: "{{ gitlab_headers }}"
+        body_format: json
+        body: "{{ hook_parameters | combine({credential_field: lookup('file', mapping.webhook_token_file) | trim}) }}"
+        status_code: [200, 201]
+      vars:
+        credential_field: "{{ 'signing_token' if mapping.webhook_auth == 'signed' else 'token' }}"
+        hook_parameters:
+          url: "{{ plane_webhook_url }}"
+          enable_ssl_verification: true
+          merge_requests_events: true
+          push_events: true
+          pipeline_events: true
+          issues_events: false
+      when: not ansible_check_mode

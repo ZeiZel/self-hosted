@@ -1,0 +1,110 @@
+{{- $cfg := .Values | getOrNil "plane" | default dict }}
+{{- $entry := index .Values.apps "plane" }}
+{{- if $entry.installed }}
+{{- if not (hasPrefix "https://" ($cfg.s3Endpoint | default "")) }}{{ fail "Require a TLS S3 endpoint" }}{{ end }}
+{{- $version := required "Select a Plane CE release" $cfg.version }}
+{{- $host := required "Set plane.host" $cfg.host }}
+{{- $components := required "Provide pinned Plane CE component definitions for one tested release" $cfg.components }}
+{{- if not (regexMatch "^[a-z0-9.-]+$" $host) }}{{ fail "Invalid Plane host" }}{{ end }}
+{{- if not $cfg.migrationConfirmed }}{{ fail "Complete the version-specific database migration and retain the prior backup before cutover" }}{{ end }}
+chart-base:
+  serviceAccount: {create: true, automount: false}
+  rbac: {create: true, rules: []}
+  workloads:
+    {{- range $name := list "api" "worker" "beat" "web" "admin" "space" "live" }}
+    {{- $component := required (printf "Missing Plane %s definition" $name) (index $components $name) }}
+    {{- $backend := has $name (list "api" "worker" "beat" "live") }}
+    {{- if not (regexMatch "^[A-Za-z0-9./:_-]+@sha256:[a-f0-9]{64}$" $component.image) }}{{ fail "Pin all Plane images by digest" }}{{ end }}
+    {{- if ne $component.version $cfg.version }}{{ fail "Mixed Plane versions are unsupported" }}{{ end }}
+    {{- $keys := list "DATABASE_URL" "REDIS_URL" "AMQP_URL" "SECRET_KEY" "AWS_ACCESS_KEY_ID" "AWS_SECRET_ACCESS_KEY" }}
+    {{- if eq $name "live" }}{{ $keys = list "REDIS_URL" "LIVE_SERVER_SECRET_KEY" }}{{ end }}
+    - name: {{ $name }}
+      kind: Deployment
+      replicas: {{ if eq $name "beat" }}1{{ else }}{{ $component.replicas | default 1 }}{{ end }}
+      {{- if eq $name "beat" }}
+      strategy: {type: Recreate}
+      {{- end }}
+      {{- if $backend }}
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-service-account-token-volume-name: vault-token
+        vault.hashicorp.com/role: {{ printf "plane-%s" $name | quote }}
+        {{- range $key := $keys }}
+        vault.hashicorp.com/agent-inject-secret-{{ lower $key }}: {{ printf "secret/data/plane/%s" $name | quote }}
+        vault.hashicorp.com/agent-inject-template-{{ lower $key }}: '{{ printf "{{ with secret \"secret/data/plane/%s\" }}{{ .Data.data.%s }}{{ end }}" $name $key }}'
+        {{- end }}
+      {{- end }}
+      containers:
+        - name: {{ $name }}
+          image: {{ $component.image | quote }}
+          {{- if $backend }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              {{- range $key := $keys }}
+              {{ $key }}="$(cat /vault/secrets/{{ lower $key }})"
+              case "${{ $key }}" in ""|"<no value>") exit 1 ;; esac
+              export {{ $key }}
+              {{- end }}
+              exec "$@"
+            - plane
+            {{- range $arg := required "Specify command arguments for this Plane version" $component.argv }}
+            - {{ $arg | quote }}
+            {{- end }}
+          {{- end }}
+          env:
+            - {name: WEB_URL, value: {{ printf "https://%s" $host | quote }}}
+            - {name: CORS_ALLOWED_ORIGINS, value: {{ printf "https://%s" $host | quote }}}
+            - {name: USE_MINIO, value: "0"}
+            - {name: AWS_S3_ENDPOINT_URL, value: {{ required "Set a TLS S3 endpoint" $cfg.s3Endpoint | quote }}}
+            - {name: AWS_S3_BUCKET_NAME, value: {{ required "Set an isolated bucket" $cfg.bucket | quote }}}
+          {{- if $component.port }}
+          ports: [{name: http, containerPort: {{ $component.port }}}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+          {{- else }}
+          {{- $probe := required "Configure a worker health command" $component.healthCommand }}
+          startupProbe: {exec: {command: {{ $probe | toJson }}}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {exec: {command: {{ $probe | toJson }}}}
+          livenessProbe: {exec: {command: {{ $probe | toJson }}}}
+          {{- end }}
+          resources:
+            {{- required "Set per-component CPU and memory requests and limits" $component.resources | toYaml | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes:
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+        {{- if $backend }}
+        - name: vault-token
+          projected:
+            sources:
+              - serviceAccountToken: {path: token, audience: vault, expirationSeconds: 600}
+        {{- end }}
+    {{- end }}
+  services:
+    {{- range $name := list "api" "web" "admin" "space" "live" }}
+    - name: {{ $name }}
+      component: {{ $name }}
+      ports: [{port: {{ required "Plane HTTP port is required" (index $components $name).port }}, name: http, targetPort: http}]
+    {{- end }}
+  routing:
+    identity:
+      enabled: true
+      address: {{ required "Set the trusted Authentik outpost endpoint" $cfg.authentikAddress | quote }}
+    httpRoutes:
+      {{- range $name,$target := dict "web" (list "web" "/") "admin" (list "admin" "/god-mode") "space" (list "space" "/spaces") "api" (list "api" "/api") "auth" (list "api" "/auth") "live" (list "live" "/live") }}
+      - name: {{ $name }}
+        host: {{ $host | quote }}
+        path: {{ index $target 1 | quote }}
+        service: plane-{{ index $target 0 }}
+        port: {{ (index $components (index $target 0)).port }}
+      {{- end }}
+  networkPolicy:
+    enabled: true
+    gatewayIngress: true
+    allowDB: false
+    extraEgress:
+      {{- required "Allow only the selected SQL, queue, S3, mail, cache and Vault destinations" $cfg.egress | toYaml | nindent 6 }}
+{{- else }}
+chart-base: {}
+{{- end }}
