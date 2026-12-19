@@ -1,4 +1,7 @@
 ---
+- name: Observe machine capacity
+  ansible.builtin.import_playbook: observe_nodes.yml
+
 - name: Host Setup
   hosts: local
   become: false

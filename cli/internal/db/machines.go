@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"fmt"
 	"strings"
 	"time"
 
@@ -19,6 +20,7 @@ type Machine struct {
 	SSHPort    int
 	SSHUser    string
 	SSHKeyPath string
+	Facts      string
 	LastSeen   string
 	CreatedAt  string
 	UpdatedAt  string
@@ -64,7 +66,7 @@ func (d *DB) UpsertMachine(m *Machine) error {
 func (d *DB) ListMachines() ([]Machine, error) {
 	rows, err := d.conn.Query(
 		`SELECT id,label,ip,roles,status,ssh_host,ssh_port,ssh_username,
-		        COALESCE(ssh_private_key_path,''),COALESCE(last_seen,''),created_at,updated_at
+		        COALESCE(ssh_private_key_path,''),COALESCE(last_seen,''),COALESCE(facts,''),created_at,updated_at
 		 FROM machines ORDER BY label`)
 	if err != nil {
 		return nil, err
@@ -75,7 +77,7 @@ func (d *DB) ListMachines() ([]Machine, error) {
 		var m Machine
 		var roles string
 		if err := rows.Scan(&m.ID, &m.Label, &m.IP, &roles, &m.Status, &m.SSHHost,
-			&m.SSHPort, &m.SSHUser, &m.SSHKeyPath, &m.LastSeen, &m.CreatedAt, &m.UpdatedAt); err != nil {
+			&m.SSHPort, &m.SSHUser, &m.SSHKeyPath, &m.LastSeen, &m.Facts, &m.CreatedAt, &m.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if roles != "" {
@@ -108,4 +110,66 @@ func nullable(s string) any {
 		return sql.NullString{}
 	}
 	return s
+}
+
+// SetMachineFacts replaces a machine's sanitized observation, not its inventory definition.
+func (d *DB) SetMachineFacts(label, facts string) error {
+	result, err := d.conn.Exec(`UPDATE machines SET facts=?, updated_at=? WHERE label=?`, facts, time.Now().UTC().Format(time.RFC3339), label)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ApplyMachineObservations updates a complete observation batch atomically.
+// Machines not present in the batch become unknown rather than retaining stale reachability.
+func (d *DB) ApplyMachineObservations(observations map[string]string) error {
+	tx, e := d.conn.Begin()
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, e = tx.Exec(`UPDATE machines SET status='unknown',updated_at=?`, now); e != nil {
+		return e
+	}
+	for label, facts := range observations {
+		result, e := tx.Exec(`UPDATE machines SET facts=?,status='reachable',last_seen=?,updated_at=? WHERE label=?`, facts, now, now, label)
+		if e != nil {
+			return e
+		}
+		n, e := result.RowsAffected()
+		if e != nil {
+			return e
+		}
+		if n != 1 {
+			return fmt.Errorf("unknown machine %q", label)
+		}
+	}
+	return tx.Commit()
+}
+func (d *DB) MarkMachineObservationsUnknown() error {
+	_, e := d.conn.Exec(`UPDATE machines SET status='unknown',updated_at=?`, time.Now().UTC().Format(time.RFC3339))
+	return e
+}
+func (d *DB) SetMachineRoles(label string, roles []string) error {
+	result, e := d.conn.Exec(`UPDATE machines SET roles=?,updated_at=? WHERE label=?`, strings.Join(roles, ","), time.Now().UTC().Format(time.RFC3339), label)
+	if e != nil {
+		return e
+	}
+	n, e := result.RowsAffected()
+	if e != nil {
+		return e
+	}
+	if n != 1 {
+		return sql.ErrNoRows
+	}
+	return nil
 }

@@ -1,0 +1,62 @@
+---
+- name: Export sanitized machine observations for selfhost inventory
+  hosts: masters:workers
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_observe]
+  vars:
+    observation_dir: "{{ selfhost_observation_dir | default(lookup('env', 'HOME') ~ '/.selfhosted/observations') }}"
+  tasks:
+    - name: Require safe inventory identifiers
+      ansible.builtin.assert:
+        that:
+          - inventory_hostname is match('^[a-zA-Z0-9][a-zA-Z0-9._-]*$')
+          - selfhost_node_name | default(inventory_hostname) is match('^[a-z0-9][a-z0-9.-]*$')
+    - name: Gather host capacity
+      ansible.builtin.setup:
+        gather_subset: ["!all", "!min", hardware, date_time]
+        filter: ["ansible_architecture", "ansible_processor_vcpus", "ansible_memtotal_mb", "ansible_mounts", "ansible_date_time"]
+      ignore_unreachable: true
+    - name: Create a private directory on the controller
+      ansible.builtin.file:
+        path: "{{ observation_dir }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      run_once: true
+    - name: Obtain node allocatable resources with read-only credentials
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - "{{ selfhost_observer_kubeconfig }}"
+          - --context
+          - "{{ selfhost_observer_context }}"
+          - get
+          - node
+          - "{{ selfhost_node_name | default(inventory_hostname) }}"
+          - -o
+          - json
+      delegate_to: localhost
+      register: observed_node
+      changed_when: false
+      check_mode: false
+      no_log: true
+      when:
+        - selfhost_observer_kubeconfig is defined
+        - selfhost_observer_context is defined
+        - ansible_facts.architecture is defined
+        - ansible_facts.processor_vcpus is defined
+        - ansible_facts.memtotal_mb is defined
+    - name: Export only physical facts and approved scheduler attributes
+      ansible.builtin.template:
+        src: templates/observation.json.j2
+        dest: "{{ observation_dir }}/{{ inventory_hostname }}.json"
+        mode: "0600"
+      delegate_to: localhost
+      no_log: true
+      when:
+        - ansible_facts.architecture is defined
+        - ansible_facts.processor_vcpus is defined
+        - ansible_facts.memtotal_mb is defined
+        - ansible_facts.date_time is defined
