@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 )
 
@@ -17,8 +18,15 @@ func FetchSignedIndex(ctx context.Context, root string, s Source, digest, image,
 	if err := Validate(s); err != nil {
 		return Index{}, err
 	}
-	if s.Type != "oci" || s.CredentialsRef != "" {
-		return Index{}, fmt.Errorf("signed index fetch currently requires a public OCI source")
+	if s.Type != "oci" {
+		return Index{}, fmt.Errorf("signed index fetch requires an OCI source")
+	}
+	credential := ""
+	if s.CredentialsRef != "" {
+		if !regexp.MustCompile(`^vault://[a-zA-Z0-9/_-]+$`).MatchString(s.CredentialsRef) {
+			return Index{}, fmt.Errorf("invalid source credentials reference")
+		}
+		credential = fmt.Sprintf("%x", sha256.Sum256([]byte(s.CredentialsRef)))
 	}
 	if !ociDigest.MatchString(digest) || !pinnedImage.MatchString(image) {
 		return Index{}, fmt.Errorf("signed index and sandbox require pinned digests")
@@ -59,7 +67,7 @@ func FetchSignedIndex(ctx context.Context, root string, s Source, digest, image,
 		return Index{}, err
 	}
 	verify := func(ref string, pull bool) error {
-		vars := map[string]any{"selfhost_verify_image": image, "selfhost_verify_ref": ref, "selfhost_verify_key": key, "selfhost_verify_output": output, "selfhost_verify_pull": pull}
+		vars := map[string]any{"selfhost_verify_image": image, "selfhost_verify_ref": ref, "selfhost_verify_key": key, "selfhost_verify_output": output, "selfhost_verify_pull": pull, "selfhost_verify_credential": credential, "selfhost_verify_location": s.Location}
 		data, err := json.Marshal(vars)
 		if err != nil {
 			return err
@@ -101,6 +109,6 @@ func FetchSignedIndex(ctx context.Context, root string, s Source, digest, image,
 	}
 	chartSource := s
 	chartSource.Location = "oci://" + chartRef
-	expected := &signedExpectation{entry.Package, entry.Version, digest, fmt.Sprintf("%x", sha256.Sum256(keyBytes))}
+	expected := &signedExpectation{name: entry.Package, version: entry.Version, indexDigest: digest, keyDigest: fmt.Sprintf("%x", sha256.Sum256(keyBytes)), source: s}
 	return fetch(ctx, root, chartSource, entry.Digest, "", image, "", approve, expected)
 }

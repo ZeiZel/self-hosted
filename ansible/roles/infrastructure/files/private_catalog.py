@@ -16,11 +16,15 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def main(kind, url, version, chart, image):
+def main(kind, url, version, chart, image, policy_url):
     os.umask(0o077)
     policy = json.loads(Path("/run/source.json").read_text())
-    if (kind, url, image) != (policy["type"], policy["location"], policy["image"]):
+    if (kind, policy_url, image) != (policy["type"], policy["location"], policy["image"]):
         raise ValueError("Source binding mismatch")
+    if url != policy_url:
+        prefix = policy_url.removesuffix('/selfhost-index') + '/'
+        if kind != 'oci' or not policy_url.endswith('/selfhost-index') or not url.startswith(prefix) or not re.fullmatch('[a-z0-9][-a-z0-9]*', url[len(prefix):]):
+            raise ValueError("Chart is outside the configured index repository")
     user, password = policy["username"], policy["password"]
     parsed = urllib.parse.urlsplit(url)
     if not user or not password or any(ch.isspace() for ch in user + password):

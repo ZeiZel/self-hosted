@@ -11,6 +11,7 @@
           - selfhost_verify_ref is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
           - selfhost_verify_key is match('^/[^,\n]+$')
           - selfhost_verify_output is match('^/[^,\n]+$')
+          - selfhost_verify_credential | default('') == '' or selfhost_verify_credential is match('^[a-f0-9]{64}$')
       no_log: true
     - name: Verify artifact signature using the configured public key
       ansible.builtin.command:
@@ -19,6 +20,7 @@
       poll: 2
       no_log: true
       changed_when: false
+      when: selfhost_verify_credential | default('') == ''
     - name: Fetch verified index payload
       ansible.builtin.command:
         argv:
@@ -56,4 +58,12 @@
       poll: 2
       no_log: true
       changed_when: false
-      when: selfhost_verify_pull | bool
+      when: selfhost_verify_pull | bool and selfhost_verify_credential | default('') == ''
+    - name: Verify and optionally export private OCI artifact
+      ansible.builtin.command:
+        argv: [docker, run, --rm, --pull=never, --read-only, --cap-drop=ALL, --security-opt=no-new-privileges, '--memory=256m', '--cpus=1', '--pids-limit=64', '--user=65534:65534', '--tmpfs=/tmp:rw,noexec,nosuid,size=32m', '--tmpfs=/work:rw,noexec,nosuid,size=2m,uid=65534,gid=65534,mode=0700', '--mount=type=bind,source={{ selfhost_verify_key }},target=/trust/key.pub,readonly', '--mount=type=bind,source={{ selfhost_verify_output }},target=/output', '--mount=type=bind,source=/run/vault-agent/catalog/{{ selfhost_verify_credential }}.json,target=/run/source.json,readonly', '--mount=type=bind,source={{ playbook_dir }}/roles/infrastructure/files/private_oci_verify.py,target=/private_oci_verify.py,readonly', '--entrypoint=python3', '{{ selfhost_verify_image }}', -I, /private_oci_verify.py, '{{ selfhost_verify_location }}', '{{ selfhost_verify_ref }}', '{{ selfhost_verify_image }}', "{{ (selfhost_verify_pull | bool) | ternary('true', 'false') }}"]
+      async: 180
+      poll: 2
+      no_log: true
+      changed_when: false
+      when: selfhost_verify_credential | default('') != ''
