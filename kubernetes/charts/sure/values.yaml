@@ -25,6 +25,10 @@
           args: ['export POSTGRES_PASSWORD="$(cat /vault/secrets/postgres_password)" SECRET_KEY_BASE="$(cat /vault/secrets/secret_key_base)" REDIS_URL="$(cat /vault/secrets/redis_url)" OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_client_secret)"; exec /rails/bin/docker-entrypoint ./bin/rails server -b 0.0.0.0']
           env: &sureEnv
             - {name: SELF_HOSTED, value: "true"}
+            - {name: AUTH_LOCAL_LOGIN_ENABLED, value: "false"}
+            - {name: AUTH_PASSKEY_LOGIN_ENABLED, value: "false"}
+            - {name: AUTH_JIT_MODE, value: link_only}
+            - {name: ONBOARDING_STATE, value: invite_only}
             - {name: RAILS_ENV, value: production}
             - {name: DB_HOST, value: postgresql.db.svc.cluster.local}
             - {name: DB_PORT, value: "5432"}
@@ -69,7 +73,7 @@
         ports: [{protocol: TCP, port: 5432}]
       - to:
           - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
-            podSelector: {matchLabels: {app.kubernetes.io/name: redis}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: valkey}}
         ports: [{protocol: TCP, port: 6379}]
       - to:
           - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
