@@ -53,6 +53,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional Istio ambient mesh
+  ansible.builtin.include_tasks: istio.yml
+  when: istio_enabled | bool
+  tags: [infrastructure, istio]
+
 - name: Include optional S3 provider
   ansible.builtin.include_tasks: s3_provider.yml
   when: s3_provider_enabled | bool

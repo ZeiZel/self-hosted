@@ -1,10 +1,15 @@
 {{- $top := . }}
 {{/* Raw escape hatch: each item is a full manifest (string or object), tpl-rendered. */}}
 {{- range $m := .Values.extraManifests }}
----
+{{- $rendered := "" }}
 {{- if typeIs "string" $m }}
-{{ tpl $m $top }}
+{{- $rendered = tpl $m $top }}
 {{- else }}
-{{ tpl (toYaml $m) $top }}
+{{- $rendered = tpl (toYaml $m) $top }}
 {{- end }}
+{{- if $top.Values.kubernetesDiscoveryOnly }}
+{{- $rendered = regexReplaceAll `(?m)^[ \t]*consul\.hashicorp\.com/[^:\n]+:[^\n]*\n` $rendered "" }}
+{{- end }}
+---
+{{ $rendered }}
 {{- end }}

@@ -1,0 +1,48 @@
+repositories:
+  - name: istio
+    url: https://istio-release.storage.googleapis.com/charts
+  - name: kiali
+    url: https://kiali.org/helm-charts
+releases:
+  - name: istio-base
+    namespace: istio-system
+    createNamespace: true
+    chart: istio/base
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+  - name: istiod
+    namespace: istio-system
+    chart: istio/istiod
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istio-base]
+    values:
+      - profile: ambient
+  - name: istio-cni
+    namespace: istio-system
+    chart: istio/cni
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istiod]
+    values:
+      - profile: ambient
+      - {{ requiredEnv "SELFHOST_ISTIO_CNI_VALUES" | quote }}
+  - name: ztunnel
+    namespace: istio-system
+    chart: istio/ztunnel
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istio-cni]
+{{- if eq (env "SELFHOST_KIALI_ENABLED") "true" }}
+  - name: kiali
+    namespace: istio-system
+    chart: kiali/kiali-server
+    version: {{ requiredEnv "SELFHOST_KIALI_VERSION" | quote }}
+    needs: [istio-system/istiod]
+    values:
+      - {{ requiredEnv "SELFHOST_KIALI_VALUES" | quote }}
+{{- end }}
+
+{{- if env "SELFHOST_ISTIO_POLICY_VALUES" }}
+  - name: selfhost-ambient-policies
+    namespace: istio-system
+    chart: ./ambient-policies
+    needs: [istio-system/ztunnel]
+    values: [{{ env "SELFHOST_ISTIO_POLICY_VALUES" | quote }}]
+{{- end }}

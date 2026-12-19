@@ -1,0 +1,59 @@
+﻿---
+- name: Validate namespace enrollment request
+  ansible.builtin.assert:
+    that:
+      - istio_namespace_mode in ['ambient', 'disabled']
+      - istio_namespace_enrollment_reviewed | bool
+      - istio_namespace_names | length > 0
+      - istio_namespace_names | intersect(['default', 'kube-system', 'kube-public', 'kube-node-lease', 'istio-system']) | length == 0
+      - istio_namespace_names | select('match', '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$') | list | length == istio_namespace_names | length
+    fail_msg: "Select reviewed application namespaces and ambient or disabled mode."
+
+- name: Inspect ambient dataplane readiness
+  ansible.builtin.command:
+    argv: [kubectl, rollout, status, daemonset/ztunnel, -n, istio-system, --timeout=120s]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  when: istio_namespace_mode == 'ambient'
+  check_mode: false
+  changed_when: false
+
+- name: Inspect namespace mesh labels
+  ansible.builtin.command:
+    argv: [kubectl, get, namespace, "{{ item }}", -o, json]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  loop: "{{ istio_namespace_names }}"
+  register: istio_namespace_state
+  check_mode: false
+  changed_when: false
+
+- name: Reject conflicting namespace injection
+  ansible.builtin.assert:
+    that:
+      - (item.stdout | from_json).metadata.labels.get('istio-injection', 'disabled') != 'enabled'
+      - (item.stdout | from_json).metadata.labels.get('istio.io/dataplane-mode', '') in ['', 'ambient']
+    fail_msg: "Namespace {{ item.item }} already has conflicting mesh configuration."
+  loop: "{{ istio_namespace_state.results }}"
+
+- name: Enroll reviewed namespaces in ambient mode
+  ansible.builtin.command:
+    argv: [kubectl, label, namespace, "{{ item.item }}", istio.io/dataplane-mode=ambient, --overwrite]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  loop: "{{ istio_namespace_state.results }}"
+  when:
+    - istio_namespace_mode == 'ambient'
+    - (item.stdout | from_json).metadata.labels.get('istio.io/dataplane-mode', '') != 'ambient'
+  changed_when: true
+
+- name: Remove ambient enrollment from reviewed namespaces
+  ansible.builtin.command:
+    argv: [kubectl, label, namespace, "{{ item.item }}", istio.io/dataplane-mode-]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  loop: "{{ istio_namespace_state.results }}"
+  when:
+    - istio_namespace_mode == 'disabled'
+    - (item.stdout | from_json).metadata.labels.get('istio.io/dataplane-mode', '') == 'ambient'
+  changed_when: true

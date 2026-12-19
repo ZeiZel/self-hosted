@@ -115,3 +115,8 @@ s3_provider_enabled: false
 s3_provider_mode: external
 s3_provider_chart_version: ""
 s3_provider_values_file: ""
+
+istio_enabled: false
+istio_chart_version: ""
+istio_cni_values_file: ""
+istio_cni_compatibility_reviewed: false

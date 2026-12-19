@@ -74,8 +74,9 @@ memoryHighWatermark:
   value: 0.4
 
 # Consul integration
+{{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
 consul:
-  enabled: true
+  enabled: {{ not ($discovery.kubernetesOnly | default false) }}
   host: "consul.service.svc.cluster.local"
   port: 8500
   datacenter: dc1
