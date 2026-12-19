@@ -19,6 +19,12 @@ func nativeSettings(root, id string) (*Package, error) {
 		return nil, err
 	}
 	entry, ok := c.Legacy[id]
+	if ok && entry.Repo == "bitnami" {
+		switch id {
+		case "postgres", "mysql", "valkey", "mongodb", "clickhouse", "rabbitmq", "minio":
+			return &Package{Schema: Schema{"type": "object", "properties": map[string]any{}}, Bindings: map[string]string{}, Native: true}, nil
+		}
+	}
 	if !ok || entry.Repo != "charts" || filepath.Base(entry.Chart) != entry.Chart || strings.HasPrefix(entry.Chart, ".") {
 		return nil, fmt.Errorf("%s has no local settings descriptor", id)
 	}
@@ -133,6 +139,7 @@ func mergeLegacySettings(root, id string, schema Schema, bindings map[string]str
 	return native, nil
 }
 
+var providerResource = regexp.MustCompile(`^/(primary/)?resources/(requests|limits)/(cpu|memory)$`)
 var nativeTarget = regexp.MustCompile(`^/chart-base/selfhostOverrides/[a-z0-9-]+/(replicas|containers/[a-z0-9-]+/resources/(requests|limits)/(cpu|memory))$`)
 var envTarget = regexp.MustCompile(`^/chart-base/containerEnvOverrides/[a-z0-9-]+/[A-Za-z_][A-Za-z0-9_]*$`)
 var sensitiveEnv = regexp.MustCompile(`(?i)(password|passwd|secret|token|credential|private.?key|api.?key)`)
@@ -141,7 +148,7 @@ var vaultPath = regexp.MustCompile(`^secret/data/[a-zA-Z0-9_/-]+$`)
 var dbUser = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 func validNativeTarget(target string, value any) bool {
-	if nativeTarget.MatchString(target) {
+	if nativeTarget.MatchString(target) || providerResource.MatchString(target) {
 		return true
 	}
 	if envTarget.MatchString(target) {

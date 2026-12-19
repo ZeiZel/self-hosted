@@ -27,6 +27,59 @@
         "replacement requires an explicit data and credential cutover"
       ],
       "replacement": "redis"
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cpuRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "cpuLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "memoryRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          },
+          "memoryLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "cpuRequest": {
+        "target": "/primary/resources/requests/cpu"
+      },
+      "cpuLimit": {
+        "target": "/primary/resources/limits/cpu"
+      },
+      "memoryRequest": {
+        "target": "/primary/resources/requests/memory"
+      },
+      "memoryLimit": {
+        "target": "/primary/resources/limits/memory"
+      }
     }
   }
 }
