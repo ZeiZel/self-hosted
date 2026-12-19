@@ -1,0 +1,9 @@
+apiVersion: v2
+name: defectdojo
+type: application
+version: 1.0.0
+description: DefectDojo web and background workers
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base
