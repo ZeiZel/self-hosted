@@ -1,7 +1,10 @@
 // Package identity describes application sign-in capabilities and policy.
 package identity
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+)
 
 type Method string
 
@@ -24,13 +27,16 @@ func (s Subject) Validate() error {
 }
 
 type Integration struct {
-	Application, Edition, Route           string
-	Method                                Method
-	NativeSSO, Provisioning, GroupMapping bool
-	SecondarySignIn                       bool
-	RevocationMethods                     []string
+	Application, Edition, Route, IdentityMiddleware string
+	Method                                          Method
+	NativeSSO, Provisioning, GroupMapping           bool
+	SecondarySignIn                                 bool
+	RevocationMethods                               []string
 }
-type Exception struct{ Application, Route, Reason, ApprovedBy string }
+type Exception struct {
+	Application, Route, Reason, ApprovedBy string
+	ExpiresAt                              time.Time
+}
 
 // CheckMaximumSecurity rejects secondary sign-in unless a scoped exception is approved.
 func CheckMaximumSecurity(i Integration, exceptions []Exception) error {
@@ -46,7 +52,7 @@ func CheckMaximumSecurity(i Integration, exceptions []Exception) error {
 		return nil
 	}
 	for _, e := range exceptions {
-		if e.Application == i.Application && e.Route == i.Route && e.Reason != "" && e.ApprovedBy != "" {
+		if e.Application == i.Application && e.Route == i.Route && e.Reason != "" && e.ApprovedBy != "" && time.Now().Before(e.ExpiresAt) {
 			return nil
 		}
 	}

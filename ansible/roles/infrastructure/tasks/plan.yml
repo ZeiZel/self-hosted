@@ -6,6 +6,8 @@
     SELFHOST_CATALOG_ENABLED: "{{ catalog_adapter_enabled | bool | ternary('true', 'false') }}"
     SELFHOST_DATABASE_BINDINGS: "{{ selfhost_database_bindings | default('/run/vault-agent/database-bindings.json') }}"
     SELFHOST_SECURITY_GATE: "{{ security_gate_enabled | bool | ternary('true', 'false') }}"
+    SELFHOST_MAXIMUM: "{{ (security_profile_enabled | bool and security_profile == 'maximum') | ternary('true','false') }}"
+    SELFHOST_IDENTITY_POLICY: "{{ selfhost_identity_policy_file | default('') }}"
     SELFHOST_SIGNING_IDENTITY: "{{ security_gate_identity }}"
     SELFHOST_SIGNING_ISSUER: "{{ security_gate_issuer }}"
   check_mode: false

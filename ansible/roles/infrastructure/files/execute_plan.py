@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 from chart_review import verify_chart_review
 import consumer_databases
+import identity_gate
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -152,12 +153,17 @@ def main():
         issuer = env.get("SELFHOST_SIGNING_ISSUER", "")
         if not identity or not issuer or not Path("/dev/shm").is_dir():
             raise ValueError("The delivery gate requires a signing identity, issuer, and private memory-backed storage")
+        maximum = env.get("SELFHOST_MAXIMUM") == "true"
+        policies = identity_gate.decisions(env.get("SELFHOST_IDENTITY_POLICY", "")) if maximum else {}
         manifests = []
         for name, namespace, _, flags, _ in ordered:
             base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
             rendered = command(base + ["template"] + flags, root, env)
             try:
-                manifests.extend(item for item in yaml.safe_load_all(rendered) if item is not None)
+                objects = [item for item in yaml.safe_load_all(rendered) if item is not None]
+                if maximum:
+                    identity_gate.require_access(namespace + "/" + name, objects, policies)
+                manifests.extend(objects)
             except yaml.YAMLError:
                 raise ValueError("Rendered manifests could not be parsed") from None
         fd, manifest_path = tempfile.mkstemp(prefix="selfhost-gate-", suffix=".json", dir="/dev/shm")
