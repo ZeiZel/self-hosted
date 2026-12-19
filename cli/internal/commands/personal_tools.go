@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	"github.com/ZeiZel/self-hosted/cli/internal/integrations/personal"
 	"github.com/spf13/cobra"
 )
@@ -37,6 +38,10 @@ func newPersonalToolsCmd(_ *Global) *cobra.Command {
 		if !dir.IsDir() || dir.Mode().Perm()&0077 != 0 {
 			return fmt.Errorf("socket directory must be private")
 		}
+		verifier, err := identityverify.New(cfg.Authentication)
+		if err != nil {
+			return err
+		}
 		handler, err := personal.Open(cfg)
 		if err != nil {
 			return err
@@ -50,7 +55,7 @@ func newPersonalToolsCmd(_ *Global) *cobra.Command {
 		if err = os.Chmod(cfg.Socket, 0600); err != nil {
 			return err
 		}
-		server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+		server := &http.Server{Handler: verifier.Wrap(handler), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 		return server.Serve(listener)
 	}}
 }
