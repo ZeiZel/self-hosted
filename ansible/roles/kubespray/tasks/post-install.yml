@@ -28,6 +28,3 @@
       -p '{"metadata": {"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}'
   changed_when: false
   tags: [kubespray, post-install, storage]
-
-# -----------------------------------------------------------------------------
-# Ingress: Traefik

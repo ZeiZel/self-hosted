@@ -8,18 +8,39 @@
 # had no backing Deployment. That bug is corrected here: january is now a real
 # Deployment. Net kind counts are unchanged (7 Deployments, 5 Services).
 #
-# Config: Revolt.toml lives inline in configMaps[0] with production database
-# FQDNs (db namespace). Domain/secret values are placeholders — override in the
-# release file or via SOPS as needed.
+# Provision the per-component Revolt.toml in KV v2 before enabling a workload.
+# Bucket creation is a separate scoped S3 provisioning operation.
 chart-base:
   workloads:
     # ---- Revolt API server ----
     - name: api
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/api
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/api" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: api
           image: ghcr.io/revoltchat/server:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 14702, protocol: TCP }
@@ -33,16 +54,37 @@ chart-base:
             periodSeconds: 30
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- File server (autumn) ----
     - name: autumn
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/autumn
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/autumn" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: autumn
           image: ghcr.io/revoltchat/autumn:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 14704, protocol: TCP }
@@ -56,16 +98,37 @@ chart-base:
             periodSeconds: 30
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- Events service (bonfire) ----
     - name: bonfire
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/bonfire
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/bonfire" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: bonfire
           image: ghcr.io/revoltchat/bonfire:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 14703, protocol: TCP }
@@ -81,16 +144,37 @@ chart-base:
             periodSeconds: 30
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- Metadata / image proxy (january) ----
     - name: january
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/january
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/january" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: january
           image: ghcr.io/revoltchat/january:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 14705, protocol: TCP }
@@ -104,8 +188,7 @@ chart-base:
             periodSeconds: 30
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- Web client ----
     - name: web
@@ -114,6 +197,9 @@ chart-base:
       containers:
         - name: web
           image: ghcr.io/revoltchat/client:1.0.1
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: Always
           ports:
             - { name: http, containerPort: 5000, protocol: TCP }
@@ -128,68 +214,79 @@ chart-base:
             tcpSocket: { port: 5000 }
             initialDelaySeconds: 60
             periodSeconds: 30
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- Regular task daemon (crond) ----
     - name: crond
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/crond
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/crond" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: crond
           image: ghcr.io/revoltchat/crond:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           ports:
             - { name: http, containerPort: 8000, protocol: TCP }
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
+
 
     # ---- Push notification daemon (pushd) ----
     - name: pushd
       kind: Deployment
       replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-init-first: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/error-on-missing-key: "true"
+        vault.hashicorp.com/role: stoat
+        vault.hashicorp.com/agent-inject-secret-config: secret/data/stoat/pushd
+        vault.hashicorp.com/agent-inject-template-config: '{{ with secret "secret/data/stoat/pushd" }}{{ .Data.data.toml }}{{ end }}'
+      initContainers:
+        - name: stage-config
+          image: busybox:1.37.0
+          command: [/bin/sh, -ec]
+          args: ['umask 077; test -s /vault/secrets/config; cp /vault/secrets/config /config/Revolt.toml']
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          volumeMounts: [{name: config, mountPath: /config}]
+      volumes:
+        - {name: config, emptyDir: {medium: Memory, sizeLimit: 2Mi}}
       containers:
         - name: pushd
           image: ghcr.io/revoltchat/pushd:20250930-2
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
           imagePullPolicy: IfNotPresent
           env:
             - { name: RUST_BACKTRACE, value: "full" }
           volumeMounts:
             - { name: config, subPath: Revolt.toml, mountPath: /Revolt.toml }
-      volumes:
-        - { name: config, configMap: { name: stoat-config } }
 
-    # ---- MinIO bucket bootstrap (Job) ----
-    - name: create-buckets
-      kind: Job
-      restartPolicy: Never
-      containers:
-        - name: create-buckets
-          image: docker.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
-          imagePullPolicy: IfNotPresent
-          securityContext:
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
-            capabilities:
-              drop: [ALL]
-          env:
-            - { name: HOME, value: "/tmp" }
-          command: [/bin/sh, -c]
-          args:
-            - |
-              echo http://minio.db.svc.cluster.local:9000
-              while ! /usr/bin/mc ready minio; do
-                /usr/bin/mc alias set minio http://minio.db.svc.cluster.local:9000 minioautumn minioautumn
-                echo 'Waiting minio...' && sleep 1
-              done
-              /usr/bin/mc mb minio/revolt-uploads
-              exit 0
-          volumeMounts:
-            - { name: tmp, mountPath: /tmp }
-      volumes:
-        - { name: tmp, emptyDir: {} }
 
   services:
     - name: api
@@ -233,49 +330,6 @@ chart-base:
       ports:
         - { name: http, port: 5000, targetPort: http, protocol: TCP }
 
-  configMaps:
-    - name: config
-      data:
-        Revolt.toml: |
-          production = false
-
-          [database]
-          mongodb = "mongodb://mongodb-0.mongodb-headless.db.svc.cluster.local:27017"
-          redis = "redis://valkey-primary.db.svc.cluster.local:6379"
-
-          [rabbit]
-          host = "rabbitmq.db.svc.cluster.local"
-          port = 5672
-          username = "rabbituser"
-          password = "rabbitpass"
-
-          [hosts]
-          app = "https://revolt.localhost"
-          api = "https://revolt.localhost/api"
-          events = "wss://revolt.localhost/ws"
-          autumn = "https://revolt.localhost/autumn"
-          january = "https://revolt.localhost/january"
-
-          [pushd.vapid]
-          private_key = ""
-          public_key = ""
-
-          [files]
-          encryption_key = ""
-
-          [files.s3]
-          # S3 protocol endpoint
-          endpoint = "http://minio.db.svc.cluster.local:9000"
-          # Whether to use path-style buckets (generally true, except for MinIO)
-          path_style_buckets = false
-          # S3 region name
-          region = "minio"
-          # S3 protocol key ID
-          access_key_id = "minioautumn"
-          # S3 protocol access key
-          secret_access_key = "minioautumn"
-          default_bucket = "revolt-uploads"
-
   serviceAccount:
     create: true
     automount: true
@@ -307,23 +361,12 @@ chart-base:
             podSelector: {matchLabels: {app.kubernetes.io/name: rabbitmq}}
         ports: [{protocol: TCP, port: 5672}]
     extraEgress:
-      # External HTTP/HTTPS
       - to:
-          - namespaceSelector: {}
-        ports:
-          - { protocol: TCP, port: 443 }
-          - { protocol: TCP, port: 80 }
-      # Consul / Vault / Authentik in the service namespace
-      - to:
-          - namespaceSelector:
-              matchLabels:
-                name: service
-        ports:
-          - { protocol: TCP, port: 8500 }
-          - { protocol: TCP, port: 8600 }
-          - { protocol: TCP, port: 8200 }
-          - { protocol: TCP, port: 9000 }
-          - { protocol: TCP, port: 9443 }
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: secrets}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
+        ports: [{protocol: TCP, port: 8200}]
 
   serviceMonitor:
     enabled: true
