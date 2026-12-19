@@ -62,5 +62,6 @@ func newAppsCmd() *cobra.Command {
 	migrate.Flags().StringVar(&target, "to", "", "Target manifest version")
 	_ = migrate.MarkFlagRequired("to")
 	cmd.AddCommand(list, migrate)
+	cmd.AddCommand(chartInspectionCommands()...)
 	return cmd
 }
