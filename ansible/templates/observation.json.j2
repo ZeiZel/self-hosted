@@ -1,0 +1,35 @@
+{% set node = (observed_node.stdout | from_json) if observed_node.stdout is defined else {} %}
+{% set alloc = node.get('status', {}).get('allocatable', {}) %}
+{% set labels = node.get('metadata', {}).get('labels', {}) %}
+{% set cpu = alloc.get('cpu', '') %}
+{% set memory = alloc.get('memory', '') %}
+{% set factors = {'Ki': 1024, 'Mi': 1048576, 'Gi': 1073741824, 'Ti': 1099511627776} %}
+{
+  "architecture": {{ ansible_facts.architecture | to_json }},
+  "cpuCores": {{ ansible_facts.processor_vcpus | int }},
+  "memoryBytes": {{ ansible_facts.memtotal_mb | int * 1048576 }},
+  "observedAt": {{ ansible_facts.date_time.iso8601 | to_json }},
+{% if cpu is match('^[0-9]+m?$') %}
+  "allocatableMilliCPU": {{ (cpu[:-1] | int) if cpu.endswith('m') else (cpu | int * 1000) }},
+{% endif %}
+{% if memory is match('^[0-9]+(Ki|Mi|Gi|Ti)$') %}
+  "allocatableMemoryBytes": {{ (memory[:-2] | int) * factors[memory[-2:]] }},
+{% elif memory is match('^[0-9]+$') %}
+  "allocatableMemoryBytes": {{ memory | int }},
+{% endif %}
+  "labels": {
+{% for name in ['selfhost.io/pool', 'kubernetes.io/arch', 'topology.kubernetes.io/zone', 'node.kubernetes.io/instance-type'] if name in labels %}
+    {{ name | to_json }}: {{ labels[name] | to_json }}{{ ',' if not loop.last else '' }}
+{% endfor %}
+  },
+  "taints": [
+{% for t in node.get('spec', {}).get('taints', []) %}
+    {{ (t.key ~ '=' ~ t.get('value','') ~ ':' ~ t.effect) | to_json }}{{ ',' if not loop.last else '' }}
+{% endfor %}
+  ],
+  "disks": [
+{% for disk in ansible_facts.mounts if disk.fstype in ['xfs', 'ext4', 'btrfs', 'zfs'] %}
+    {"mount": {{ disk.mount | to_json }}, "sizeBytes": {{ disk.size_total | int }}, "availableBytes": {{ disk.size_available | int }}}{{ ',' if not loop.last else '' }}
+{% endfor %}
+  ]
+}

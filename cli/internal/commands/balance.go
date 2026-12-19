@@ -2,6 +2,8 @@ package commands
 
 import (
 	"fmt"
+	"github.com/ZeiZel/self-hosted/cli/internal/inventory"
+	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/balance"
 	"github.com/ZeiZel/self-hosted/cli/internal/ui"
@@ -10,7 +12,7 @@ import (
 )
 
 // buildNodes constructs balance.NodeState from the machine inventory.
-// Facts aren't stored, so default to 4 cores / 8Gi (parity with the Node CLI).
+// Only fresh, reachable local allocatable observations contribute capacity.
 func buildNodes() ([]balance.NodeState, error) {
 	d, err := openDB()
 	if err != nil {
@@ -23,13 +25,17 @@ func buildNodes() ([]balance.NodeState, error) {
 	}
 	var nodes []balance.NodeState
 	for _, m := range machines {
-		if m.Status == "unreachable" {
+		if m.Status != "reachable" || m.Facts == "" {
 			continue
 		}
-		nodes = append(nodes, balance.NodeState{
-			Label: m.Label, IP: m.IP, Roles: m.Roles,
-			TotalCPU: 4 * 1000, TotalMemory: 8 << 30,
-		})
+		facts, err := inventory.Parse([]byte(m.Facts))
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", m.Label, err)
+		}
+		if facts.External || facts.Stale(time.Now()) || facts.AllocatableMilliCPU == nil || facts.AllocatableMemoryBytes == nil {
+			continue
+		}
+		nodes = append(nodes, balance.NodeState{Label: m.Label, IP: m.IP, Roles: m.Roles, TotalCPU: int(*facts.AllocatableMilliCPU), TotalMemory: *facts.AllocatableMemoryBytes})
 	}
 	return nodes, nil
 }

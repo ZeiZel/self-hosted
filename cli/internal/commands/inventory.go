@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/db"
+	"github.com/ZeiZel/self-hosted/cli/internal/inventory"
 	"github.com/ZeiZel/self-hosted/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -22,6 +23,7 @@ func newInventoryCmd(g *Global) *cobra.Command {
 		invValidateCmd(),
 		invTestCmd(),
 		invGenerateCmd(),
+		inventoryObservationCmd(),
 	)
 	return cmd
 }
@@ -93,7 +95,26 @@ func invListCmd() *cobra.Command {
 				return err
 			}
 			if asJSON {
-				return printJSON(machines)
+				output := []map[string]any{}
+				for _, m := range machines {
+					status := "missing"
+					var facts any
+					if m.Facts != "" {
+						f, e := inventory.Parse([]byte(m.Facts))
+						if e == nil {
+							facts = f
+							status = "fresh"
+							if f.Stale(time.Now()) {
+								status = "stale"
+							}
+						} else {
+							status = "invalid"
+						}
+					}
+					m.Facts = ""
+					output = append(output, map[string]any{"machine": m, "facts": facts, "observation": status})
+				}
+				return printJSON(output)
 			}
 			if len(machines) == 0 {
 				ui.Info("no machines in inventory — add one with 'selfhost inventory add'")
@@ -101,11 +122,21 @@ func invListCmd() *cobra.Command {
 			}
 			rows := make([][]string, 0, len(machines))
 			for _, m := range machines {
-				rows = append(rows, []string{m.Label, m.IP, strings.Join(m.Roles, ","),
-					fmt.Sprintf("%s@%s:%d", m.SSHUser, m.SSHHost, m.SSHPort), m.Status})
+				observation := "missing"
+				if m.Facts != "" {
+					f, e := inventory.Parse([]byte(m.Facts))
+					if e != nil {
+						observation = "invalid"
+					} else if f.Stale(time.Now()) {
+						observation = "stale"
+					} else {
+						observation = "fresh"
+					}
+				}
+				rows = append(rows, []string{m.Label, m.IP, strings.Join(m.Roles, ","), fmt.Sprintf("%s@%s:%d", m.SSHUser, m.SSHHost, m.SSHPort), m.Status, observation})
 			}
 			ui.Header("Inventory")
-			fmt.Println(ui.Table([]string{"Label", "IP", "Roles", "SSH", "Status"}, rows))
+			fmt.Println(ui.Table([]string{"Label", "IP", "Roles", "SSH", "Status", "Observation"}, rows))
 			return nil
 		},
 	}
