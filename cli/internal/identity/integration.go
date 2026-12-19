@@ -1,0 +1,54 @@
+// Package identity describes application sign-in capabilities and policy.
+package identity
+
+import "fmt"
+
+type Method string
+
+const (
+	OIDC           Method = "oidc"
+	SAML           Method = "saml"
+	LDAP           Method = "ldap"
+	TrustedHeaders Method = "trusted_headers"
+	ForwardAuth    Method = "forward_auth"
+	Local          Method = "local"
+)
+
+type Subject struct{ Issuer, Subject string }
+
+func (s Subject) Validate() error {
+	if s.Issuer == "" || s.Subject == "" {
+		return fmt.Errorf("issuer and subject are required")
+	}
+	return nil
+}
+
+type Integration struct {
+	Application, Edition, Route           string
+	Method                                Method
+	NativeSSO, Provisioning, GroupMapping bool
+	SecondarySignIn                       bool
+	RevocationMethods                     []string
+}
+type Exception struct{ Application, Route, Reason, ApprovedBy string }
+
+// CheckMaximumSecurity rejects secondary sign-in unless a scoped exception is approved.
+func CheckMaximumSecurity(i Integration, exceptions []Exception) error {
+	if i.Application == "" || i.Route == "" || i.Method == "" {
+		return fmt.Errorf("application, route and sign-in method are required")
+	}
+	switch i.Method {
+	case OIDC, SAML, LDAP, TrustedHeaders, ForwardAuth, Local:
+	default:
+		return fmt.Errorf("unsupported sign-in method %q", i.Method)
+	}
+	if !i.SecondarySignIn && i.Method != Local {
+		return nil
+	}
+	for _, e := range exceptions {
+		if e.Application == i.Application && e.Route == i.Route && e.Reason != "" && e.ApprovedBy != "" {
+			return nil
+		}
+	}
+	return fmt.Errorf("application %s route %s requires an approved secondary sign-in exception", i.Application, i.Route)
+}

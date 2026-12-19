@@ -1,0 +1,54 @@
+{{- $auth := .Values.routing.identity | default dict }}
+{{- if $auth.enabled }}
+{{- $address := required "routing.identity.address must target the trusted Authentik outpost" $auth.address }}
+{{- if not (hasPrefix "https://" $address) }}{{ fail "Use HTTPS for the identity outpost" }}{{ end }}
+{{- $name := include "chart-base.fullname" . }}
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: {{ $name }}-strip
+spec:
+  headers:
+    customRequestHeaders:
+      X-Authentik-Username: ""
+      X-Authentik-Groups: ""
+      X-Authentik-Email: ""
+      X-Authentik-Name: ""
+      X-Authentik-Uid: ""
+      X-Authentik-Jwt: ""
+      X-Authentik-Issuer: ""
+      X-Authentik-Sub: ""
+      X-Forwarded-User: ""
+      X-Forwarded-Groups: ""
+      Remote-User: ""
+      Remote-Groups: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: {{ $name }}-verify
+spec:
+  forwardAuth:
+    address: {{ $address | quote }}
+    trustForwardHeader: false
+    authRequestHeaders: ["Cookie", "Accept", "User-Agent"]
+    authResponseHeaders:
+      - X-Authentik-Username
+      - X-Authentik-Groups
+      - X-Authentik-Email
+      - X-Authentik-Uid
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  namespace: {{ .Release.Namespace }}
+  name: {{ $name }}-identity
+spec:
+  chain:
+    middlewares:
+      - name: {{ $name }}-strip
+      - name: {{ $name }}-verify
+{{- end }}
