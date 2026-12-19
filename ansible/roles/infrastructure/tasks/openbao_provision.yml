@@ -1,0 +1,21 @@
+﻿---
+- name: Validate OpenBao provisioning inputs
+  ansible.builtin.assert:
+    that:
+      - openbao_address is match('^https://')
+      - openbao_provision_manifest | length > 0
+      - openbao_admin_token | length > 0
+      - openbao_ca_file | length > 0
+    fail_msg: "Provide a TLS endpoint, CA, provision manifest, and administrator token."
+  no_log: true
+
+- name: Provision scoped OpenBao mounts and Kubernetes roles
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/../scripts/openbao/provision.py", "{{ openbao_provision_manifest }}"]
+  environment:
+    BAO_ADDR: "{{ openbao_address }}"
+    BAO_CACERT: "{{ openbao_ca_file }}"
+    BAO_TOKEN: "{{ openbao_admin_token }}"
+  when: not ansible_check_mode
+  no_log: true
+  changed_when: true

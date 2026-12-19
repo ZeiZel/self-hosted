@@ -64,6 +64,7 @@ configMaps: []
 
 # Secrets (stringData/data).
 secrets: []
+legacySecretsAllowed: false
 
 # Standalone PVCs.
 # - name: data
