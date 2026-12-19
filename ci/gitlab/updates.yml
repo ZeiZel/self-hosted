@@ -1,8 +1,8 @@
 selfhost:renovate:
-  stage: .pre
+  stage: test
   image: $SELFHOST_RENOVATE_IMAGE
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_UPDATE_DISCOVERY == "true"'
+    - if: '$SELFHOST_RENOVATE_IMAGE =~ /@sha256:[0-9a-f]{64}$/ && $CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_UPDATE_DISCOVERY == "true"'
   resource_group: selfhost-update-proposals
   variables:
     RENOVATE_PLATFORM: gitlab
@@ -17,10 +17,10 @@ selfhost:renovate:
     - renovate "$CI_PROJECT_PATH"
 
 selfhost:review-update:
-  stage: .pre
+  stage: test
   image: $SELFHOST_UPDATE_REVIEW_IMAGE
   rules:
-    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//'
+    - if: '$SELFHOST_UPDATE_REVIEW_IMAGE =~ /@sha256:[0-9a-f]{64}$/ && $CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//'
   variables:
     GIT_DEPTH: "0"
   script:
