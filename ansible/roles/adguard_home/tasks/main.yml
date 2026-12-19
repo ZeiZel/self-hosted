@@ -176,3 +176,7 @@
     state: started
     daemon_reload: true
   become: true
+
+- name: Configure private administration proxy
+  ansible.builtin.import_tasks: admin_proxy.yml
+  become: true

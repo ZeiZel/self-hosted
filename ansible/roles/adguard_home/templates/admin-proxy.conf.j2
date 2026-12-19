@@ -1,0 +1,70 @@
+﻿user adguard-proxy;
+worker_processes 1;
+pid /run/adguard-admin-proxy/nginx.pid;
+error_log stderr warn;
+events { worker_connections 128; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    access_log off;
+    client_body_temp_path /tmp/adguard-client;
+    proxy_temp_path /tmp/adguard-proxy;
+
+    map $adguard_authenticated_user $adguard_access_backend {
+        default adguard_deny;
+{% for user in adguard_home_admin_proxy_allowed_users %}
+        ~^{{ user | regex_escape }}$ adguard_backend;
+{% endfor %}
+    }
+    upstream adguard_backend { server 127.0.0.1:3000; }
+    upstream adguard_deny { server 127.0.0.1:{{ adguard_home_admin_proxy_deny_port }}; }
+
+    server {
+        listen 127.0.0.1:{{ adguard_home_admin_proxy_deny_port }};
+        server_name _;
+        return 403;
+    }
+    server {
+        listen 127.0.0.1:{{ adguard_home_admin_proxy_port }} ssl;
+        server_name {{ adguard_home_admin_proxy_hostname }};
+        ssl_certificate {{ adguard_home_admin_proxy_tls_certificate }};
+        ssl_certificate_key {{ adguard_home_admin_proxy_tls_key }};
+        ssl_protocols TLSv1.2 TLSv1.3;
+        if ($host != {{ adguard_home_admin_proxy_hostname }}) { return 444; }
+
+        location = /_authentik {
+            internal;
+            proxy_pass https://{{ adguard_home_admin_proxy_authentik_host }}/outpost.goauthentik.io/auth/nginx;
+            proxy_ssl_server_name on;
+            proxy_ssl_verify on;
+            proxy_ssl_trusted_certificate {{ adguard_home_admin_proxy_trusted_ca }};
+            proxy_pass_request_headers off;
+            proxy_pass_request_body off;
+            proxy_set_header Content-Length "";
+            proxy_set_header Host {{ adguard_home_admin_proxy_authentik_host }};
+            proxy_set_header Cookie $http_cookie;
+            proxy_set_header X-Original-URL https://{{ adguard_home_admin_proxy_hostname }}:{{ adguard_home_admin_proxy_port }}$request_uri;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-Forwarded-Host {{ adguard_home_admin_proxy_hostname }}:{{ adguard_home_admin_proxy_port }};
+            proxy_set_header X-Forwarded-Method $request_method;
+            proxy_set_header X-Forwarded-For 127.0.0.1;
+        }
+        location @signin {
+            return 302 https://{{ adguard_home_admin_proxy_authentik_host }}/outpost.goauthentik.io/start?rd={{ ('https://' ~ adguard_home_admin_proxy_hostname ~ ':' ~ adguard_home_admin_proxy_port ~ '/') | urlencode }};
+        }
+        location / {
+            auth_request /_authentik;
+            auth_request_set $adguard_authenticated_user $upstream_http_x_authentik_username;
+            error_page 401 = @signin;
+            proxy_set_header Host {{ adguard_home_admin_proxy_hostname }}:{{ adguard_home_admin_proxy_port }};
+            proxy_set_header X-Real-IP 127.0.0.1;
+            proxy_set_header X-Forwarded-For 127.0.0.1;
+            proxy_set_header X-Forwarded-Proto https;
+            proxy_set_header X-authentik-username "";
+            proxy_set_header X-authentik-groups "";
+            proxy_set_header X-authentik-email "";
+            proxy_set_header X-authentik-uid "";
+            proxy_pass http://$adguard_access_backend;
+        }
+    }
+}
