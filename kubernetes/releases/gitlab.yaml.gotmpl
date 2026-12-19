@@ -4,6 +4,7 @@
 {{- $gitaly := $gitlab.gitaly | default dict -}}
 {{- $shell := $gitlab.shell | default dict -}}
 {{- $runner := $gitlab.runner | default dict -}}
+{{- $proxies := required "Set gitlab.trustedProxies to the Traefik pod CIDRs" $gitlab.trustedProxies -}}
 namespace: code
 
 global:
@@ -47,9 +48,7 @@ global:
   appConfig:
     # Trust proxies for X-Forwarded-* headers (Traefik terminates TLS)
     trustedProxies:
-      - 10.0.0.0/8
-      - 172.16.0.0/12
-      - 192.168.0.0/16
+{{ toYaml $proxies | indent 6 }}
 
     # OIDC/SSO Configuration (Authentik)
     omniauth:
@@ -58,10 +57,10 @@ global:
       syncProfileFromProvider: []
       syncProfileAttributes: ['email']
       allowSingleSignOn: ['openid_connect']
-      blockAutoCreatedUsers: false
+      blockAutoCreatedUsers: true
       autoLinkLdapUser: false
       autoLinkSamlUser: false
-      autoLinkUser: ['openid_connect']
+      autoLinkUser: []
       externalProviders: []
       providers:
         - secret: gitlab-oidc-secret
@@ -128,16 +127,12 @@ gitlab:
     # Workhorse configuration for reverse proxy
     workhorse:
       trustedCIDRsForXForwardedFor:
-        - 10.0.0.0/8
-        - 172.16.0.0/12
-        - 192.168.0.0/16
+{{ toYaml $proxies | indent 8 }}
       trustedCIDRsForPropagation:
-        - 10.0.0.0/8
-        - 172.16.0.0/12
-        - 192.168.0.0/16
+{{ toYaml $proxies | indent 8 }}
     # Extra environment variables for Rails trusted proxies
     extraEnv:
-      GITLAB_TRUSTED_PROXIES: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+      GITLAB_TRUSTED_PROXIES: {{ join "," $proxies | quote }}
     # Monitoring annotations
     podAnnotations:
       prometheus.io/scrape: "true"
