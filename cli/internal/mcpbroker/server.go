@@ -26,6 +26,7 @@ type Connection struct {
 	URL              string   `json:"url"`
 	CredentialTarget string   `json:"credentialTarget"`
 	ProviderSubject  string   `json:"providerSubject"`
+	ProviderAudience string   `json:"providerAudience"`
 	Tools            []Tool   `json:"tools"`
 }
 type Config struct {
@@ -57,7 +58,7 @@ func NewServer(cfg Config) (*Server, error) {
 	for _, c := range cfg.Connections {
 		u, err := url.Parse(c.URL)
 		key := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Audience + "\x00" + c.CredentialTarget
-		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || c.ProviderSubject == "" || seen[key] {
+		if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.Audience == "" || c.CredentialTarget == "" || c.ProviderSubject == "" || c.ProviderAudience == "" || seen[key] {
 			return nil, errors.New("invalid personal connection")
 		}
 		seen[key] = true
@@ -213,7 +214,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	token, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, audience, connection.CredentialTarget, connection.ProviderSubject)
+	token, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, connection.ProviderAudience, connection.CredentialTarget, connection.ProviderSubject)
 	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return

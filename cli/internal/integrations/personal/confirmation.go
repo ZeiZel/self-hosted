@@ -64,7 +64,7 @@ func (s *Server) confirm(w http.ResponseWriter, r *http.Request, id mcpbroker.Id
 		http.Error(w, "invalid action", 400)
 		return
 	}
-	if _, err = s.vault.Token(r.Context(), id.Issuer, id.Subject, c.CredentialTarget, c.CredentialAudience); err != nil {
+	if _, err = s.oauth.Token(r.Context(), id.Issuer, id.Subject, c.CredentialAudience, c.CredentialTarget, c.ProviderSubject); err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
 	}

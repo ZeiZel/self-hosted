@@ -17,6 +17,7 @@ import (
 	"github.com/ZeiZel/self-hosted/cli/internal/delegation"
 	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	"github.com/ZeiZel/self-hosted/cli/internal/mcpbroker"
+	"github.com/ZeiZel/self-hosted/cli/internal/oauthdelegate"
 )
 
 type Connection struct {
@@ -24,6 +25,7 @@ type Connection struct {
 	Service                string             `json:"service"`
 	BaseURL                string             `json:"baseURL"`
 	CredentialTarget       string             `json:"credentialTarget"`
+	ProviderSubject        string             `json:"providerSubject"`
 	CredentialAudience     string             `json:"credentialAudience"`
 	Workspace              string             `json:"workspace"`
 	Allowed                []string           `json:"allowed"`
@@ -31,17 +33,19 @@ type Connection struct {
 	AllowWorkflowExecution bool               `json:"allowWorkflowExecution"`
 }
 type Config struct {
-	Authentication identityverify.Config `json:"authentication"`
-	Vault          delegation.Config     `json:"vault"`
-	Socket         string                `json:"socket"`
-	Database       string                `json:"database"`
-	Audience       string                `json:"audience"`
-	Grants         []mcpbroker.Grant     `json:"grants"`
-	Connections    []Connection          `json:"connections"`
+	Authentication identityverify.Config    `json:"authentication"`
+	OAuthProviders []oauthdelegate.Provider `json:"oauthProviders"`
+	Vault          delegation.Config        `json:"vault"`
+	Socket         string                   `json:"socket"`
+	Database       string                   `json:"database"`
+	Audience       string                   `json:"audience"`
+	Grants         []mcpbroker.Grant        `json:"grants"`
+	Connections    []Connection             `json:"connections"`
 }
 type Server struct {
 	config    Config
 	vault     *delegation.Vault
+	oauth     *oauthdelegate.Manager
 	approvals *sql.DB
 	broker    *mcpbroker.Broker
 	client    *http.Client
@@ -61,7 +65,7 @@ func Open(cfg Config) (*Server, error) {
 	for _, c := range cfg.Connections {
 		u, e := url.Parse(c.BaseURL)
 		k := c.Identity.Issuer + "\x00" + c.Identity.Subject + "\x00" + c.Service
-		if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.CredentialTarget != c.Service || c.CredentialAudience == "" || len(c.Allowed) == 0 || seen[k] {
+		if e != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.Path != "" && u.Path != "/" || u.RawQuery != "" || u.Fragment != "" || c.Identity.Issuer == "" || c.Identity.Subject == "" || c.CredentialTarget != c.Service || c.CredentialAudience == "" || c.ProviderSubject == "" || len(c.Allowed) == 0 || seen[k] {
 			return nil, errors.New("invalid personal service connection")
 		}
 		switch c.Service {
@@ -89,8 +93,14 @@ func Open(cfg Config) (*Server, error) {
 	if e != nil {
 		return nil, e
 	}
+	oauth, e := oauthdelegate.Open(vault, cfg.Database, cfg.OAuthProviders)
+	if e != nil {
+		broker.Close()
+		return nil, e
+	}
 	db, e := sql.Open("sqlite", cfg.Database)
 	if e != nil {
+		oauth.Close()
 		broker.Close()
 		return nil, e
 	}
@@ -98,14 +108,19 @@ func Open(cfg Config) (*Server, error) {
 	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS approvals (token_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,session_hash TEXT NOT NULL,action_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL)`)
 	if e != nil {
 		db.Close()
+		oauth.Close()
 		broker.Close()
 		return nil, e
 	}
-	return &Server{config: cfg, vault: vault, approvals: db, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Server{config: cfg, vault: vault, oauth: oauth, approvals: db, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (s *Server) Close() error {
 	err := s.approvals.Close()
+	oauthErr := s.oauth.Close()
 	other := s.broker.Close()
+	if oauthErr != nil {
+		return oauthErr
+	}
 	if err != nil {
 		return err
 	}
@@ -156,7 +171,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if c.Identity != id {
 				continue
 			}
-			if _, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, c.CredentialTarget, c.CredentialAudience); err != nil {
+			if _, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, c.CredentialAudience, c.CredentialTarget, c.ProviderSubject); err != nil {
 				continue
 			}
 			scope := c.Service + ":read"
@@ -269,7 +284,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			endpoint += "/run"
 		}
 	}
-	credential, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, conn.CredentialTarget, conn.CredentialAudience)
+	credential, err := s.oauth.Token(r.Context(), id.Issuer, id.Subject, conn.CredentialAudience, conn.CredentialTarget, conn.ProviderSubject)
 	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
