@@ -1,0 +1,7 @@
+---
+- name: Restart personal services
+  ansible.builtin.systemd:
+    name: "selfhost-{{ item.name }}.service"
+    daemon_reload: true
+    state: restarted
+  loop: "{{ selfhost_personal_services }}"

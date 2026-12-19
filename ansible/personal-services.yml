@@ -1,0 +1,8 @@
+---
+- name: Deploy private personal AI services
+  hosts: local
+  become: true
+  gather_facts: false
+  tags: [never, selfhost_personal_services]
+  roles:
+    - role: selfhost_personal_services

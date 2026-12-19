@@ -1,0 +1,28 @@
+[Unit]
+Description=Selfhost {{ item.name }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=selfhost-{{ item.name }}
+Group=selfhost-{{ item.name }}
+RuntimeDirectory=selfhost-{{ item.name }}
+RuntimeDirectoryMode=0700
+StateDirectory=selfhost-{{ item.name }}
+StateDirectoryMode=0700
+EnvironmentFile=-/etc/selfhost-{{ item.name }}/environment
+ExecStartPre=/usr/bin/rm -f /run/selfhost-{{ item.name }}/service.sock
+ExecStart={{ selfhost_personal_binary }} {{ item.name }} /etc/selfhost-{{ item.name }}/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

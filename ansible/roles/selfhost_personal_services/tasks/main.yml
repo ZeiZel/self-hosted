@@ -1,0 +1,72 @@
+---
+- name: Require explicit service configuration
+  ansible.builtin.assert:
+    that:
+      - selfhost_personal_services_enabled | default(false) | bool
+      - selfhost_personal_binary | default('') is match('^/')
+      - selfhost_personal_services | default([]) | length > 0
+      - item.name in ['ai-gateway', 'mcp-broker']
+      - item.config is mapping
+      - item.config.socket == '/run/selfhost-' ~ item.name ~ '/service.sock'
+      - item.config.database == '/var/lib/selfhost-' ~ item.name ~ '/state.db'
+    fail_msg: Configure an absolute binary and explicit private service configurations.
+  loop: "{{ selfhost_personal_services | default([]) }}"
+  no_log: true
+
+- name: Create service accounts
+  ansible.builtin.user:
+    name: "selfhost-{{ item.name }}"
+    system: true
+    home: "/var/lib/selfhost-{{ item.name }}"
+    create_home: false
+    shell: /usr/sbin/nologin
+  loop: "{{ selfhost_personal_services }}"
+
+- name: Create private configuration directories
+  ansible.builtin.file:
+    path: "/etc/selfhost-{{ item.name }}"
+    state: directory
+    owner: root
+    group: "selfhost-{{ item.name }}"
+    mode: '0750'
+  loop: "{{ selfhost_personal_services }}"
+
+- name: Install private service configuration
+  ansible.builtin.copy:
+    content: "{{ item.config | to_nice_json }}\n"
+    dest: "/etc/selfhost-{{ item.name }}/config.json"
+    owner: root
+    group: "selfhost-{{ item.name }}"
+    mode: '0640'
+  loop: "{{ selfhost_personal_services }}"
+  no_log: true
+  notify: Restart personal services
+
+- name: Install optional private environment file
+  ansible.builtin.copy:
+    src: "{{ item.environment_file }}"
+    dest: "/etc/selfhost-{{ item.name }}/environment"
+    owner: root
+    group: root
+    mode: '0600'
+  loop: "{{ selfhost_personal_services }}"
+  when: item.environment_file is defined
+  no_log: true
+  notify: Restart personal services
+- name: Install personal service units
+  ansible.builtin.template:
+    src: service.service.j2
+    dest: "/etc/systemd/system/selfhost-{{ item.name }}.service"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ selfhost_personal_services }}"
+  notify: Restart personal services
+
+- name: Start personal services
+  ansible.builtin.systemd:
+    name: "selfhost-{{ item.name }}.service"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop: "{{ selfhost_personal_services }}"
