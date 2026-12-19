@@ -4,6 +4,7 @@
   gather_facts: false
   connection: local
   vars:
+    private_source: "{{ selfhost_fetch_credential | default('') | length > 0 }}"
     fetch_sandbox:
       - docker
       - run
@@ -22,6 +23,8 @@
     - name: Validate immutable source parameters
       ansible.builtin.assert:
         that:
+          - not (private_source | bool) or selfhost_fetch_credential is match('^[a-f0-9]{64}$')
+          - not (private_source | bool) or lookup('file', '/etc/selfhost/catalog-fetch-image') | trim == selfhost_fetch_image
           - selfhost_fetch_type in ['git', 'helm', 'oci']
           - selfhost_fetch_image is match('^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$')
           - selfhost_fetch_volume is match('^selfhost-fetch-[a-z0-9-]+$')
@@ -38,12 +41,20 @@
             argv: [docker, volume, create, --driver, local, --opt, type=tmpfs, --opt, device=tmpfs, --opt, 'o=size=220m,uid=65534,gid=65534,mode=0700', '{{ selfhost_fetch_volume }}']
           no_log: true
           changed_when: false
+        - name: Fetch from a private source using a read-only Vault Agent credential
+          ansible.builtin.command:
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--mount=type=bind,source=/run/vault-agent/catalog/' ~ selfhost_fetch_credential ~ '.json,target=/run/source.json,readonly', '--mount=type=bind,source=' ~ playbook_dir ~ '/roles/infrastructure/files/private_catalog.py,target=/private_catalog.py,readonly', '--entrypoint=python3', selfhost_fetch_image, '-I', '/private_catalog.py', selfhost_fetch_type, selfhost_fetch_url, selfhost_fetch_ref, selfhost_fetch_artifact, selfhost_fetch_image] }}"
+          async: 180
+          poll: 2
+          when: private_source | bool
+          no_log: true
+          changed_when: false
         - name: Clone pinned Git source without checkout or hooks
           ansible.builtin.command:
             argv: "{{ fetch_sandbox + ['--network=bridge', '--env=GIT_TERMINAL_PROMPT=0', '--env=GIT_CONFIG_GLOBAL=/dev/null', '--env=GIT_CONFIG_SYSTEM=/dev/null', '--env=GIT_LFS_SKIP_SMUDGE=1', '--entrypoint=git', selfhost_fetch_image, '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never', 'clone', '--no-checkout', '--filter=blob:none', '--', selfhost_fetch_url, '/work/repository'] }}"
           async: 180
           poll: 2
-          when: selfhost_fetch_type == 'git'
+          when: not (private_source | bool) and selfhost_fetch_type == 'git'
           no_log: true
           changed_when: false
         - name: Check out the exact Git commit without hooks
@@ -51,7 +62,7 @@
             argv: "{{ fetch_sandbox + ['--network=bridge', '--env=GIT_TERMINAL_PROMPT=0', '--env=GIT_CONFIG_GLOBAL=/dev/null', '--env=GIT_CONFIG_SYSTEM=/dev/null', '--env=GIT_LFS_SKIP_SMUDGE=1', '--entrypoint=git', selfhost_fetch_image, '-C', '/work/repository', '-c', 'core.hooksPath=/dev/null', '-c', 'protocol.file.allow=never', 'checkout', '--detach', selfhost_fetch_ref] }}"
           async: 180
           poll: 2
-          when: selfhost_fetch_type == 'git'
+          when: not (private_source | bool) and selfhost_fetch_type == 'git'
           no_log: true
           changed_when: false
         - name: Fetch exact Helm chart version
@@ -59,7 +70,7 @@
             argv: "{{ fetch_sandbox + ['--network=bridge', '--env=HELM_PLUGINS=/tmp/empty-plugins', '--env=HELM_CONFIG_HOME=/tmp/helm', '--env=HELM_CACHE_HOME=/tmp/cache', '--env=HELM_DATA_HOME=/tmp/data', '--entrypoint=helm', selfhost_fetch_image, 'pull', '--repo', selfhost_fetch_url, selfhost_fetch_artifact, '--version', selfhost_fetch_ref, '--destination', '/work'] }}"
           async: 180
           poll: 2
-          when: selfhost_fetch_type == 'helm'
+          when: not (private_source | bool) and selfhost_fetch_type == 'helm'
           no_log: true
           changed_when: false
         - name: Fetch digest-pinned OCI chart
@@ -67,7 +78,7 @@
             argv: "{{ fetch_sandbox + ['--network=bridge', '--env=HELM_PLUGINS=/tmp/empty-plugins', '--env=HELM_CONFIG_HOME=/tmp/helm', '--env=HELM_CACHE_HOME=/tmp/cache', '--env=HELM_DATA_HOME=/tmp/data', '--entrypoint=helm', selfhost_fetch_image, 'pull', selfhost_fetch_url ~ '@' ~ selfhost_fetch_ref, '--destination', '/work'] }}"
           async: 180
           poll: 2
-          when: selfhost_fetch_type == 'oci'
+          when: not (private_source | bool) and selfhost_fetch_type == 'oci'
           no_log: true
           changed_when: false
         - name: Export fetched source without network access

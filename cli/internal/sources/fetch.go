@@ -2,6 +2,7 @@ package sources
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -26,8 +27,17 @@ func Fetch(ctx context.Context, root string, s Source, reference, artifact, imag
 	if s.Type == "local" {
 		return Index{}, fmt.Errorf("use local source update")
 	}
+	credential := ""
 	if s.CredentialsRef != "" {
-		return Index{}, fmt.Errorf("credential-backed fetch requires a configured Vault integration")
+		if !regexp.MustCompile("^vault://[a-zA-Z0-9/_-]+$").MatchString(s.CredentialsRef) || strings.ContainsAny(s.Location, "{}\r\n") {
+			return Index{}, fmt.Errorf("invalid source reference")
+		}
+		credential = fmt.Sprintf("%x", sha256.Sum256([]byte(s.CredentialsRef)))
+		// Only a controller allowlist may authorize an image to receive a private mount.
+		approved, err := os.ReadFile("/etc/selfhost/catalog-fetch-image")
+		if err != nil || strings.TrimSpace(string(approved)) != image {
+			return Index{}, fmt.Errorf("configure the approved fetch image on this controller")
+		}
 	}
 	if !pinnedImage.MatchString(image) {
 		return Index{}, fmt.Errorf("a digest-pinned fetch image is required")
@@ -67,7 +77,7 @@ func Fetch(ctx context.Context, root string, s Source, reference, artifact, imag
 	if strings.ContainsAny(exportDir, ",\r\n") {
 		return Index{}, fmt.Errorf("cache path cannot contain commas or newlines")
 	}
-	vars := map[string]any{"selfhost_fetch_type": s.Type, "selfhost_fetch_url": s.Location, "selfhost_fetch_ref": reference, "selfhost_fetch_artifact": artifact, "selfhost_fetch_image": image, "selfhost_fetch_output": exportDir, "selfhost_fetch_volume": "selfhost-fetch-" + strings.ToLower(filepath.Base(stage))}
+	vars := map[string]any{"selfhost_fetch_credential": credential, "selfhost_fetch_type": s.Type, "selfhost_fetch_url": s.Location, "selfhost_fetch_ref": reference, "selfhost_fetch_artifact": artifact, "selfhost_fetch_image": image, "selfhost_fetch_output": exportDir, "selfhost_fetch_volume": "selfhost-fetch-" + strings.ToLower(filepath.Base(stage))}
 	data, err := json.Marshal(vars)
 	if err != nil {
 		return Index{}, err
