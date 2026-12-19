@@ -1,0 +1,48 @@
+{{- $seen := dict }}
+{{- range $entry := .Values.viewers }}
+{{- $ns := required "Viewer namespace required" $entry.namespace }}
+{{- if or (hasKey $seen $ns) (not (regexMatch "^[a-z0-9][a-z0-9-]{0,62}$" $ns)) (has $ns (list "kube-public" "kube-system" "kube-node-lease")) }}{{ fail "Invalid or duplicate namespace" }}{{ end }}
+{{- $_ := set $seen $ns true }}
+{{- if not $entry.groups }}{{ fail "Explicit Authentik viewer groups required" }}{{ end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: selfhost-headlamp-viewer
+  namespace: {{ $ns }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, services, events, persistentvolumeclaims]
+    verbs: [get, list, watch]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets, daemonsets, replicasets]
+    verbs: [get, list, watch]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: [get, list, watch]
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [get, list]
+  {{- if $entry.allowLogs }}
+  - apiGroups: [""]
+    resources: [pods/log]
+    verbs: [get]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: selfhost-headlamp-viewer
+  namespace: {{ $ns }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: selfhost-headlamp-viewer
+subjects:
+  {{- range $group := $entry.groups }}
+  {{- if or (empty $group) (hasPrefix "system:" $group) (eq "*" $group) }}{{ fail "Bind a named identity group" }}{{ end }}
+  - kind: Group
+    apiGroup: rbac.authorization.k8s.io
+    name: {{ $group | quote }}
+  {{- end }}
+{{- end }}
