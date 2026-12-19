@@ -1,0 +1,63 @@
+---
+- name: Require a single explicit private project and Authentik OIDC group
+  ansible.builtin.assert:
+    that:
+      - harbor_origin is match('^https://[a-zA-Z0-9.-]+$')
+      - harbor_oidc_groups_reviewed | default(false) | bool
+      - project.harbor_name is match('^[a-z0-9][-a-z0-9]*$')
+      - project.authentik_group is match('^[a-zA-Z0-9][a-zA-Z0-9_./-]*$')
+      - project.harbor_role in ['developer', 'guest', 'limited-guest']
+      - harbor_operator_token_file is match('^/')
+
+- name: Bind an existing Authentik group to a private registry project
+  vars:
+    harbor_api: "{{ harbor_origin }}/api/v2.0/projects/{{ project.harbor_name }}"
+    harbor_auth:
+      Authorization: "Basic {{ lookup('file', harbor_operator_token_file) | trim }}"
+    role_numbers: {developer: 2, guest: 3, limited-guest: 4}
+  no_log: true
+  block:
+    - name: Require private project ownership
+      ansible.builtin.uri:
+        url: "{{ harbor_api }}"
+        headers: "{{ harbor_auth }}"
+        follow_redirects: none
+      register: harbor_project
+      check_mode: false
+    - name: Refuse public or unexpected projects
+      ansible.builtin.assert:
+        that:
+          - harbor_project.json.name == project.harbor_name
+          - harbor_project.json.metadata.public | string | lower == 'false'
+          - harbor_project.json.project_id | int == project.harbor_id | int
+    - name: Find the exact OIDC group
+      ansible.builtin.uri:
+        url: "{{ harbor_api }}/members?entityname={{ project.authentik_group | urlencode }}&page_size=100"
+        headers: "{{ harbor_auth }}"
+        follow_redirects: none
+      check_mode: false
+      register: memberships
+    - name: Resolve matching team bindings
+      ansible.builtin.set_fact:
+        exact_memberships: "{{ memberships.json | selectattr('entity_name', 'equalto', project.authentik_group) | list }}"
+    - name: Reject ambiguity or privilege changes
+      ansible.builtin.assert:
+        that:
+          - memberships.json | length < 100
+          - exact_memberships | length <= 1
+          - exact_memberships | length == 0 or exact_memberships[0].entity_type == 'g'
+          - exact_memberships | length == 0 or exact_memberships[0].role_id | int == role_numbers[project.harbor_role]
+    - name: Grant only the reviewed project role
+      ansible.builtin.uri:
+        url: "{{ harbor_api }}/members"
+        method: POST
+        headers: "{{ harbor_auth }}"
+        follow_redirects: none
+        body_format: json
+        body:
+          role_id: "{{ role_numbers[project.harbor_role] }}"
+          member_group:
+            group_name: "{{ project.authentik_group }}"
+            group_type: 3
+        status_code: 201
+      when: not ansible_check_mode and exact_memberships | length == 0

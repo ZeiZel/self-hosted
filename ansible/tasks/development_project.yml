@@ -2,6 +2,7 @@
 - name: Require explicit GitLab project identity and retention
   ansible.builtin.assert:
     that:
+      - project.registry in ['gitlab', 'external', 'harbor']
       - project.id | int > 0
       - project.group_id | int > 0
       - project.branch is match('^[a-zA-Z0-9][a-zA-Z0-9._-]+$')
@@ -75,3 +76,10 @@
             older_than: "{{ project.retention }}"
             name_regex: "^ci-[0-9a-f]{8,64}$"
       when: not ansible_check_mode
+
+- name: Assign the approved Authentik registry group
+  ansible.builtin.include_tasks:
+    file: harbor_project.yml
+    apply:
+      tags: [development_access]
+  when: project.registry == 'harbor'
