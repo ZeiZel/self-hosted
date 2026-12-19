@@ -147,7 +147,8 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 						} `yaml:"source"`
 					} `yaml:"spec"`
 					Metadata struct {
-						Imported bool `yaml:"imported"`
+						Imported bool   `yaml:"imported"`
+						Version  string `yaml:"version"`
 					} `yaml:"metadata"`
 				}
 				if yaml.Unmarshal(data, &manifest) != nil {
@@ -158,6 +159,12 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 						return fmt.Errorf("legacy release %s has no independent chart mapping", release.ID)
 					}
 				} else {
+					if manifest.Spec.Source.Type != "local" {
+						return fmt.Errorf("%s: source type %q cannot be deployed; import a reviewed local chart first", release.ID, manifest.Spec.Source.Type)
+					}
+					if i.Version != manifest.Metadata.Version {
+						return fmt.Errorf("%s: selected version %s is not available in the catalog", release.ID, i.Version)
+					}
 					catalogRequired = true
 					if _, collision := c.Legacy[i.Release]; collision && i.PackageRef != i.Release {
 						return fmt.Errorf("release %s collides with existing registry entry", release.ID)

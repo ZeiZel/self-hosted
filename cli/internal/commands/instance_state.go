@@ -178,6 +178,9 @@ func instancesCmd(g *Global) *cobra.Command {
 		found := false
 		for _, pkg := range c.Packages {
 			if pkg.ID == args[0] {
+				if pkg.Source.Type != "local" && pkg.Source.Type != "legacy" {
+					return fmt.Errorf("package %s uses unsupported deployment source %q; import a reviewed local chart first", pkg.ID, pkg.Source.Type)
+				}
 				found = true
 				if version == "" {
 					version = pkg.Version
