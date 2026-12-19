@@ -1,0 +1,21 @@
+[Unit]
+Description=Selfhost {{ item.name }} authenticated socket bridge
+After=selfhost-{{ item.name }}.service network-online.target
+Requires=selfhost-{{ item.name }}.service
+
+[Service]
+User=selfhost-{{ item.name }}
+Group=selfhost-{{ item.name }}
+ExecStart={{ selfhost_personal_binary }} socket-proxy /etc/selfhost-{{ item.name }}/bridge.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+
+[Install]
+WantedBy=multi-user.target

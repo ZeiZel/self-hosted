@@ -70,3 +70,46 @@
     enabled: true
     state: started
   loop: "{{ selfhost_personal_services }}"
+
+- name: Require each bridge to target its service socket
+  ansible.builtin.assert:
+    that:
+      - item.bridge.socket == item.config.socket
+      - item.bridge.listen | length > 0
+      - item.bridge.clientURI | length > 0
+      - item.bridge.pathPrefix | length > 0
+  loop: "{{ selfhost_personal_services }}"
+  when: item.bridge is defined
+  no_log: true
+
+- name: Install authenticated bridge configuration
+  ansible.builtin.copy:
+    content: "{{ item.bridge | to_nice_json }}\n"
+    dest: "/etc/selfhost-{{ item.name }}/bridge.json"
+    owner: root
+    group: "selfhost-{{ item.name }}"
+    mode: '0640'
+  loop: "{{ selfhost_personal_services }}"
+  when: item.bridge is defined
+  no_log: true
+  notify: Restart personal bridges
+
+- name: Install authenticated bridge units
+  ansible.builtin.template:
+    src: bridge.service.j2
+    dest: "/etc/systemd/system/selfhost-{{ item.name }}-bridge.service"
+    owner: root
+    group: root
+    mode: '0644'
+  loop: "{{ selfhost_personal_services }}"
+  when: item.bridge is defined
+  notify: Restart personal bridges
+
+- name: Start authenticated bridges
+  ansible.builtin.systemd:
+    name: "selfhost-{{ item.name }}-bridge.service"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop: "{{ selfhost_personal_services }}"
+  when: item.bridge is defined
