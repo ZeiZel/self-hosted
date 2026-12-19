@@ -1,0 +1,23 @@
+﻿---
+- name: Validate independent logging configuration
+  ansible.builtin.assert:
+    that:
+      - elastic_logging_mode in ['elastic', 'hybrid']
+      - elastic_logging_values_file | length > 0
+      - elastic_logging_mode != 'hybrid' or elastic_logging_hybrid_routes_reviewed | bool
+    fail_msg: "Provide reviewed Elastic values; hybrid requires reviewed, non-overlapping event routes."
+
+- name: Deploy independent Elastic logging release
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/elastic-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_LOGGING_VALUES: "{{ elastic_logging_values_file }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

@@ -1,0 +1,6 @@
+﻿releases:
+  - name: logging
+    namespace: service
+    chart: ../charts/logging
+    values:
+      - {{ requiredEnv "SELFHOST_LOGGING_VALUES" | quote }}

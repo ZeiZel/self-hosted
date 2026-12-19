@@ -86,6 +86,11 @@ verify_pod_ready_timeout: 300
 verify_service_ready_timeout: 180
 verify_helm_test_timeout: 120
 
+elastic_logging_enabled: false
+elastic_logging_mode: elastic
+elastic_logging_values_file: ""
+elastic_logging_hybrid_routes_reviewed: false
+
 # Rollback on failure
 rollback_on_failure: true
 skip_on_error: false

@@ -36,6 +36,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, base]
 
+- name: Include independent Elastic logging
+  ansible.builtin.include_tasks: elastic_logging.yml
+  when: elastic_logging_enabled | bool
+  tags: [infrastructure, elastic_logging]
+
 # Database services: postgresql, valkey, mysql, mongodb, minio, rabbitmq
 - name: Include database services tasks
   ansible.builtin.include_tasks: databases.yml
