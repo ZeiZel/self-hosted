@@ -184,3 +184,4 @@ velero_schedule_cluster_resources: false
 xray_proxy_enabled: false
 xray_proxy_values_file: ""
 xray_proxy_routes_reviewed: false
+keda_candidate_file: ""

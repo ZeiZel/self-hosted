@@ -1,4 +1,4 @@
-﻿---
+---
 - name: Validate KEDA provider settings
   ansible.builtin.assert:
     that:
@@ -6,6 +6,14 @@
       - keda_values_file | length > 0
       - keda_scaling_conflicts_reviewed | bool
     fail_msg: "Provide a pinned KEDA chart, values, and review scale-target conflicts."
+
+- name: Reject competing scale controllers
+  ansible.builtin.command:
+    argv: "{{ ['python3', role_path ~ '/files/scaling_conflicts.py'] + (['--candidates', keda_candidate_file] if keda_candidate_file | length > 0 else []) }}"
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  changed_when: false
+  check_mode: false
 
 - name: Deploy optional KEDA controller
   ansible.builtin.command:
