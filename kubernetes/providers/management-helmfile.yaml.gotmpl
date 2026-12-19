@@ -1,0 +1,38 @@
+repositories:
+  - name: headlamp
+    url: https://kubernetes-sigs.github.io/headlamp/
+releases:
+{{ if eq (env "SELFHOST_HEADLAMP") "true" }}
+  - name: headlamp
+    namespace: management
+    chart: headlamp/headlamp
+    version: {{ requiredEnv "SELFHOST_HEADLAMP_VERSION" | quote }}
+    values:
+      - {{ requiredEnv "SELFHOST_HEADLAMP_VALUES" | quote }}
+      - clusterRoleBinding:
+          create: false
+        ingress:
+          enabled: false
+        config:
+          pluginsDir: /headlamp/plugins
+        podSecurityContext:
+          runAsNonRoot: true
+          seccompProfile:
+            type: RuntimeDefault
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          capabilities:
+            drop: ["ALL"]
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 500m, memory: 512Mi}
+        volumes:
+          - name: plugins
+            persistentVolumeClaim:
+              claimName: {{ requiredEnv "SELFHOST_HEADLAMP_PLUGINS_CLAIM" | quote }}
+        volumeMounts:
+          - name: plugins
+            mountPath: /headlamp/plugins
+            readOnly: true
+{{ end }}

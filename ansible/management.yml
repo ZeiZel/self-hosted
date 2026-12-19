@@ -1,0 +1,28 @@
+---
+- name: Deploy selected management components
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_management]
+  tasks:
+    - name: Require opt-in and an explicit target
+      ansible.builtin.assert:
+        that:
+          - selfhost_management_enabled | default(false) | bool
+          - selfhost_management_kubeconfig is match('^/')
+          - selfhost_management_context | length > 0
+          - selfhost_management_environment is mapping
+    - name: Reconcile management components
+      ansible.builtin.command:
+        argv:
+          - helmfile
+          - --file
+          - "{{ playbook_dir }}/../kubernetes/providers/management-helmfile.yaml.gotmpl"
+          - --kube-context
+          - "{{ selfhost_management_context }}"
+          - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+          - --suppress-secrets
+      environment: "{{ selfhost_management_environment | combine({'KUBECONFIG': selfhost_management_kubeconfig}) }}"
+      check_mode: false
+      changed_when: not ansible_check_mode
+      no_log: true
