@@ -25,6 +25,28 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
+- name: Load approved controller selections before deploying optional components
+  when: selfhost_plan_path | default('') | length > 0
+  tags: [infrastructure, always]
+  block:
+    - name: Read the locked settings for the current context
+      ansible.builtin.command:
+        argv: [python3, "{{ role_path }}/files/plan_options.py", "{{ kubernetes_path }}", "{{ selfhost_plan_path }}", "{{ selfhost_plan_digest }}", "{{ kubeconfig_path }}"]
+      register: approved_options
+      changed_when: false
+      check_mode: false
+      no_log: true
+    - name: Preserve mandatory inventory policy
+      ansible.builtin.assert:
+        that:
+          - "security_profile != 'maximum' or (approved_options.stdout | from_json).get('security_profile', 'maximum') == 'maximum'"
+          - "security_policy_mode != 'Enforce' or (approved_options.stdout | from_json).get('security_policy_mode', 'Enforce') == 'Enforce'"
+    - name: Apply allowlisted options to the controller
+      ansible.builtin.set_fact:
+        "{{ item.key }}": "{{ item.value }}"
+      loop: "{{ approved_options.stdout | from_json | dict2items }}"
+      no_log: true
+
 - name: Include staged OpenBao installation
   ansible.builtin.include_tasks: openbao.yml
   when: openbao_enabled | bool
@@ -48,6 +70,11 @@
 - name: Validate optional security profile
   ansible.builtin.include_tasks: security_profile.yml
   when: security_profile_enabled | bool
+  tags: [infrastructure, security]
+
+- name: Include optional security admission
+  ansible.builtin.include_tasks: security.yml
+  when: security_admission_enabled | bool
   tags: [infrastructure, security]
 
 - name: Include structured deployment plan
@@ -147,11 +174,6 @@
   ansible.builtin.include_tasks: redis_provider.yml
   when: redis_provider_enabled | bool
   tags: [infrastructure, redis_provider]
-
-- name: Include optional security admission
-  ansible.builtin.include_tasks: security.yml
-  when: security_admission_enabled | bool
-  tags: [infrastructure, security]
 
 - name: Include reviewed maintenance schedule
   ansible.builtin.include_tasks: scheduled_plan.yml

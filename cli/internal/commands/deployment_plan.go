@@ -32,12 +32,13 @@ type planRelease struct {
 	Values    []planFile `json:"valueFiles"`
 }
 type deploymentInput struct {
-	Environment string        `json:"environment"`
-	Revision    string        `json:"revision"`
-	Context     string        `json:"context"`
-	Lockfile    string        `json:"lockfile"`
-	Checksum    string        `json:"checksum"`
-	Releases    []planRelease `json:"releases"`
+	Options     *instances.ClusterOptions `json:"options,omitempty"`
+	Environment string                    `json:"environment"`
+	Revision    string                    `json:"revision"`
+	Context     string                    `json:"context"`
+	Lockfile    string                    `json:"lockfile"`
+	Checksum    string                    `json:"checksum"`
+	Releases    []planRelease             `json:"releases"`
 }
 
 func init() { extraCommands = append(extraCommands, exportDeploymentPlan) }
@@ -84,6 +85,9 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			return e
 		}
 		plan := deploymentInput{Environment: g.Environment, Context: target, Revision: revision}
+		if options, selected := state.Options[g.Cluster]; selected {
+			plan.Options = &options
+		}
 		root := filepath.Join(p.Root, "kubernetes")
 		dir := filepath.Join(root, ".selfhost-generated")
 		if e = os.MkdirAll(dir, 0700); e != nil {
@@ -187,7 +191,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			}
 			plan.Releases = append(plan.Releases, item)
 		}
-		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "providers": resolution.Providers, "releases": plan.Releases})
+		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "providers": resolution.Providers, "releases": plan.Releases, "options": plan.Options})
 		if e != nil {
 			return e
 		}

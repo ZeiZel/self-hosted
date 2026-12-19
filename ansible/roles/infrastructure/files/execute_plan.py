@@ -40,7 +40,7 @@ def main():
     if hashlib.sha256(raw).hexdigest() != args.digest:
         raise ValueError("Plan differs from the exported digest")
     plan = json.loads(raw)
-    if set(plan) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
+    if (set(plan) - {"options"}) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
         raise ValueError("Plan fields do not match the supported schema")
     environment = plan["environment"]
     if not isinstance(environment, str) or not NAME.fullmatch(environment):
@@ -55,6 +55,8 @@ def main():
     if hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
         raise ValueError("Lockfile checksum changed")
     locked = json.loads(lock.read_bytes())
+    if locked.get("options") != plan.get("options"):
+        raise ValueError("Plan settings differ from lockfile")
     for key in ("environment", "revision", "context", "releases"):
         if locked.get(key) != plan[key]:
             raise ValueError("Deployment plan differs from its lockfile")
