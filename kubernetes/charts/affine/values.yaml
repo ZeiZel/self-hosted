@@ -117,7 +117,20 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: valkey}}
+        ports: [{protocol: TCP, port: 6379}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: minio}}
+        ports: [{protocol: TCP, port: 9000}]
 
   serviceMonitor:
     enabled: true

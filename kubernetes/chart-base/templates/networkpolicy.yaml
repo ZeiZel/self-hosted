@@ -2,6 +2,9 @@
 {{- if and $identity.enabled (or (not .Values.networkPolicy.enabled) .Values.networkPolicy.extraIngress) }}
 {{- fail "Managed identity requires exclusive Traefik ingress" }}
 {{- end }}
+{{- if .Values.networkPolicy.allowDB }}
+{{- fail "allowDB is no longer supported; define destination-specific baselineEgress rules" }}
+{{- end }}
 {{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -22,11 +25,36 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: ingress
-          {{- if $identity.enabled }}
           podSelector:
             matchLabels:
               app.kubernetes.io/name: traefik
-          {{- end }}
+      {{- if .Values.services }}
+      ports:
+        {{- range .Values.services }}
+        {{- range .ports }}
+        - protocol: {{ .protocol | default "TCP" }}
+          port: {{ .targetPort | default .port }}
+        {{- end }}
+        {{- end }}
+      {{- end }}
+    {{- if .Values.serviceMonitor.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: service
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - protocol: TCP
+          port: {{ .Values.serviceMonitor.port }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -46,11 +74,8 @@ spec:
     {{- with .Values.networkPolicy.connectionEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
-    {{- if .Values.networkPolicy.allowDB }}
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: db
+    {{- with .Values.networkPolicy.baselineEgress }}
+    {{- toYaml . | nindent 4 }}
     {{- end }}
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}

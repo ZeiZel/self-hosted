@@ -288,7 +288,24 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: mongodb}}
+        ports: [{protocol: TCP, port: 27017}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: valkey}}
+        ports: [{protocol: TCP, port: 6379}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: minio}}
+        ports: [{protocol: TCP, port: 9000}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: rabbitmq}}
+        ports: [{protocol: TCP, port: 5672}]
     extraEgress:
       # External HTTP/HTTPS
       - to:
