@@ -197,3 +197,6 @@ operations_environment: {}
 security_gate_enabled: false
 security_gate_identity: ""
 security_gate_issuer: ""
+
+openbao_snapshot_enabled: false
+openbao_snapshot_path: ""

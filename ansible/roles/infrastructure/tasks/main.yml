@@ -35,6 +35,11 @@
   when: openbao_provision_enabled | bool
   tags: [infrastructure, openbao_provision]
 
+- name: Include optional OpenBao snapshot
+  ansible.builtin.include_tasks: openbao_snapshot.yml
+  when: openbao_snapshot_enabled | bool
+  tags: [infrastructure, openbao_snapshot]
+
 - name: Include catalog adapter
   ansible.builtin.include_tasks: catalog.yml
   when: catalog_adapter_enabled | bool and selfhost_plan_path | length > 0
