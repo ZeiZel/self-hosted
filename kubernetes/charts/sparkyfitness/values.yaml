@@ -1,0 +1,86 @@
+﻿chart-base:
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  workloads:
+    - name: server
+      kind: Deployment
+      replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: sparkyfitness
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/sparkyfitness/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{ with secret "secret/data/sparkyfitness/runtime" }}{{ .Data.data.db_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-api_key: secret/data/sparkyfitness/runtime
+        vault.hashicorp.com/agent-inject-template-api_key: '{{ with secret "secret/data/sparkyfitness/runtime" }}{{ .Data.data.api_key }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-auth_secret: secret/data/sparkyfitness/runtime
+        vault.hashicorp.com/agent-inject-template-auth_secret: '{{ with secret "secret/data/sparkyfitness/runtime" }}{{ .Data.data.auth_secret }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-oidc_secret: secret/data/sparkyfitness/runtime
+        vault.hashicorp.com/agent-inject-template-oidc_secret: '{{ with secret "secret/data/sparkyfitness/runtime" }}{{ .Data.data.oidc_secret }}{{ end }}'
+      containers:
+        - name: server
+          image: codewithcj/sparkyfitness_server:v1.13.2
+          env:
+            - {name: NODE_ENV, value: production}
+            - {name: SPARKY_FITNESS_LOG_LEVEL, value: ERROR}
+            - {name: SPARKY_FITNESS_DB_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: SPARKY_FITNESS_DB_PORT, value: "5432"}
+            - {name: SPARKY_FITNESS_DB_NAME, value: sparkyfitness}
+            - {name: SPARKY_FITNESS_DB_USER, value: sparkyfitness}
+            - {name: SPARKY_FITNESS_DB_PASSWORD_FILE, value: /vault/secrets/db_password}
+            - {name: SPARKY_FITNESS_API_ENCRYPTION_KEY_FILE, value: /vault/secrets/api_key}
+            - {name: BETTER_AUTH_SECRET_FILE, value: /vault/secrets/auth_secret}
+            - {name: SPARKY_FITNESS_OIDC_CLIENT_SECRET_FILE, value: /vault/secrets/oidc_secret}
+            - {name: SPARKY_FITNESS_DISABLE_SIGNUP, value: "true"}
+            - {name: SPARKY_FITNESS_PUBLIC_API_DOCS, value: "false"}
+          ports: [{name: http, containerPort: 3010}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: uploads, mountPath: /app/SparkyFitnessServer/uploads}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes:
+        - {name: uploads, persistentVolumeClaim: {claimName: sparkyfitness-uploads}}
+        - {name: tmp, emptyDir: {}}
+    - name: frontend
+      kind: Deployment
+      replicas: 1
+      containers:
+        - name: frontend
+          image: codewithcj/sparkyfitness:v1.13.2
+          env:
+            - {name: SPARKY_FITNESS_SERVER_HOST, value: sparkyfitness-server}
+            - {name: SPARKY_FITNESS_SERVER_PORT, value: "3010"}
+            - {name: NGINX_LISTEN_PORT, value: "8080"}
+            - {name: NGINX_ACCESS_LOG, value: /dev/null}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 20, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes: [{name: tmp, emptyDir: {}}]
+  services:
+    - name: server
+      component: server
+      ports: [{name: http, port: 3010, targetPort: http}]
+    - name: frontend
+      component: frontend
+      ports: [{name: http, port: 8080, targetPort: http}]
+  pvcs: [{name: uploads, accessModes: [ReadWriteOnce], size: 10Gi}]
+  networkPolicy:
+    enabled: true
+    extraIngress:
+      - from:
+          - podSelector: {matchLabels: {app.kubernetes.io/instance: sparkyfitness}}
+        ports: [{protocol: TCP, port: 3010}]
+    extraEgress:
+      - to:
+          - podSelector: {matchLabels: {app.kubernetes.io/instance: sparkyfitness}}
+        ports: [{protocol: TCP, port: 3010}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: postgresql}}
+        ports: [{protocol: TCP, port: 5432}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+        ports: [{protocol: TCP, port: 8200}, {protocol: TCP, port: 9443}]

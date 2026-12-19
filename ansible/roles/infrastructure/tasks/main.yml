@@ -63,6 +63,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional SparkyFitness service
+  ansible.builtin.include_tasks: sparkyfitness.yml
+  when: sparkyfitness_enabled | bool
+  tags: [infrastructure, sparkyfitness]
+
 - name: Include optional Sure service
   ansible.builtin.include_tasks: sure.yml
   when: sure_enabled | bool

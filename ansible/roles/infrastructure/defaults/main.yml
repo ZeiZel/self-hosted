@@ -151,3 +151,9 @@ listmonk_values_file: ""
 
 sure_enabled: false
 sure_values_file: ""
+
+sparkyfitness_enabled: false
+sparkyfitness_license_accepted: false
+sparkyfitness_usage: noncommercial
+sparkyfitness_commercial_authorization: ""
+sparkyfitness_values_file: ""

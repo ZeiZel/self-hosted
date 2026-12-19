@@ -1,0 +1,6 @@
+﻿releases:
+  - name: sparkyfitness
+    namespace: productivity
+    chart: ../charts/sparkyfitness
+    values:
+      - {{ requiredEnv "SELFHOST_SPARKYFITNESS_VALUES" | quote }}
