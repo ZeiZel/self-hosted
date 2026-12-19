@@ -2,13 +2,24 @@
 {{- $host := required "Set defectdojo.host" $cfg.host -}}
 {{- $auth := required "Set defectdojo.authentikAddress" $cfg.authentikAddress -}}
 {{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "defectdojo.host must be a DNS name" }}{{- end -}}
-{{- if ne ($cfg.databaseMigrated | default false) true -}}{{ fail "Initialize and migrate the DefectDojo database for the selected version before enabling the release" }}{{- end -}}
+{{- $apiHost := required "Set defectdojo.apiHost" $cfg.apiHost -}}
+{{- $apiMiddleware := required "Set defectdojo.apiMiddleware to a machine-authentication middleware" $cfg.apiMiddleware -}}
+{{- $storage := required "Set defectdojo.mediaStorageClass to a ReadWriteMany storage class" $cfg.mediaStorageClass -}}
+{{- $adminUser := required "Set defectdojo.bootstrapAdminUser" $cfg.bootstrapAdminUser -}}
+{{- $adminEmail := required "Set defectdojo.bootstrapAdminEmail" $cfg.bootstrapAdminEmail -}}
+{{- if or (eq $host $apiHost) (not (regexMatch "^[a-zA-Z0-9.-]+$" $apiHost)) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $apiMiddleware)) -}}{{ fail "DefectDojo machine API needs a distinct DNS host and named middleware" }}{{- end -}}
 {{- $django := required "Set defectdojo.djangoImage" $cfg.djangoImage -}}
 {{- $nginx := required "Set defectdojo.nginxImage" $cfg.nginxImage -}}
 {{- range $image := list $django $nginx -}}{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "DefectDojo images must be pinned by digest" }}{{- end -}}{{- end }}
 defectdojo:
   host: {{ $host | quote }}
+  apiHost: {{ $apiHost | quote }}
+  apiMiddleware: {{ $apiMiddleware | quote }}
+  djangoImage: {{ $django | quote }}
+  bootstrapAdminUser: {{ $adminUser | quote }}
+  bootstrapAdminEmail: {{ $adminEmail | quote }}
 chart-base:
+  pvcs: [{name: media, accessModes: [ReadWriteMany], storageClass: {{ $storage | quote }}, size: {{ $cfg.mediaSize | default "20Gi" | quote }}}]
   workloads:
 {{- range $component := list "web" "worker" "beat" }}
     - name: {{ $component }}
@@ -32,7 +43,7 @@ chart-base:
             - 'export DD_DATABASE_URL="$(cat /vault/secrets/database_url)" DD_CELERY_BROKER_URL="$(cat /vault/secrets/broker_url)" DD_SECRET_KEY="$(cat /vault/secrets/secret_key)" DD_CREDENTIAL_AES_256_KEY="$(cat /vault/secrets/credential_key)"; exec {{ if eq $component "web" }}/entrypoint-uwsgi.sh{{ else if eq $component "worker" }}/entrypoint-celery-worker.sh{{ else }}/entrypoint-celery-beat.sh{{ end }}'
           env:
             - {name: DD_DEBUG, value: "False"}
-            - {name: DD_ALLOWED_HOSTS, value: {{ $host | quote }}}
+            - {name: DD_ALLOWED_HOSTS, value: {{ printf "%s,%s" $host $apiHost | quote }}}
             - {name: DD_SITE_URL, value: {{ printf "https://%s" $host | quote }}}
           resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
           volumeMounts: [{name: media, mountPath: /app/media}, {name: tmp, mountPath: /tmp}]

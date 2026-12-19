@@ -7,7 +7,7 @@ chart-base:
   rbac: {create: true, rules: []}
   services:
     - {name: web, component: web, ports: [{name: http, port: 8080, targetPort: http}]}
-  pvcs: [{name: media, accessModes: [ReadWriteOnce], size: 20Gi}]
+  pvcs: [{name: media, accessModes: [ReadWriteMany], size: 20Gi}]
   networkPolicy:
     enabled: true
     extraEgress:
