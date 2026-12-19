@@ -1,0 +1,29 @@
+﻿repositories:
+  - name: istio
+    url: https://istio-release.storage.googleapis.com/charts
+releases:
+  - name: istio-base
+    namespace: istio-system
+    createNamespace: true
+    chart: istio/base
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+  - name: istiod
+    namespace: istio-system
+    chart: istio/istiod
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istio-base]
+    values:
+      - profile: ambient
+  - name: istio-cni
+    namespace: istio-system
+    chart: istio/cni
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istiod]
+    values:
+      - profile: ambient
+      - {{ requiredEnv "SELFHOST_ISTIO_CNI_VALUES" | quote }}
+  - name: ztunnel
+    namespace: istio-system
+    chart: istio/ztunnel
+    version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
+    needs: [istio-system/istio-cni]
