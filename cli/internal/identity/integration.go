@@ -3,6 +3,7 @@ package identity
 
 import (
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -47,6 +48,20 @@ func CheckMaximumSecurity(i Integration, exceptions []Exception) error {
 	case OIDC, SAML, LDAP, TrustedHeaders, ForwardAuth, Local:
 	default:
 		return fmt.Errorf("unsupported sign-in method %q", i.Method)
+	}
+	if !i.GroupMapping {
+		return fmt.Errorf("application %s route %s requires group mapping", i.Application, i.Route)
+	}
+	if len(i.RevocationMethods) == 0 {
+		return fmt.Errorf("application %s route %s requires a revocation path", i.Application, i.Route)
+	}
+	for _, method := range i.RevocationMethods {
+		if strings.TrimSpace(method) == "" {
+			return fmt.Errorf("application %s route %s has an empty revocation path", i.Application, i.Route)
+		}
+	}
+	if (i.Method == OIDC || i.Method == SAML || i.Method == LDAP) && !i.NativeSSO {
+		return fmt.Errorf("application %s route %s requires native SSO for %s", i.Application, i.Route, i.Method)
 	}
 	if !i.SecondarySignIn && i.Method != Local {
 		return nil
