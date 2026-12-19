@@ -1,3 +1,7 @@
+license:
+  accepted: false
+  usage: ""
+  authorizationReference: ""
 ﻿chart-base:
   serviceAccount: {create: true, automount: true}
   rbac: {create: true, rules: []}
@@ -31,6 +35,14 @@
             - {name: BETTER_AUTH_SECRET_FILE, value: /vault/secrets/auth_secret}
             - {name: SPARKY_FITNESS_OIDC_CLIENT_SECRET_FILE, value: /vault/secrets/oidc_secret}
             - {name: SPARKY_FITNESS_DISABLE_SIGNUP, value: "true"}
+            - {name: SPARKY_FITNESS_DISABLE_EMAIL_LOGIN, value: "true"}
+            - {name: SPARKY_FITNESS_FORCE_EMAIL_LOGIN, value: "false"}
+            - {name: SPARKY_FITNESS_DISABLE_PASSKEY_LOGIN, value: "true"}
+            - {name: SPARKY_FITNESS_FORCE_PASSKEY_LOGIN, value: "false"}
+            - {name: SPARKY_FITNESS_DISABLE_MAGIC_LINK_LOGIN, value: "true"}
+            - {name: SPARKY_FITNESS_FORCE_MAGIC_LINK_LOGIN, value: "false"}
+            - {name: SPARKY_FITNESS_OIDC_AUTH_ENABLED, value: "true"}
+            - {name: SPARKY_FITNESS_OIDC_AUTO_REGISTER, value: "false"}
             - {name: SPARKY_FITNESS_PUBLIC_API_DOCS, value: "false"}
           ports: [{name: http, containerPort: 3010}]
           resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}

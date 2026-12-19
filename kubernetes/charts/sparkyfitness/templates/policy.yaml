@@ -1,0 +1,16 @@
+{{- if not .Values.license.accepted -}}{{ fail "Accept the SparkyFitness license before deployment" }}{{- end -}}
+{{- if not (has .Values.license.usage (list "noncommercial" "commercial")) -}}{{ fail "Set license.usage to noncommercial or commercial" }}{{- end -}}
+{{- if and (eq .Values.license.usage "commercial") (not (regexMatch "^(https://[^ ]+|sha256:[a-f0-9]{64})$" .Values.license.authorizationReference)) -}}{{ fail "Commercial use requires an authorization reference" }}{{- end -}}
+{{- $base := index .Values "chart-base" -}}
+{{- $overrides := index ($base.containerEnvOverrides | default dict) "server" | default dict -}}
+{{- $issuer := required "Set server SPARKY_FITNESS_OIDC_ISSUER_URL" (index $overrides "SPARKY_FITNESS_OIDC_ISSUER_URL") -}}
+{{- $frontend := required "Set server SPARKY_FITNESS_FRONTEND_URL" (index $overrides "SPARKY_FITNESS_FRONTEND_URL") -}}
+{{- $_ := required "Set server SPARKY_FITNESS_OIDC_CLIENT_ID" (index $overrides "SPARKY_FITNESS_OIDC_CLIENT_ID") -}}
+{{- if or (not (hasPrefix "https://" $issuer)) (not (hasPrefix "https://" $frontend)) -}}{{ fail "SparkyFitness OIDC and frontend URLs must use HTTPS" }}{{- end -}}
+{{- range $name, $value := dict "SPARKY_FITNESS_DISABLE_SIGNUP" "true" "SPARKY_FITNESS_DISABLE_EMAIL_LOGIN" "true" "SPARKY_FITNESS_FORCE_EMAIL_LOGIN" "false" "SPARKY_FITNESS_DISABLE_PASSKEY_LOGIN" "true" "SPARKY_FITNESS_FORCE_PASSKEY_LOGIN" "false" "SPARKY_FITNESS_DISABLE_MAGIC_LINK_LOGIN" "true" "SPARKY_FITNESS_FORCE_MAGIC_LINK_LOGIN" "false" "SPARKY_FITNESS_OIDC_AUTH_ENABLED" "true" "SPARKY_FITNESS_OIDC_AUTO_REGISTER" "false" "SPARKY_FITNESS_LOG_LEVEL" "ERROR" -}}
+{{- if and (hasKey $overrides $name) (ne (toString (index $overrides $name)) $value) -}}{{ fail (printf "%s cannot be relaxed" $name) }}{{- end -}}
+{{- end -}}
+{{- if not $base.routing.httpRoutes -}}{{ fail "SparkyFitness requires an Authentik-protected route" }}{{- end -}}
+{{- range $route := $base.routing.httpRoutes -}}
+{{- if not (index ($route.authentik | default dict) "enabled") -}}{{ fail "Every SparkyFitness route must use Authentik" }}{{- end -}}
+{{- end -}}
