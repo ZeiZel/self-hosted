@@ -1,0 +1,13 @@
+﻿http:
+  address: 127.0.0.1:3000
+users:
+  - name: {{ adguard_home_admin_user | to_json }}
+    password: {{ adguard_home_admin_password_hash | to_json }}
+dns:
+  bind_hosts:
+    - {{ adguard_home_bind_address | to_json }}
+  port: 53
+  allowed_clients: {{ adguard_home_allowed_clients | to_json }}
+  upstream_dns: {{ adguard_home_upstreams | to_json }}
+  fallback_dns: {{ adguard_home_fallback_dns | to_json }}
+schema_version: 29

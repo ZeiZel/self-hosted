@@ -1,0 +1,96 @@
+﻿---
+- name: Validate AdGuard deployment inputs
+  ansible.builtin.assert:
+    that:
+      - adguard_home_version is match('^v[0-9]+\.[0-9]+\.[0-9]+$')
+      - adguard_home_checksum is match('^sha256:[0-9a-f]{64}$')
+      - adguard_home_allowed_clients | length > 0
+      - adguard_home_upstreams | length > 0
+      - adguard_home_fallback_dns | length > 0
+      - adguard_home_admin_user | length > 0
+      - adguard_home_admin_password_hash is match('^\$2[aby]\$')
+    fail_msg: "Provide pinned release, checksum, restricted clients, DNS upstreams and a bcrypt administrator hash."
+  no_log: true
+
+- name: Reject public or unrestricted DNS bindings
+  ansible.builtin.command:
+    argv:
+      - python3
+      - -c
+      - |
+        import ipaddress, json, sys
+        address = ipaddress.ip_address(sys.argv[1])
+        clients = json.loads(sys.argv[2])
+        assert address.is_private and not address.is_unspecified and not address.is_loopback
+        for item in clients:
+            network = ipaddress.ip_network(item, strict=False)
+            assert network.is_private and network.prefixlen > 0
+      - "{{ adguard_home_bind_address }}"
+      - "{{ adguard_home_allowed_clients | to_json }}"
+  changed_when: false
+  check_mode: false
+
+- name: Create AdGuard service account
+  ansible.builtin.user:
+    name: adguard
+    system: true
+    home: /var/lib/adguardhome
+    create_home: true
+    shell: /usr/sbin/nologin
+  become: true
+
+- name: Download pinned AdGuard release
+  ansible.builtin.get_url:
+    url: "https://github.com/AdguardTeam/AdGuardHome/releases/download/{{ adguard_home_version }}/AdGuardHome_linux_amd64.tar.gz"
+    dest: "/tmp/adguardhome-{{ adguard_home_version }}.tar.gz"
+    checksum: "{{ adguard_home_checksum }}"
+    mode: "0644"
+  become: true
+
+- name: Create AdGuard install directory
+  ansible.builtin.file:
+    path: /opt/adguardhome
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Install AdGuard binary
+  ansible.builtin.unarchive:
+    src: "/tmp/adguardhome-{{ adguard_home_version }}.tar.gz"
+    dest: /opt/adguardhome
+    remote_src: true
+    owner: root
+    group: root
+  become: true
+  notify: Restart AdGuard Home
+
+- name: Configure restricted DNS and loopback administration
+  ansible.builtin.template:
+    src: AdGuardHome.yaml.j2
+    dest: /var/lib/adguardhome/AdGuardHome.yaml
+    owner: adguard
+    group: adguard
+    mode: "0600"
+    force: false
+  become: true
+  no_log: true
+
+- name: Install AdGuard systemd service
+  ansible.builtin.template:
+    src: adguardhome.service.j2
+    dest: /etc/systemd/system/adguardhome.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: Restart AdGuard Home
+
+- name: Enable AdGuard service
+  ansible.builtin.systemd:
+    name: adguardhome
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true

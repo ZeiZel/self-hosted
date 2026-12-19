@@ -1,0 +1,10 @@
+﻿---
+adguard_home_enabled: false
+adguard_home_version: ""
+adguard_home_checksum: ""
+adguard_home_bind_address: ""
+adguard_home_allowed_clients: []
+adguard_home_upstreams: []
+adguard_home_fallback_dns: []
+adguard_home_admin_user: ""
+adguard_home_admin_password_hash: ""

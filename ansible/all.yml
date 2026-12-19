@@ -162,3 +162,11 @@
 
 - name: Optional management plane
   ansible.builtin.import_playbook: management.yml
+
+- name: Dedicated home DNS
+  hosts: dns_nodes
+  gather_facts: true
+  roles:
+    - role: adguard_home
+      when: adguard_home_enabled | default(false) | bool
+      tags: [adguard_home]
