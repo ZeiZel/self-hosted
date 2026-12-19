@@ -98,6 +98,7 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 	handle("GET /api/v1/operations", "operations:read", a.history)
 	handle("GET /api/v1/operations/{id}", "operations:read", a.history)
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
+	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
 	handle("POST /api/v1/operations", "operations:submit", a.submit)
