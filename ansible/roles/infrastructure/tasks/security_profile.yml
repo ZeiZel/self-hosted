@@ -1,9 +1,10 @@
-﻿---
+---
 - name: Validate selected security profile
   ansible.builtin.assert:
     that:
       - security_profile in ['minimal', 'maximum', 'custom']
       - security_admission_enabled | bool
+      - security_gate_enabled | bool
       - security_profile != 'maximum' or security_mfa_verified | bool
       - security_profile != 'maximum' or security_audit_verified | bool
       - security_profile != 'maximum' or security_mtls_verified | bool
