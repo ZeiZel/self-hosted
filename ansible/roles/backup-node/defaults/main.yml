@@ -36,7 +36,7 @@ backup_gid: 2000
 
 # Restic repository initialization
 restic_init_repo: true
-restic_password: "{{ vault_restic_password | default('backup-secure-password') }}"
+restic_password: "{{ vault_restic_password }}"
 
 # Monitoring
 backup_monitoring_enabled: true
