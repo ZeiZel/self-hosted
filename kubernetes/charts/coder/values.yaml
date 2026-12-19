@@ -3,6 +3,7 @@
 # ClusterRoleBinding), the custom NetworkPolicy and the Helm test Pod are relocated
 # verbatim into extraManifests; file-style ConfigMaps use typed configMaps[].
 chart-base:
+  legacySecretsAllowed: true
   podSecurityContext:
     seccompProfile:
       type: RuntimeDefault

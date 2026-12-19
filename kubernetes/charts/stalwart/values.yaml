@@ -2,6 +2,7 @@
 # Stalwart Mail & Collaboration Server. All resources are declared below under
 # the `chart-base:` key and rendered by the shared chart-base library chart.
 chart-base:
+  legacySecretsAllowed: true
   # Match the original pod securityContext (adds runAsGroup); chart-base merges in
   # the mandatory runAsNonRoot/runAsUser/fsGroup/seccompProfile defaults.
   podSecurityContext:

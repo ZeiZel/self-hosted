@@ -4,6 +4,7 @@
 # `secret` Secret (rendered as affine-secret) and are pulled via envFrom.
 # Override credentials per-environment in releases/affine.yaml.gotmpl.
 chart-base:
+  legacySecretsAllowed: true
   # affine keeps a writable root filesystem (original readOnlyRootFilesystem: false).
   securityContext:
     readOnlyRootFilesystem: false
