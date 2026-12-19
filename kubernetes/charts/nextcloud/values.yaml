@@ -1,0 +1,96 @@
+chart-base:
+  podSecurityContext: {runAsNonRoot: true, runAsUser: 33, runAsGroup: 33, fsGroup: 33, seccompProfile: {type: RuntimeDefault}}
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  configMaps:
+    - name: nginx
+      data:
+        nginx.conf: |
+          worker_processes 1;
+          pid /tmp/nginx.pid;
+          events { worker_connections 512; }
+          http {
+            include /etc/nginx/mime.types;
+            client_max_body_size 512M;
+            client_body_temp_path /tmp/client;
+            fastcgi_temp_path /tmp/fastcgi;
+            access_log off;
+            error_log /dev/stderr warn;
+            server {
+              listen 8080;
+              root /var/www/html;
+              index index.php index.html;
+              location = /robots.txt { allow all; log_not_found off; }
+              location ^~ /.well-known { return 301 /index.php$request_uri; }
+              location ~ ^/(?:build|tests|config|lib|3rdparty|templates|data)(?:$|/) { return 404; }
+              location ~ ^/(?:\.|autotest|occ|issue|indie|db_|console) { return 404; }
+              location / { rewrite ^ /index.php$request_uri; }
+              location ~ \.php(?:$|/) {
+                fastcgi_split_path_info ^(.+?\.php)(/.*)$;
+                include fastcgi_params;
+                fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+                fastcgi_param PATH_INFO $fastcgi_path_info;
+                fastcgi_param HTTPS on;
+                fastcgi_pass 127.0.0.1:9000;
+                fastcgi_request_buffering off;
+              }
+              location ~ \.(?:css|js|svg|gif|png|jpg|ico|wasm|tflite|map)$ { try_files $uri /index.php$request_uri; access_log off; }
+            }
+          }
+  workloads:
+    - kind: Deployment
+      replicas: 1
+      strategy: {type: Recreate}
+      podAnnotations: &vaultAnnotations
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: nextcloud
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.db_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-admin_user: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-admin_user: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.admin_user }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-admin_password: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-admin_password: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.admin_password }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-redis_password: secret/data/nextcloud/runtime
+        vault.hashicorp.com/agent-inject-template-redis_password: '{{ with secret "secret/data/nextcloud/runtime" }}{{ .Data.data.redis_password }}{{ end }}'
+      containers:
+        - name: nextcloud
+          image: nextcloud:31.0.14-fpm
+          env:
+            - {name: POSTGRES_HOST, value: postgresql.db.svc.cluster.local}
+            - {name: POSTGRES_DB, value: nextcloud}
+            - {name: POSTGRES_USER, value: nextcloud}
+            - {name: POSTGRES_PASSWORD_FILE, value: /vault/secrets/db_password}
+            - {name: REDIS_HOST, value: valkey-primary.db.svc.cluster.local}
+            - {name: REDIS_HOST_PASSWORD_FILE, value: /vault/secrets/redis_password}
+            - {name: NEXTCLOUD_ADMIN_USER_FILE, value: /vault/secrets/admin_user}
+            - {name: NEXTCLOUD_ADMIN_PASSWORD_FILE, value: /vault/secrets/admin_password}
+            - {name: OVERWRITEPROTOCOL, value: https}
+          ports: [{name: fpm, containerPort: 9000}]
+          resources: {requests: {cpu: 200m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+          volumeMounts: [{name: data, mountPath: /var/www/html}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: fpm}, failureThreshold: 60, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: fpm}}
+          livenessProbe: {tcpSocket: {port: fpm}}
+        - name: nginx
+          image: nginxinc/nginx-unprivileged:1.27.5-alpine
+          command: [nginx, -c, /etc/nextcloud-nginx/nginx.conf, -g, "daemon off;"]
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          volumeMounts: [{name: data, mountPath: /var/www/html, readOnly: true}, {name: nginx, mountPath: /etc/nextcloud-nginx, readOnly: true}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /status.php, port: http}, failureThreshold: 60, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /status.php, port: http}}
+          livenessProbe: {httpGet: {path: /status.php, port: http}}
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: nextcloud-data}}
+        - {name: nginx, configMap: {name: nextcloud-nginx}}
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+  services:
+    - ports: [{name: http, port: 8080, targetPort: http}]
+  pvcs: [{name: data, accessModes: [ReadWriteOnce], size: 50Gi}]
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 6379}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
