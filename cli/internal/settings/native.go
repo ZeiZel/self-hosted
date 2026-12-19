@@ -19,6 +19,39 @@ func nativeSettings(root, id string) (*Package, error) {
 		return nil, err
 	}
 	entry, ok := c.Legacy[id]
+	// Each mapping is tied to a specific upstream chart and version. Resource
+	// edits apply only to the named container, never auxiliary chart workloads.
+	if ok {
+		type vendorTarget struct {
+			repo, chart, version string
+			components           map[string]string
+		}
+		vendors := map[string]vendorTarget{
+			"traefik":      {"traefik", "traefik", "v41.6.1", map[string]string{"": "/resources/"}},
+			"cert-manager": {"jetstack", "cert-manager", "v1.19.1", map[string]string{"": "/resources/"}},
+			"gitlab":       {"gitlab", "gitlab", "8.8.2", map[string]string{"webservice-": "/gitlab/webservice/resources/", "sidekiq-": "/gitlab/sidekiq/resources/", "gitaly-": "/gitlab/gitaly/resources/", "shell-": "/gitlab/gitlab-shell/resources/"}},
+			"harbor":       {"harbor", "harbor", "1.16.2", map[string]string{"registry-": "/registry/registry/resources/", "registryController-": "/registry/controller/resources/", "jobservice-": "/jobservice/resources/"}},
+		}
+		if v, exists := vendors[id]; exists && entry.Repo == v.repo && entry.Chart == v.chart && strings.TrimPrefix(entry.Version, "v") == strings.TrimPrefix(v.version, "v") {
+			fields := map[string]any{}
+			p := &Package{Schema: Schema{"type": "object", "properties": fields}, Bindings: map[string]string{}, Native: true, providerTargets: map[string]bool{}}
+			for component, prefix := range v.components {
+				for _, metric := range []string{"cpu", "memory"} {
+					pattern := "^[1-9][0-9]*(m)?$"
+					if metric == "memory" {
+						pattern = "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$"
+					}
+					for _, suffix := range []string{"Request", "Limit"} {
+						field := component + metric + suffix
+						fields[field] = map[string]any{"type": "string", "pattern": pattern, "x-selfhost": map[string]any{"widget": metric}}
+						p.Bindings[field] = prefix + strings.ToLower(suffix) + "s/" + metric
+						p.providerTargets[p.Bindings[field]] = true
+					}
+				}
+			}
+			return p, nil
+		}
+	}
 	if ok && entry.Repo == "bitnami" {
 		// These targets are scoped to the explicitly selected vendor chart. They
 		// do not control replicas, sidecars, or the vendor's auxiliary pods.
@@ -160,7 +193,6 @@ func mergeLegacySettings(root, id string, schema Schema, bindings map[string]str
 	return native, nil
 }
 
-var providerResource = regexp.MustCompile(`^/(primary/)?resources/(requests|limits)/(cpu|memory)$`)
 var nativeTarget = regexp.MustCompile(`^/chart-base/selfhostOverrides/[a-z0-9-]+/(replicas|containers/[a-z0-9-]+/resources/(requests|limits)/(cpu|memory))$`)
 var envTarget = regexp.MustCompile(`^/chart-base/containerEnvOverrides/[a-z0-9-]+/[A-Za-z_][A-Za-z0-9_]*$`)
 var sensitiveEnv = regexp.MustCompile(`(?i)(password|passwd|secret|token|credential|private.?key|api.?key)`)
@@ -226,7 +258,7 @@ func (p *Package) NativeValues(fields map[string]any) (map[string]any, error) {
 			if def["writeOnly"] == true || ext["sensitive"] == true || ext["widget"] == "secretRef" {
 				return fmt.Errorf("%s requires a separate secret injector", field)
 			}
-			if !p.Native || !(validNativeTarget(target, value) || (providerResource.MatchString(target) && p.providerTargets[target])) {
+			if !p.Native || !(validNativeTarget(target, value) || p.providerTargets[target]) {
 				return fmt.Errorf("unsupported native binding for %s", field)
 			}
 			parts := strings.Split(target[1:], "/")

@@ -118,6 +118,9 @@ def main():
         if repo == "bitnami" and (name, chart) in {("postgres", "postgresql"), ("mysql", "mysql"), ("valkey", "valkey"), ("mongodb", "mongodb"), ("clickhouse", "clickhouse"), ("rabbitmq", "rabbitmq"), ("minio", "minio")}:
             settings_status = "vendor-primary-resources"
             settings_reason = "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded"
+        elif (name, repo, chart, version.lstrip("v")) in {("traefik", "traefik", "traefik", "41.6.1"), ("cert-manager", "jetstack", "cert-manager", "1.19.1"), ("gitlab", "gitlab", "gitlab", "8.8.2"), ("harbor", "harbor", "harbor", "1.16.2")}:
+            settings_status = "vendor-scoped-resources"
+            settings_reason = "Only reviewed containers are configurable; sidecars and other chart workloads are excluded"
         elif repo == "charts" and (root / "charts" / chart / "values.yaml").is_file():
             chart_values = yaml.safe_load((root / "charts" / chart / "values.yaml").read_text(encoding="utf-8-sig")) or {}
             workloads = (chart_values.get("chart-base") or {}).get("workloads") or []
