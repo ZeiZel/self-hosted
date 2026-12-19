@@ -2,16 +2,23 @@ package commands
 
 import (
 	"fmt"
+	"os"
+	"sort"
+	"strings"
+
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
 	"github.com/ZeiZel/self-hosted/cli/internal/dependencies"
+	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/profiles"
 	"github.com/charmbracelet/huh"
 	"github.com/spf13/cobra"
-	"sort"
 )
 
 func wizardCmd(g *Global) *cobra.Command {
-	return &cobra.Command{Use: "wizard", Short: "Preview a guided installation configuration", Args: cobra.NoArgs, RunE: func(_ *cobra.Command, _ []string) error {
+	var placement placementInput
+	var prometheus, token string
+	var hours int
+	cmd := &cobra.Command{Use: "wizard", Short: "Build a reviewable installation draft", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		paths, e := repoRoot()
 		if e != nil {
 			return e
@@ -20,23 +27,7 @@ func wizardCmd(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		state, exists, e := desired(g)
-		if e != nil {
-			return e
-		}
-		nodes, e := buildNodes()
-		if e != nil {
-			return e
-		}
-		profile := "minimal"
-		options := []huh.Option[string]{}
-		for _, name := range profiles.Names {
-			options = append(options, huh.NewOption(name, name))
-		}
-		if e = huh.NewForm(huh.NewGroup(huh.NewNote().Title("Inventory").Description(fmt.Sprintf("%d nodes have fresh, reachable allocatable observations. Capacity impact is unknown until workload manifests are supplied.", len(nodes))), huh.NewSelect[string]().Title("Installation profile").Options(options...).Value(&profile))).Run(); e != nil {
-			return e
-		}
-		p, e := profiles.Read(paths.Root, profile, c)
+		original, exists, e := desired(g)
 		if e != nil {
 			return e
 		}
@@ -44,90 +35,371 @@ func wizardCmd(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		choices := make([]huh.Option[string], 0, len(known))
-		for _, pkg := range known {
-			label := pkg.ID
-			if pkg.License == "" {
-				label += " (license unknown)"
-			} else {
-				label += " (" + pkg.License + ")"
-			}
-			choices = append(choices, huh.NewOption(label, pkg.ID))
-		}
-		selected := append([]string(nil), p.Packages...)
-		if e = huh.NewForm(huh.NewGroup(huh.NewMultiSelect[string]().Title("Select packages (resource impact unknown)").Options(choices...).Value(&selected))).Run(); e != nil {
-			return e
-		}
-		sort.Strings(selected)
-		selectedSet := map[string]bool{}
-		for _, id := range selected {
-			selectedSet[id] = true
-		}
-		unknown := []string{}
-		for _, pkg := range known {
-			if selectedSet[pkg.ID] && pkg.License == "" {
-				unknown = append(unknown, pkg.ID)
-			}
-		}
-		if len(unknown) > 0 {
-			accepted, e := confirm(fmt.Sprintf("Continue preview with unknown licenses for %v?", unknown))
-			if e != nil {
-				return e
-			}
-			if !accepted {
-				return fmt.Errorf("preview cancelled; license decisions are required")
-			}
-		}
-		candidate := *state
-		candidate.Instances = append(candidate.Instances[:0:0], state.Instances...)
-		found := map[string]bool{}
-		changes := []map[string]any{}
-		for i := range candidate.Instances {
-			item := &candidate.Instances[i]
-			if item.Cluster != g.Cluster {
-				continue
-			}
-			wanted := selectedSet[item.PackageRef]
-			found[item.PackageRef] = true
-			if item.Enabled != wanted {
-				changes = append(changes, map[string]any{"namespace": item.Namespace, "release": item.Release, "enabled": wanted})
-			}
-			item.Enabled = wanted
-		}
-		for _, id := range selected {
-			if !found[id] {
-				return fmt.Errorf("package %s has no instance; create an instance before planning", id)
-			}
-		}
-		edits, e := wizardSettings(paths.Root, g.Cluster, &candidate)
+		snapshot, e := loadWizardResources(cmd.Context(), placement, prometheus, token, hours)
 		if e != nil {
 			return e
 		}
-		providers, e := dependencies.Providers(paths.Root, g.Environment)
+		nodes, e := capacityNodes()
 		if e != nil {
 			return e
 		}
-		ordered, e := dependencies.Resolve(c, &candidate, g.Cluster, providers)
-		if e != nil {
-			return e
+		step := 0
+		profile := ""
+		search := ""
+		selected := []string{}
+		var p profiles.Profile
+		var chosenSelection profiles.Selection
+		var draft *instances.State
+		stamp := ""
+		edits := []map[string]any{}
+		var ordered []dependencies.Release
+		network, telemetry, security := "review required", "review required", "review required"
+		for {
+			switch step {
+			case 0:
+				action, e := askSelect(fmt.Sprintf("Inventory: %d nodes have current allocatable observations", len(nodes)), []string{"Continue", "Cancel"})
+				if e != nil {
+					return e
+				}
+				if action == "Cancel" {
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				}
+				step = 1
+			case 1:
+				options := append([]string{"Back"}, profiles.Names...)
+				next, e := askSelect("Installation profile (availability is independent)", options)
+				if e != nil {
+					return e
+				}
+				if next == "Back" {
+					step = 0
+					continue
+				}
+				if profile != next {
+					profile = next
+					p, e = profiles.Read(paths.Root, profile, c)
+					if e != nil {
+						return e
+					}
+					selected = append([]string(nil), p.Packages...)
+					stamp = ""
+				}
+				step = 2
+			case 2:
+				action, e := askSelect("Catalog: "+profile, []string{"Select visible packages", "Search", "Continue", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 1
+					continue
+				case "Search":
+					search, e = askString("Search package names (empty clears search)", search)
+					if e != nil {
+						return e
+					}
+					continue
+				case "Select visible packages":
+					options := wizardCatalogOptions(known, original, g.Cluster, search, snapshot)
+					if len(options) == 0 {
+						fmt.Println("No packages match the search.")
+						continue
+					}
+					visible := map[string]bool{}
+					for _, item := range known {
+						if search == "" || strings.Contains(strings.ToLower(item.ID), strings.ToLower(search)) {
+							visible[item.ID] = true
+						}
+					}
+					picked := []string{}
+					for _, id := range selected {
+						if visible[id] {
+							picked = append(picked, id)
+						}
+					}
+					if e = huh.NewMultiSelect[string]().Title("Packages (baseline CPU / memory shown when available)").Options(options...).Value(&picked).Run(); e != nil {
+						return e
+					}
+					merged := map[string]bool{}
+					for _, id := range selected {
+						if !visible[id] {
+							merged[id] = true
+						}
+					}
+					for _, id := range picked {
+						merged[id] = true
+					}
+					selected = selected[:0]
+					for id := range merged {
+						selected = append(selected, id)
+					}
+					sort.Strings(selected)
+					continue
+				case "Continue":
+					step = 3
+				}
+			case 3:
+				selectedSet := map[string]bool{}
+				for _, id := range selected {
+					selectedSet[id] = true
+				}
+				chosen, removed, e := wizardConflicts(known, selectedSet)
+				if e != nil {
+					fmt.Fprintln(os.Stderr, e)
+					step = 2
+					continue
+				}
+				profileInput := p
+				profileInput.Packages = append([]string(nil), selected...)
+				preliminary, e := profiles.SelectDetailed(profileInput, known, nil, removed, chosen, false, true, true)
+				if e != nil {
+					fmt.Fprintln(os.Stderr, "Profile:", e)
+					step = 2
+					continue
+				}
+				unknown, restricted := []string{}, []string{}
+				for _, info := range preliminary.Packages {
+					switch info.LicenseClass {
+					case profiles.LicenseUnknown:
+						unknown = append(unknown, info.ID)
+					case profiles.LicenseRestricted:
+						restricted = append(restricted, info.ID)
+					}
+				}
+				allowUnknown, allowRestricted := false, false
+				if len(unknown) > 0 {
+					allowUnknown, e = confirm(fmt.Sprintf("Approve unknown licenses for %v?", unknown))
+					if e != nil {
+						return e
+					}
+					if !allowUnknown {
+						removed = append(removed, unknown...)
+					}
+				}
+				if len(restricted) > 0 {
+					allowRestricted, e = confirm(fmt.Sprintf("Approve restricted editions for %v?", restricted))
+					if e != nil {
+						return e
+					}
+					if !allowRestricted {
+						removed = append(removed, restricted...)
+					}
+				}
+				chosenSelection, e = profiles.SelectDetailed(profileInput, known, nil, removed, chosen, false, allowUnknown, allowRestricted)
+				if e != nil {
+					fmt.Fprintln(os.Stderr, "Profile:", e)
+					step = 2
+					continue
+				}
+				if len(chosenSelection.Packages) == 0 {
+					fmt.Fprintln(os.Stderr, "Profile selection contains no packages.")
+					step = 2
+					continue
+				}
+				fmt.Printf("Profile resolves to %d packages; %d exclusions require review.\n", len(chosenSelection.Packages), len(chosenSelection.Excluded))
+				action, e := askSelect("Review selection and dependencies", []string{"Continue", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				if action == "Cancel" {
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				}
+				if action == "Back" {
+					step = 2
+					continue
+				}
+				ids := []string{}
+				approved := map[string]string{}
+				for _, item := range chosenSelection.Packages {
+					ids = append(ids, item.ID)
+					approved[item.ID] = profiles.Approval(item)
+				}
+				sort.Strings(ids)
+				nextStamp := profile + "/" + strings.Join(ids, ",")
+				if draft == nil || stamp != nextStamp {
+					draft, e = copyWizardState(original)
+					if e != nil {
+						return e
+					}
+					active := map[string]bool{}
+					for _, id := range ids {
+						active[id] = true
+					}
+					present := map[string]bool{}
+					for n := range draft.Instances {
+						i := &draft.Instances[n]
+						if i.Cluster == g.Cluster {
+							i.Enabled = active[i.PackageRef]
+							if i.Enabled {
+								i.Profile = profile
+							}
+							present[i.PackageRef] = true
+						}
+					}
+					for _, pkg := range chosenSelection.Packages {
+						if !present[pkg.ID] {
+							item, e := createWizardInstance(g, c, pkg)
+							if e != nil {
+								return e
+							}
+							item.Profile = profile
+							draft.Instances = append(draft.Instances, item)
+						}
+					}
+					if e = instances.Validate(draft, g.Environment); e != nil {
+						return e
+					}
+					edits = nil
+					stamp = nextStamp
+				}
+				versions := map[string]string{}
+				for _, pkg := range chosenSelection.Packages {
+					versions[pkg.ID] = pkg.Version
+				}
+				for n := range draft.Instances {
+					i := &draft.Instances[n]
+					if i.Cluster == g.Cluster && i.Enabled {
+						if i.Version != versions[i.PackageRef] {
+							return fmt.Errorf("instance %s/%s is pinned to a different package version; review that version before approval", i.Namespace, i.Release)
+						}
+						i.LicenseApproval = approved[i.PackageRef]
+					}
+				}
+				step = 4
+			case 4:
+				changed, e := wizardSettings(paths.Root, g.Cluster, draft, snapshot.recommendations)
+				if e != nil {
+					return e
+				}
+				edits = append(edits, changed...)
+				action, e := askSelect("Settings draft", []string{"Continue", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 2
+				default:
+					step = 5
+				}
+			case 5:
+				providers, e := dependencies.Providers(paths.Root, g.Environment)
+				if e != nil {
+					return e
+				}
+				if e = wizardProviders(known, draft, g.Cluster, providers); e != nil {
+					return e
+				}
+				ordered, e = dependencies.Resolve(c, draft, g.Cluster, providers)
+				if e != nil {
+					fmt.Fprintln(os.Stderr, "Dependency resolution:", e)
+					action, err := askSelect("Resolve dependency configuration", []string{"Back to settings", "Back to catalog", "Cancel"})
+					if err != nil {
+						return err
+					}
+					switch action {
+					case "Back to settings":
+						step = 4
+					case "Back to catalog":
+						step = 2
+					default:
+						fmt.Println("Wizard cancelled; desired state is unchanged.")
+						return nil
+					}
+					continue
+				}
+				action, e := askSelect(fmt.Sprintf("Dependencies: %d ordered releases", len(ordered)), []string{"Continue", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 4
+				default:
+					step = 6
+				}
+			case 6:
+				action, e := askSelect("Networking and VPN integration", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 5
+				default:
+					network = action
+					step = 7
+				}
+			case 7:
+				action, e := askSelect("Telemetry integration", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 6
+				default:
+					telemetry = action
+					step = 8
+				}
+			case 8:
+				action, e := askSelect("Security, backups and updates", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 7
+				default:
+					security = action
+					step = 9
+				}
+			case 9:
+				estimate, status := snapshot.placement(draft, g.Cluster, ordered, edits)
+				preview := map[string]any{"profile": profile, "selection": chosenSelection, "changes": wizardDiff(paths.Root, g.Cluster, original, draft), "orderedReleases": ordered, "resourceImpact": status, "placement": estimate, "integrationReview": map[string]string{"networkAndVPN": network, "telemetry": telemetry, "securityBackupUpdates": security}, "deployed": false}
+				if e = printJSON(preview); e != nil {
+					return e
+				}
+				action, e := askSelect("Final desired-state diff", []string{"Save desired state", "Back", "Cancel"})
+				if e != nil {
+					return e
+				}
+				switch action {
+				case "Cancel":
+					fmt.Println("Wizard cancelled; desired state is unchanged.")
+					return nil
+				case "Back":
+					step = 8
+				default:
+					return saveDesired(g, draft, exists)
+				}
+			}
 		}
-		review := ""
-		if e = huh.NewForm(huh.NewGroup(huh.NewNote().Title("Networking, VPN and telemetry").Description("Review these integrations separately; this preview does not modify them."), huh.NewNote().Title("Security, backups and updates").Description("Review policies separately. These integrations are not configured by this preview."), huh.NewInput().Title("Type PREVIEW to display the final diff").Value(&review))).Run(); e != nil {
-			return e
-		}
-		if review != "PREVIEW" {
-			return fmt.Errorf("preview cancelled")
-		}
-		if e = printJSON(map[string]any{"profile": profile, "instances": changes, "settings": edits, "orderedReleases": ordered, "resourceImpact": "unknown", "integrations": "review required", "applied": false}); e != nil {
-			return e
-		}
-		save := false
-		if e = huh.NewConfirm().Title("Save this desired state locally?").Description("Review the Git diff before committing. Deployment is a separate step.").Affirmative("Save").Negative("Leave unchanged").Value(&save).Run(); e != nil {
-			return e
-		}
-		if !save {
-			return nil
-		}
-		return saveDesired(g, &candidate, exists)
 	}}
+	placement.flags(cmd)
+	cmd.Flags().StringVar(&prometheus, "prometheus", "", "Trusted HTTPS Prometheus endpoint for recommendations")
+	cmd.Flags().StringVar(&token, "prometheus-token-file", "", "Private Prometheus credential file")
+	cmd.Flags().IntVar(&hours, "window-hours", 168, "Recommendation history window")
+	return cmd
 }
