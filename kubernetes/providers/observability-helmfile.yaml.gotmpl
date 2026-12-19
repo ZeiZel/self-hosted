@@ -1,4 +1,4 @@
-﻿repositories:
+repositories:
   - name: grafana
     url: https://grafana.github.io/helm-charts
   - name: prometheus-community
@@ -44,7 +44,17 @@ releases:
     createNamespace: true
     chart: grafana/grafana
     version: {{ requiredEnv "SELFHOST_GRAFANA_VERSION" | quote }}
-    values: [{{ requiredEnv "SELFHOST_GRAFANA_VALUES" | quote }}]
+    values:
+      - {{ requiredEnv "SELFHOST_GRAFANA_VALUES" | quote }}
+      - sidecar:
+          dashboards:
+            enabled: true
+            searchNamespace: monitoring
+            label: grafana_dashboard
+  - name: selfhost-dashboards
+    namespace: monitoring
+    chart: ./observability-dashboards
+    needs: [monitoring/selfhost-grafana]
 {{- end }}
 {{- if eq (env "SELFHOST_LOKI_ENABLED") "true" }}
   - name: selfhost-loki
