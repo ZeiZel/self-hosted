@@ -3,7 +3,25 @@
     url: https://grafana.github.io/helm-charts
   - name: prometheus-community
     url: https://prometheus-community.github.io/helm-charts
+{{- if and (eq (env "SELFHOST_PROMETHEUS_ENABLED") "true") (eq (env "SELFHOST_PROMETHEUS_OPERATOR_ENABLED") "true") }}
+{{- fail "Choose either Prometheus or the Prometheus Operator stack to avoid duplicate metrics collectors" }}
+{{- end }}
 releases:
+{{- if eq (env "SELFHOST_PROMETHEUS_OPERATOR_ENABLED") "true" }}
+  - name: selfhost-prometheus-operator
+    namespace: monitoring
+    createNamespace: true
+    chart: prometheus-community/kube-prometheus-stack
+    version: {{ requiredEnv "SELFHOST_PROMETHEUS_OPERATOR_VERSION" | quote }}
+    values:
+      - grafana: {enabled: false}
+        alertmanager: {enabled: false}
+        prometheus:
+          prometheusSpec:
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+      - {{ requiredEnv "SELFHOST_PROMETHEUS_OPERATOR_VALUES" | quote }}
+{{- end }}
 {{- if eq (env "SELFHOST_PROMETHEUS_ENABLED") "true" }}
   - name: selfhost-prometheus
     namespace: monitoring
@@ -11,6 +29,14 @@ releases:
     chart: prometheus-community/prometheus
     version: {{ requiredEnv "SELFHOST_PROMETHEUS_VERSION" | quote }}
     values: [{{ requiredEnv "SELFHOST_PROMETHEUS_VALUES" | quote }}]
+{{- end }}
+{{- if eq (env "SELFHOST_ALERTMANAGER_ENABLED") "true" }}
+  - name: selfhost-alertmanager
+    namespace: monitoring
+    createNamespace: true
+    chart: prometheus-community/alertmanager
+    version: {{ requiredEnv "SELFHOST_ALERTMANAGER_VERSION" | quote }}
+    values: [{{ requiredEnv "SELFHOST_ALERTMANAGER_VALUES" | quote }}]
 {{- end }}
 {{- if eq (env "SELFHOST_GRAFANA_ENABLED") "true" }}
   - name: selfhost-grafana
