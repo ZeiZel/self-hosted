@@ -25,10 +25,25 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
+- name: Include staged OpenBao installation
+  ansible.builtin.include_tasks: openbao.yml
+  when: openbao_enabled | bool
+  tags: [infrastructure, openbao]
+
+- name: Include scoped OpenBao provisioning
+  ansible.builtin.include_tasks: openbao_provision.yml
+  when: openbao_provision_enabled | bool
+  tags: [infrastructure, openbao_provision]
+
 - name: Include catalog adapter
   ansible.builtin.include_tasks: catalog.yml
   when: catalog_adapter_enabled | bool and selfhost_plan_path | length > 0
   tags: [infrastructure, catalog]
+
+- name: Validate optional security profile
+  ansible.builtin.include_tasks: security_profile.yml
+  when: security_profile_enabled | bool
+  tags: [infrastructure, security]
 
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
@@ -107,16 +122,6 @@
   ansible.builtin.include_tasks: redis_provider.yml
   when: redis_provider_enabled | bool
   tags: [infrastructure, redis_provider]
-
-- name: Include staged OpenBao installation
-  ansible.builtin.include_tasks: openbao.yml
-  when: openbao_enabled | bool
-  tags: [infrastructure, openbao]
-
-- name: Include scoped OpenBao provisioning
-  ansible.builtin.include_tasks: openbao_provision.yml
-  when: openbao_provision_enabled | bool
-  tags: [infrastructure, openbao_provision]
 
 - name: Include optional security admission
   ansible.builtin.include_tasks: security.yml
