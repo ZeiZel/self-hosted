@@ -18,6 +18,12 @@ releases:
   {{- if $v | getOrNil "namespace" }}
   namespace: {{ $v.namespace }}
   {{- end }}
+  {{- if eq $release "gitlab" }}
+  postRenderer: selfhost
+  postRendererArgs:
+    - gitlab-vault-render
+    - {{ env "SELFHOST_GITLAB_VAULT_CONFIG" | default "/etc/selfhost/gitlab-vault-map.json" | quote }}
+  {{- end }}
   missingFileHandler: Info
   values:
     {{- if $v | getOrNil "valueFiles" }}
