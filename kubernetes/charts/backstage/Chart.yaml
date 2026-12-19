@@ -1,0 +1,9 @@
+apiVersion: v2
+name: backstage
+type: application
+version: 1.0.0
+description: Backstage portal with a site-provided image
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base
