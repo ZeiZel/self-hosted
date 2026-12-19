@@ -13,15 +13,18 @@ import (
 )
 
 type Instance struct {
-	Cluster     string         `yaml:"cluster" json:"cluster"`
-	Environment string         `yaml:"environment" json:"environment"`
-	Namespace   string         `yaml:"namespace" json:"namespace"`
-	Release     string         `yaml:"release" json:"release"`
-	PackageRef  string         `yaml:"packageRef" json:"packageRef"`
-	Version     string         `yaml:"version" json:"version"`
-	Enabled     bool           `yaml:"enabled" json:"enabled"`
-	Settings    map[string]any `yaml:"settings,omitempty" json:"settings,omitempty"`
-	Lockfile    string         `yaml:"lockfile,omitempty" json:"lockfile,omitempty"`
+	Cluster         string         `yaml:"cluster" json:"cluster"`
+	Environment     string         `yaml:"environment" json:"environment"`
+	Namespace       string         `yaml:"namespace" json:"namespace"`
+	Release         string         `yaml:"release" json:"release"`
+	PackageRef      string         `yaml:"packageRef" json:"packageRef"`
+	Version         string         `yaml:"version" json:"version"`
+	Enabled         bool           `yaml:"enabled" json:"enabled"`
+	Settings        map[string]any `yaml:"settings,omitempty" json:"settings,omitempty"`
+	Lockfile        string         `yaml:"lockfile,omitempty" json:"lockfile,omitempty"`
+	Replicas        *int           `yaml:"replicas,omitempty" json:"replicas,omitempty"`
+	StoppedReplicas *int           `yaml:"stoppedReplicas,omitempty" json:"stoppedReplicas,omitempty"`
+	HPAOwned        *bool          `yaml:"hpaOwned,omitempty" json:"hpaOwned,omitempty"`
 }
 type State struct {
 	APIVersion string     `yaml:"apiVersion" json:"apiVersion"`
@@ -44,6 +47,12 @@ func Validate(s *State, env string) error {
 	for _, i := range s.Instances {
 		if !safe.MatchString(i.Cluster) || i.Environment != env || !safe.MatchString(i.Namespace) || !safe.MatchString(i.Release) || !safe.MatchString(i.PackageRef) || i.Version == "" {
 			return fmt.Errorf("invalid instance %q in environment %q", i.Release, env)
+		}
+		if i.Replicas != nil && *i.Replicas < 0 {
+			return fmt.Errorf("invalid replica count for %s", i.Release)
+		}
+		if i.StoppedReplicas != nil && (*i.StoppedReplicas < 1 || i.Replicas == nil || *i.Replicas != 0) {
+			return fmt.Errorf("invalid stopped state for %s", i.Release)
 		}
 		key := i.Cluster + "/" + i.Namespace + "/" + i.Release
 		if seen[key] {

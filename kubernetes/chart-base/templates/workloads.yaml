@@ -49,9 +49,9 @@ spec:
       {{- include "chart-base.podSpec" (dict "top" $top "w" (merge (dict "restartPolicy" ($w.restartPolicy | default "OnFailure")) $w)) | nindent 6 }}
 {{- else }}
   {{- if eq $kind "Deployment" }}
-  replicas: {{ $w.replicas | default 1 }}
+  replicas: {{ if hasKey $w "replicas" }}{{ $w.replicas }}{{ else }}1{{ end }}
   {{- else if eq $kind "StatefulSet" }}
-  replicas: {{ $w.replicas | default 1 }}
+  replicas: {{ if hasKey $w "replicas" }}{{ $w.replicas }}{{ else }}1{{ end }}
   serviceName: {{ $w.serviceName | default $name }}
   {{- end }}
   selector:

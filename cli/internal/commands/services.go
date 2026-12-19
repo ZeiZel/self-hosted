@@ -241,6 +241,7 @@ func newServicesCmd(g *Global) *cobra.Command {
 		summary,
 		migrateInstancesCmd(g),
 	)
+	cmd.AddCommand(serviceLifecycleCommands(g)...)
 	return cmd
 }
 
