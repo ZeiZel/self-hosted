@@ -5,6 +5,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+ "crypto/hmac"
+ "encoding/base64"
+ "strconv"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/hex"
@@ -34,6 +37,7 @@ type Project struct {
 	Done           string `json:"done_state"`
 }
 type Config struct {
+ WebhookAuth string `json:"webhook_auth"`
 	BaseURL  string    `json:"base_url"`
 	Database string    `json:"database"`
 	Projects []Project `json:"projects"`
@@ -42,6 +46,7 @@ type Handler struct {
 	cfg           Config
 	db            *sql.DB
 	token, apiKey string
+ signingKey []byte
 	client        *http.Client
 	mu            sync.Mutex
 }
@@ -93,15 +98,18 @@ func (e *event) UnmarshalJSON(b []byte) error {
 
 var segment = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
-func Open(cfg Config, token, apiKey string) (*Handler, error) {
+func Open(cfg Config, token, apiKey string
+ signingKey []byte) (*Handler, error) {
 	u, err := url.Parse(cfg.BaseURL)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Path != "" && u.Path != "/") {
 		return nil, fmt.Errorf("Plane URL must be an HTTPS origin")
 	}
-	if cfg.Database == "" || len(token) < 24 || apiKey == "" || len(cfg.Projects) == 0 {
+	if cfg.Database == "" || apiKey == "" || len(cfg.Projects) == 0 || (cfg.WebhookAuth != "signed" && cfg.WebhookAuth != "legacy") {
 		return nil, fmt.Errorf("database, webhook token, API key and project mappings are required")
 	}
-	seen := map[int64]bool{}
+	var signingKey []byte
+ if cfg.WebhookAuth=="signed" { if !strings.HasPrefix(token,"whsec_") { return nil,fmt.Errorf("signed webhooks require a signing token") };signingKey,err=base64.StdEncoding.DecodeString(strings.TrimPrefix(token,"whsec_"));if err!=nil||len(signingKey)<24{return nil,fmt.Errorf("invalid webhook signing token")} } else if len(token)<24 { return nil,fmt.Errorf("legacy webhook token required") }
+ seen := map[int64]bool{}
 	for _, p := range cfg.Projects {
 		if p.GitLabID <= 0 || seen[p.GitLabID] || !segment.MatchString(p.Workspace) || !segment.MatchString(p.PlaneProjectID) || !regexp.MustCompile(`^[A-Z][A-Z0-9]*$`).MatchString(p.Prefix) || p.InProgress == "" || p.InReview == "" || p.Approved == "" || p.Done == "" {
 			return nil, fmt.Errorf("invalid project mapping")
@@ -129,7 +137,7 @@ func Open(cfg Config, token, apiKey string) (*Handler, error) {
 		db.Close()
 		return nil, err
 	}
-	return &Handler{cfg: cfg, db: db, token: token, apiKey: apiKey, client: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	return &Handler{cfg: cfg, db: db, token: token, apiKey: apiKey, signingKey:signingKey, client: &http.Client{Timeout: 15 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
 func (h *Handler) Close() error { return h.db.Close() }
 func parseTime(s string) (time.Time, error) {
@@ -145,28 +153,19 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", 405)
 		return
 	}
-	tokens := r.Header.Values("X-Gitlab-Token")
-	if len(tokens) != 1 || subtle.ConstantTimeCompare([]byte(tokens[0]), []byte(h.token)) != 1 {
-		http.Error(w, "unauthorized", 401)
-		return
-	}
-	if r.Header.Get("X-Gitlab-Event") != "Merge Request Hook" {
-		http.Error(w, "unsupported event", 400)
-		return
-	}
-	delivery := r.Header.Get("Idempotency-Key")
-	if delivery == "" {
-		delivery = r.Header.Get("X-Gitlab-Event-UUID")
-	}
-	if delivery == "" || len(delivery) > 200 {
-		http.Error(w, "missing delivery ID", 400)
-		return
-	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
-	if err != nil {
-		http.Error(w, "invalid body", 400)
-		return
-	}
+body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
+ if err != nil { http.Error(w,"invalid body",400);return }
+ delivery := ""
+ if h.cfg.WebhookAuth == "signed" {
+  delivery,err = h.verifySignature(r,body)
+  if err != nil { http.Error(w,"unauthorized",401);return }
+ } else {
+  tokens:=r.Header.Values("X-Gitlab-Token")
+  if len(tokens)!=1 || subtle.ConstantTimeCompare([]byte(tokens[0]),[]byte(h.token))!=1 { http.Error(w,"unauthorized",401);return }
+  delivery=r.Header.Get("Idempotency-Key");if delivery==""{delivery=r.Header.Get("X-Gitlab-Event-UUID")}
+ }
+ if r.Header.Get("X-Gitlab-Event")!="Merge Request Hook"{http.Error(w,"unsupported event",400);return}
+ if delivery=="" || len(delivery)>200 {http.Error(w,"missing delivery ID",400);return}
 	var e event
 	if json.Unmarshal(body, &e) != nil || e.ObjectKind != "merge_request" || e.Object.ID <= 0 {
 		http.Error(w, "invalid event", 400)
@@ -313,4 +312,8 @@ func (h *Handler) update(ctx context.Context, p Project, key, state string) erro
 		return fmt.Errorf("patch status %d", res.StatusCode)
 	}
 	return nil
+}
+// verifySignature verifies GitLab's Standard Webhooks signature and freshness.
+func(h *Handler)verifySignature(r *http.Request,body []byte)(string,error){
+ ids,timestamps,signatures:=r.Header.Values("Webhook-Id"),r.Header.Values("Webhook-Timestamp"),r.Header.Values("Webhook-Signature");if len(ids)!=1||len(timestamps)!=1||len(signatures)!=1||ids[0]==""||len(ids[0])>200{return "",fmt.Errorf("invalid signature headers")};seconds,err:=strconv.ParseInt(timestamps[0],10,64);if err!=nil{return "",err};delta:=time.Since(time.Unix(seconds,0));if delta < -5*time.Minute || delta > 5*time.Minute{return "",fmt.Errorf("stale signature")};mac:=hmac.New(sha256.New,h.signingKey);_,_=mac.Write([]byte(ids[0]+"."+timestamps[0]+"."));_,_=mac.Write(body);expected:=mac.Sum(nil);for _,part:=range strings.Fields(signatures[0]){version,signature,ok:=strings.Cut(part,",");if !ok||version!="v1"{continue};decoded,err:=base64.StdEncoding.DecodeString(signature);if err==nil&&hmac.Equal(decoded,expected){return ids[0],nil}};return "",fmt.Errorf("invalid signature")
 }
