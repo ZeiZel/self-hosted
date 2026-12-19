@@ -31,7 +31,7 @@ function SelfhostPage() {
     {can('catalog', 'observed:read') && <Observed />}
     {can('operations', 'operations:read') && <DataPanel title="Operations" load={loadOperations} />}
     {can('cost', 'cost:read') && <CostPanel canEdit={can('operations', 'operations:plan') && can('operations', 'operations:submit') && can('catalog', 'settings:read') && can('operations', 'instances:configure')} />}
-    {can('access', 'access:read') && <AccessPanel />}
+    {can('access', 'access:read') && <AccessPanel session={session} />}
   </main>;
 }
 registerRoute({ path: '/selfhost', sidebar: 'selfhost', name: 'Selfhost', component: SelfhostPage });
