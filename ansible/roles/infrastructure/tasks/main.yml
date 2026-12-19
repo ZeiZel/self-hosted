@@ -53,6 +53,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional observability components
+  ansible.builtin.include_tasks: observability.yml
+  when: observability_enabled | bool
+  tags: [infrastructure, observability]
+
 - name: Include optional Istio ambient mesh
   ansible.builtin.include_tasks: istio.yml
   when: istio_enabled | bool

@@ -120,3 +120,6 @@ istio_enabled: false
 istio_chart_version: ""
 istio_cni_values_file: ""
 istio_cni_compatibility_reviewed: false
+
+observability_enabled: false
+observability_environment: {}
