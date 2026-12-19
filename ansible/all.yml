@@ -153,3 +153,6 @@
   roles:
     - role: validate
       tags: [validate, verify, test]
+
+- name: Approved Selfhost operation
+  ansible.builtin.import_playbook: selfhost_restart.yml
