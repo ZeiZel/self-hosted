@@ -40,6 +40,32 @@
           "vaultPath": {
             "type": "string",
             "pattern": "^secret/data/[a-zA-Z0-9_/-]+$"
+          },
+          "smtpEnabled": {
+            "type": "boolean"
+          },
+          "smtpHost": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9.-]+$"
+          },
+          "smtpPort": {
+            "type": "string",
+            "pattern": "^[0-9]{1,5}$"
+          },
+          "smtpUser": {
+            "type": "string",
+            "pattern": "^[^\\s]+$"
+          },
+          "smtpFrom": {
+            "type": "string",
+            "pattern": "^[^\\s@]+@[^\\s@]+$"
+          },
+          "smtpSecurity": {
+            "type": "string",
+            "enum": [
+              "starttls",
+              "force_tls"
+            ]
           }
         }
       }
@@ -53,6 +79,24 @@
       },
       "vaultPath": {
         "target": "/chart-base/vaultMigration/path"
+      },
+      "smtpEnabled": {
+        "target": "/chart-base/vaultMigration/smtpEnabled"
+      },
+      "smtpHost": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_HOST"
+      },
+      "smtpPort": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_PORT"
+      },
+      "smtpUser": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_USERNAME"
+      },
+      "smtpFrom": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_FROM"
+      },
+      "smtpSecurity": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_SECURITY"
       }
     }
   }
