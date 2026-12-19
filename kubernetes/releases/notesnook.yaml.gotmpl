@@ -5,6 +5,8 @@
 {{- $sse := required "Set notesnook.sseURL" $cfg.sseURL -}}
 {{- $attachments := required "Set notesnook.attachmentsURL" $cfg.attachmentsURL -}}
 {{- $monograph := required "Set notesnook.monographURL" $cfg.monographURL -}}
+{{- $s3 := required "Set notesnook.s3InternalURL" $cfg.s3InternalURL -}}
+{{- if not (regexMatch "^https://[a-zA-Z0-9.-]+(:[0-9]+)?$" $s3) -}}{{ fail "Notesnook S3 endpoint must use HTTPS" }}{{- end -}}
 {{- $instance := required "Set notesnook.instanceName" $cfg.instanceName -}}
 {{- range $u := list $app $api $identity $sse $attachments $monograph -}}
 {{- if not (regexMatch "^https://[a-zA-Z0-9.-]+$" $u) -}}{{ fail "Notesnook public URLs must be HTTPS origins" }}{{- end -}}
@@ -21,6 +23,7 @@ chart-base:
       IDENTITY_SERVER_URL: {{ $identity | quote }}
       ATTACHMENTS_SERVER_PUBLIC_URL: {{ $attachments | quote }}
       S3_SERVICE_URL: {{ $attachments | quote }}
+      S3_INTERNAL_SERVICE_URL: {{ $s3 | quote }}
       MONOGRAPH_PUBLIC_URL: {{ $monograph | quote }}
     {{- end }}
   routing:
