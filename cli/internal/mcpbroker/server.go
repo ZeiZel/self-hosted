@@ -120,6 +120,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/oauth/start":
 		s.oauthStart(w, r, id, body)
 		return
+	case "/oauth/revoke":
+		s.oauthRevoke(w, r, id, body)
+		return
 	case "/session":
 		var req struct {
 			Audience string   `json:"audience"`

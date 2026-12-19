@@ -30,6 +30,7 @@ type Provider struct {
 	AuthorizationURL string   `json:"authorizationURL"`
 	TokenURL         string   `json:"tokenURL"`
 	UserInfoURL      string   `json:"userInfoURL"`
+	RevocationURL    string   `json:"revocationURL"`
 	RedirectURL      string   `json:"redirectURL"`
 	ClientID         string   `json:"clientID"`
 	ClientSecretFile string   `json:"clientSecretFile"`
@@ -56,7 +57,7 @@ func Open(v *delegation.Vault, database string, providers []Provider) (*Manager,
 	}
 	p := map[string]Provider{}
 	for _, provider := range providers {
-		if !namePattern.MatchString(provider.Target) || provider.Audience == "" || !validURL(provider.AuthorizationURL) || !validURL(provider.TokenURL) || !validURL(provider.UserInfoURL) || !validURL(provider.RedirectURL) || provider.ClientID == "" || provider.ClientSecretFile == "" || len(provider.Scopes) == 0 {
+		if !namePattern.MatchString(provider.Target) || provider.Audience == "" || !validURL(provider.AuthorizationURL) || !validURL(provider.TokenURL) || !validURL(provider.UserInfoURL) || !validURL(provider.RevocationURL) || !validURL(provider.RedirectURL) || provider.ClientID == "" || provider.ClientSecretFile == "" || len(provider.Scopes) == 0 {
 			return nil, errors.New("invalid OAuth provider")
 		}
 		for _, scope := range provider.Scopes {
@@ -301,4 +302,58 @@ func (m *Manager) Lookup(ctx context.Context, issuer, subject, session, state st
 		return "", "", "", errors.New("authorization state invalid")
 	}
 	return sessionAudience, audience, target, nil
+}
+
+// Revoke disables local use before requesting provider-side OAuth revocation.
+// A failed provider call leaves the record revoked and can be retried safely.
+func (m *Manager) Revoke(ctx context.Context, issuer, subject, audience, target, providerSubject string) error {
+	p, ok := m.providers[key(target, audience)]
+	if !ok {
+		return errors.New("delegation unavailable")
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	record, version, e := m.vault.Read(ctx, issuer, subject, target)
+	if e != nil {
+		return e
+	}
+	if record.Issuer != issuer || record.Subject != subject || record.Audience != audience || record.ProviderSubject != providerSubject {
+		return errors.New("delegation unavailable")
+	}
+	if !record.Revoked {
+		record.Revoked = true
+		if e = m.vault.Write(ctx, issuer, subject, target, record, version); e != nil {
+			return e
+		}
+		version++
+	}
+	token := record.RefreshToken
+	if token == "" {
+		token = record.AccessToken
+	}
+	if token != "" {
+		clientSecret, e := secret(p.ClientSecretFile)
+		if e != nil {
+			return e
+		}
+		form := url.Values{"token": {token}}
+		req, e := http.NewRequestWithContext(ctx, http.MethodPost, p.RevocationURL, strings.NewReader(form.Encode()))
+		if e != nil {
+			return e
+		}
+		req.SetBasicAuth(p.ClientID, clientSecret)
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		res, e := m.client.Do(req)
+		if e != nil {
+			return errors.New("provider revocation pending")
+		}
+		io.Copy(io.Discard, io.LimitReader(res.Body, 1<<20))
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			return errors.New("provider revocation pending")
+		}
+	}
+	record.AccessToken = ""
+	record.RefreshToken = ""
+	return m.vault.Write(ctx, issuer, subject, target, record, version)
 }
