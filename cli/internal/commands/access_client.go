@@ -83,6 +83,26 @@ func accessClientCmd(_ *Global) *cobra.Command {
 		}
 		return printJSON(data)
 	}
+	ad := &cobra.Command{Use: "ad", Short: "Manage the delegated directory connector"}
+	for _, op := range []string{"status", "test", "sync", "search", "membership", "edit", "create"} {
+		var file string
+		action := &cobra.Command{Use: op, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, args []string) error {
+			if op == "status" {
+				return run(cmd, "directory", nil, nil)
+			}
+			body := map[string]any{}
+			if op != "test" && op != "sync" {
+				raw, err := os.ReadFile(file)
+				if err != nil || len(raw) > 16384 || json.Unmarshal(raw, &body) != nil || body == nil {
+					return fmt.Errorf("provide a JSON object in --request")
+				}
+			}
+			return run(cmd, "ad/"+op, nil, body)
+		}}
+		action.Flags().StringVar(&file, "request", "", "Path to a directory action JSON object")
+		ad.AddCommand(action)
+	}
+	root.AddCommand(ad)
 	var query string
 	list := &cobra.Command{Use: "list VIEW", Short: "List records in the current authenticated scope", ValidArgs: views, Args: cobra.ExactValidArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		return run(cmd, args[0], url.Values{"q": {query}}, nil)

@@ -15,6 +15,10 @@ type View = typeof views[number];
 export function AccessPanel({ session }: { session: Session }) {
   const [view, setView] = useState<View>('users');
   const [data, setData] = useState<unknown>();
+  const [base, setBase] = useState('');
+  const [userDN, setUserDN] = useState('');
+  const [target, setTarget] = useState('');
+  const [found, setFound] = useState<{DN:string; AccountName:string}[]>([]);
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
   const [revision, refresh] = useState(0);
@@ -74,6 +78,7 @@ export function AccessPanel({ session }: { session: Session }) {
       } else setPreview(await api.post<Review>('/access/matrix', { edits }));
     });
   }
+  const ad = data as { mode:string; readOnly:boolean; lastSync:Record<string,string>; ous?:string[]; groups?:string[] };
   const directory = view === 'users' || view === 'groups';
   const users = (directory ? view === 'groups' ? groups.groups : (data ?? []) as User[] : [])
     .filter(u => [u.ID, u.Mail, u.DisplayName, u.Department].join(' ').toLowerCase().includes(query.toLowerCase()));
@@ -116,7 +121,33 @@ export function AccessPanel({ session }: { session: Session }) {
       {preview && <><p>Changes to effective access</p><ul>{(preview.impact ?? []).map((r,i) => <li key={i}>
         {r.Subject} · {r.Resource} · {r.Action} · {r.Before ? 'allowed' : 'unavailable'} → {r.Denied ? 'denied' : r.After ? 'allowed' : 'unavailable'}
       </li>)}</ul></>}
-    </> : view === 'requests' ? <>
+    </> : view === 'directory' ? <fieldset disabled={busy}>
+      <legend>{ad.mode} · {ad.readOnly ? 'Read only' : 'Delegated writes enabled'}</legend>
+      {Object.entries(ad.lastSync ?? {}).map(([source,time]) => <p key={source}>{source} · {time}</p>)}
+      {ad.ous && can('directory:sync') && <>
+        <button onClick={() => run(async () => setDetails(await api.post('/access/ad/test',{})))}>Test connection</button>
+        <button onClick={() => run(() => mutate('ad/sync',{}))}>Sync now</button>
+      </>}
+      {ad.ous && can('directory:read') && <>
+        <label>Organizational unit <select value={base} onChange={e => {setBase(e.target.value); setUserDN(''); setFound([]);}}>
+          <option value="">Select OU</option>{ad.ous.map(dn => <option key={dn}>{dn}</option>)}</select></label>
+        <label>Account <input type="search" value={query} onChange={e => { setQuery(e.target.value); setUserDN(''); setFound([]); }} /></label>
+        <button disabled={!base || query.length < 2} onClick={() => run(async () => setFound(await api.post<typeof found>('/access/ad/search',{ BaseDN:base, Query:query }) ?? []))}>Search AD</button>
+        <select value={userDN} onChange={e => setUserDN(e.target.value)}><option value="">Select user</option>
+          {found.map(u => <option key={u.DN} value={u.DN}>{u.AccountName} · {u.DN}</option>)}</select>
+        {!ad.readOnly && can('directory:membership:write') && <>
+          <select value={target} onChange={e => setTarget(e.target.value)}><option value="">Select delegated group</option>
+            {ad.groups?.map(dn => <option key={dn}>{dn}</option>)}</select>
+          {[true,false].map(present => <button key={String(present)} disabled={!userDN || !target} onClick={() => run(async () => {
+            if (window.confirm((present ? 'Add ' : 'Remove ') + userDN + (present ? ' to ' : ' from ') + target + '?')) {
+              await mutate('ad/membership',{ UserDN:userDN, GroupDN:target, Present:present });
+              if (can('directory:sync')) await mutate('ad/sync',{});
+            }
+          })}>{present ? 'Add to group' : 'Remove from group'}</button>)}
+        </>}
+      </>}
+      {!!details && <pre>{JSON.stringify(details,null,2)}</pre>}
+    </fieldset> : view === 'requests' ? <>
       {can('access:request') && <fieldset disabled={busy}><legend>Temporary restart access</legend>
         <select value={resource} onChange={e => setResource(e.target.value)}><option value="">Choose instance</option>
           {instances.map(i => <option value={i.id} key={i.id}>{i.release}</option>)}</select>
