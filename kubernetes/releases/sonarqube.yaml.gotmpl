@@ -4,6 +4,9 @@
 {{- $host := required "Set sonarqube.host" $cfg.host -}}
 {{- $auth := required "Set sonarqube.authentikAddress" $cfg.authentikAddress -}}
 {{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "sonarqube.host must be a DNS name" }}{{- end }}
+sonarqube:
+  host: {{ $host | quote }}
+  apiMiddleware: {{ $cfg.apiMiddleware | default "" | quote }}
 chart-base:
   workloads:
     - kind: Deployment
@@ -30,7 +33,7 @@ chart-base:
             - {name: SONAR_JDBC_USERNAME, value: sonarqube}
           ports: [{name: http, containerPort: 9000}]
           resources: {requests: {cpu: 500m, memory: 2Gi}, limits: {cpu: "2", memory: 4Gi}}
-          volumeMounts: [{name: data, mountPath: /opt/sonarqube/data}, {name: extensions, mountPath: /opt/sonarqube/extensions}, {name: logs, mountPath: /opt/sonarqube/logs}, {name: tmp, mountPath: /opt/sonarqube/temp}]
+          volumeMounts: [{name: data, mountPath: /opt/sonarqube/data}, {name: extensions, mountPath: /opt/sonarqube/extensions}, {name: logs, mountPath: /opt/sonarqube/logs}, {name: tmp, mountPath: /opt/sonarqube/temp}, {name: system-tmp, mountPath: /tmp}]
           startupProbe: {httpGet: {path: /api/system/status, port: http}, failureThreshold: 80, periodSeconds: 5}
           readinessProbe: {httpGet: {path: /api/system/status, port: http}}
           livenessProbe: {tcpSocket: {port: http}}
@@ -39,9 +42,8 @@ chart-base:
         - {name: extensions, persistentVolumeClaim: {claimName: sonarqube-extensions}}
         - {name: logs, emptyDir: {sizeLimit: 256Mi}}
         - {name: tmp, emptyDir: {sizeLimit: 1Gi}}
+        - {name: system-tmp, emptyDir: {sizeLimit: 256Mi}}
   routing:
     identity:
       enabled: true
       address: {{ $auth | quote }}
-    httpRoutes:
-      - {host: {{ $host | quote }}, port: 9000}
