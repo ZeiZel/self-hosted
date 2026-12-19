@@ -1,0 +1,4 @@
+apiVersion: v2
+name: management-access
+description: Authenticated Headlamp routes and per-namespace viewer roles
+version: 0.1.0

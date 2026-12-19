@@ -1,0 +1,14 @@
+host: ""
+outpost: ""
+gateway:
+  name: traefik
+  namespace: ingress
+  listener: websecure
+headlampService: headlamp
+headlampPort: 80
+headlampPodPort: 4466
+apiBridge:
+  service: ""
+  port: 8080
+identityEgress: []
+viewers: []
