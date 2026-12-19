@@ -1,3 +1,4 @@
+import { Editor } from './editor';
 import React, { useEffect, useState } from 'react';
 import { SelfhostClient, Session } from './client';
 
@@ -20,9 +21,10 @@ export function InstancePanel({ session }: { session: Session }) {
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
   const [busy, setBusy] = useState(false);
-  const [settings, setSettings] = useState<{ release: string; values: Record<string, unknown> }>();
+  const [settings, setSettings] = useState<Instance>();
   const allowed = (permission: string) => session.permissions.includes(permission);
-  const restart = ['operations:plan', 'operations:submit', 'instances:restart'].every(allowed);
+  const editable = session.features.includes('operations') && ['operations:plan', 'operations:submit', 'instances:configure'].every(allowed);
+  const restart = session.features.includes('operations') && ['operations:plan', 'operations:submit', 'instances:restart'].every(allowed);
 
   useEffect(() => {
     let active = true;
@@ -48,19 +50,13 @@ export function InstancePanel({ session }: { session: Session }) {
         <tbody>{inventory.instances.map(i => <tr key={i.id}>
           <td>{i.namespace}/{i.release}</td><td>{i.packageRef} {i.version}</td>
           <td>{i.enabled ? 'Enabled' : 'Disabled'}</td>
-          <td>{allowed('settings:read') && <button disabled={busy} onClick={() => run(async () => {
-            const response = await client.get<{ values: Record<string, unknown> }>(`/instances/${encodeURIComponent(i.id)}/settings`);
-            setSettings({ release: i.release, values: response.values });
-          })}>Settings</button>}
-          {restart && i.enabled && <button disabled={busy || !!pending} onClick={() => run(async () => {
+          <td>{allowed('settings:read') && <button disabled={busy} onClick={() => setSettings(i)}>Settings</button>}          {restart && i.enabled && <button disabled={busy || !!pending} onClick={() => run(async () => {
             const plan = await client.post<Plan>('/plans', { target: i.id, action: 'restart', baseRevision: inventory.revision });
             setPending({ instance: i, plan, key: crypto.randomUUID() });
           })}>Plan restart</button>}</td>
         </tr>)}</tbody></table>
       {!inventory.instances.length && <p>No desired instances in this namespace.</p>}</>}
-    {settings && <><h3>Settings for {settings.release}</h3>
-      <dl>{Object.entries(settings.values).map(([field, value]) => <React.Fragment key={field}>
-        <dt>{field}</dt><dd><code>{JSON.stringify(value)}</code></dd></React.Fragment>)}</dl></>}
+    {settings && <Editor key={settings.id} id={settings.id} title={settings.release} editable={editable} close={() => setSettings(undefined)} />}
     {pending && <fieldset><legend>Rolling restart</legend>
       <p>{session.environment} / {pending.instance.namespace} / {pending.instance.release}</p>
       <p>Retained data includes {pending.plan.RetainedData.join(', ')}.</p>

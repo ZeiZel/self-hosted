@@ -1,3 +1,4 @@
+import { Observed } from './observed';
 ﻿import React, { useEffect, useState } from 'react';
 import { registerRoute, registerSidebarEntry } from '@kinvolk/headlamp-plugin/lib';
 import { SelfhostClient, Session } from './client';
@@ -27,6 +28,7 @@ function SelfhostPage() {
   const can = (feature: string, permission: string) => session.features.includes(feature) && session.permissions.includes(permission);
   return <main><h1>Selfhost</h1><p>Environment: {session.environment} · Namespace: {session.namespace}</p>
     {can('catalog', 'catalog:read') && <InstancePanel session={session} />}
+    {can('catalog', 'observed:read') && <Observed />}
     {can('operations', 'operations:read') && <DataPanel title="Operations" load={loadOperations} />}
     {can('cost', 'cost:read') && <CostPanel />}
     {can('access', 'access:read') && <AccessPanel />}
