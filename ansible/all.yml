@@ -121,6 +121,16 @@
     - role: storage
       tags: [storage, openebs]
 
+- name: Prepare non-root log collection access
+  hosts: masters:workers
+  become: true
+  gather_facts: false
+  tags: [log_reader]
+  roles:
+    - role: log_reader
+      when: log_reader_enabled | default(false) | bool
+      tags: [log_reader]
+
 - name: Deploy Infrastructure via Helmfile
   hosts: local
   become: false

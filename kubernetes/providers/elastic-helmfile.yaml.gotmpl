@@ -7,3 +7,6 @@
       - chart-base:
           logging:
             mode: {{ requiredEnv "SELFHOST_LOG_MODE" | quote }}
+            filebeatNonRoot: {{ eq (env "SELFHOST_FILEBEAT_NONROOT") "true" }}
+            filebeatUid: {{ env "SELFHOST_FILEBEAT_UID" | default "20002" }}
+            filebeatGid: {{ env "SELFHOST_FILEBEAT_GID" | default "20002" }}

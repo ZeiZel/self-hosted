@@ -1,0 +1,41 @@
+﻿---
+- name: Validate log reader group
+  ansible.builtin.assert:
+    that:
+      - log_reader_gid | int > 0
+      - log_reader_group is match('^[a-z_][a-z0-9_-]*$')
+    fail_msg: "Choose a non-root log reader group and numeric GID."
+
+- name: Install filesystem ACL tooling
+  ansible.builtin.package:
+    name: acl
+    state: present
+
+- name: Create log reader group
+  ansible.builtin.group:
+    name: "{{ log_reader_group }}"
+    gid: "{{ log_reader_gid }}"
+    system: true
+    state: present
+
+- name: Grant read-only access to existing pod logs
+  ansible.posix.acl:
+    path: /var/log/pods
+    entity: "{{ log_reader_group }}"
+    etype: group
+    permissions: rX
+    recursive: true
+    state: present
+
+- name: Grant log access to files created by rotation
+  ansible.builtin.command:
+    argv: [find, /var/log/pods, -type, d, -exec, setfacl, -m, "d:g:{{ log_reader_group }}:rX", "{}", "+"]
+  changed_when: true
+
+- name: Prepare Filebeat state directory
+  ansible.builtin.file:
+    path: /var/lib/filebeat-data
+    state: directory
+    owner: root
+    group: "{{ log_reader_group }}"
+    mode: "0770"

@@ -1,0 +1,4 @@
+﻿---
+log_reader_enabled: false
+log_reader_group: selfhost-log-reader
+log_reader_gid: 20002
