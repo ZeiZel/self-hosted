@@ -74,10 +74,13 @@ deployments:
 # Service configuration
 service:
   type: ClusterIP
+  {{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
+  {{- if not ($discovery.kubernetesOnly | default false) }}
   annotations:
     consul.hashicorp.com/service-name: "kestra"
     consul.hashicorp.com/service-port: "8080"
     consul.hashicorp.com/service-tags: "automation,kestra,workflow"
+  {{- end }}
 
 # Ingress
 ingress:
