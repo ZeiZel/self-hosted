@@ -5,3 +5,11 @@
     state: restarted
     daemon_reload: true
   become: true
+
+- name: Restart AdGuard administration proxy
+  ansible.builtin.systemd:
+    name: adguard-admin-proxy
+    state: restarted
+    daemon_reload: true
+  when: adguard_home_admin_proxy_enabled | bool
+  become: true
