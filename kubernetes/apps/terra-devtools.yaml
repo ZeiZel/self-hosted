@@ -1,12 +1,28 @@
 apps:
-  flipt:
+  flipt-dev:
     repo: charts
-    chart: terra-app
+    chart: flipt
     namespace: code
-    version: 0.1.0
+    version: 1.0.0
     installed: false
-    valueFiles: [terra-app.yaml.gotmpl]
-    needs: [service/authentik, service/vault]
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
+  flipt-staging:
+    repo: charts
+    chart: flipt
+    namespace: code
+    version: 1.0.0
+    installed: false
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
+  flipt-prod:
+    repo: charts
+    chart: flipt
+    namespace: code
+    version: 1.0.0
+    installed: false
+    valueFiles: [flipt.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]
   hoppscotch:
     repo: charts
     chart: terra-app
