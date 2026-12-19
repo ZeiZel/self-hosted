@@ -38,7 +38,7 @@
 # Base infrastructure services
 - name: Include base infrastructure tasks
   ansible.builtin.include_tasks: base.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, base]
 
 - name: Include independent Elastic logging
@@ -49,7 +49,7 @@
 # Database services: postgresql, valkey, mysql, mongodb, minio, rabbitmq
 - name: Include database services tasks
   ansible.builtin.include_tasks: databases.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, databases]
 
 - name: Include optional PostgreSQL application provisioning
@@ -60,7 +60,7 @@
 # Application services: stoat, stalwart, youtrack, hub, teamcity, vaultwarden
 - name: Include application services tasks
   ansible.builtin.include_tasks: apps.yml
-  when: selfhost_plan_path | default('') | length == 0
+  when: legacy_deployment_enabled | default(false) | bool and selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
 - name: Include optional SparkyFitness service

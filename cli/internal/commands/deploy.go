@@ -1,8 +1,11 @@
 package commands
 
 import (
+	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -27,6 +30,11 @@ func newDeployCmd(g *Global) *cobra.Command {
 		enableLocal bool
 		localDomain string
 		cfgFile     string
+		planPath    string
+		planDigest  string
+		planState   string
+		catalogPlan bool
+		legacyMode  bool
 	)
 	cmd := &cobra.Command{
 		Use:   "deploy",
@@ -35,6 +43,61 @@ func newDeployCmd(g *Global) *cobra.Command {
 			paths, err := repoRoot()
 			if err != nil {
 				return err
+			}
+			if planPath != "" || legacyMode {
+				if legacyMode && (planPath != "" || planDigest != "") {
+					return fmt.Errorf("legacy mode and an approved plan are mutually exclusive")
+				}
+				if onlyPhase != 0 || skipPhases != "" || fresh || resume {
+					return fmt.Errorf("phase and history flags are not supported for single-run deployment; use --plan-state for resume")
+				}
+				vars := map[string]any{"legacy_deployment_enabled": legacyMode}
+				if !legacyMode {
+					abs, err := filepath.Abs(planPath)
+					if err != nil {
+						return err
+					}
+					data, err := os.ReadFile(abs)
+					if err != nil {
+						return err
+					}
+					if fmt.Sprintf("%x", sha256.Sum256(data)) != planDigest {
+						return fmt.Errorf("approved plan digest does not match the plan")
+					}
+					if planState == "" {
+						planState = filepath.Join(filepath.Dir(abs), "resume.json")
+					}
+					planState, err = filepath.Abs(planState)
+					if err != nil {
+						return err
+					}
+					vars["selfhost_plan_path"] = abs
+					vars["selfhost_plan_digest"] = planDigest
+					vars["selfhost_plan_state_path"] = planState
+					vars["catalog_adapter_enabled"] = catalogPlan
+				}
+				raw, err := json.Marshal(vars)
+				if err != nil {
+					return err
+				}
+				args := []string{"-i", filepath.Join("inventory", inventory), "all.yml", "--extra-vars", string(raw)}
+				if tags != "" {
+					args = append(args, "--tags", tags)
+				}
+				if dryRun {
+					args = append(args, "--check")
+				}
+				vaultFile := filepath.Join(os.Getenv("HOME"), ".ansible_vault_password")
+				if _, err := os.Stat(vaultFile); err == nil {
+					args = append(args, "--vault-password-file", vaultFile)
+				}
+				process := exec.CommandContext(c.Context(), "ansible-playbook", args...)
+				process.Dir = paths.Ansible
+				process.Stdin, process.Stdout, process.Stderr = os.Stdin, os.Stdout, os.Stderr
+				return process.Run()
+			}
+			if planDigest != "" || catalogPlan || planState != "" {
+				return fmt.Errorf("--plan is required with plan options")
 			}
 
 			// Direct tag mode bypasses the phase system (parity with --tags).
@@ -131,6 +194,11 @@ func newDeployCmd(g *Global) *cobra.Command {
 	cmd.Flags().BoolVar(&enableLocal, "enable-local-access", false, "Configure local access via <app>.<domain>")
 	cmd.Flags().StringVar(&localDomain, "local-domain", "zeizel.local", "Local domain suffix")
 	cmd.Flags().StringVar(&cfgFile, "config", "", "Headless deployment config (deployment.yaml)")
+	cmd.Flags().StringVar(&planPath, "plan", "", "Approved deployment plan JSON")
+	cmd.Flags().StringVar(&planDigest, "plan-digest", "", "SHA-256 of the approved plan")
+	cmd.Flags().StringVar(&planState, "plan-state", "", "Resume state for the approved plan")
+	cmd.Flags().BoolVar(&catalogPlan, "catalog-adapter", false, "Include linked catalog releases")
+	cmd.Flags().BoolVar(&legacyMode, "legacy", false, "Explicitly run the legacy deployment workflow")
 
 	cmd.AddCommand(deployHistoryCmd(g), deployCleanCmd(g), deployReleaseCmd(g))
 	return cmd
