@@ -1,0 +1,65 @@
+﻿apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: selfhost-container-baseline
+spec:
+  validationFailureAction: {{ .Values.validationFailureAction }}
+  background: true
+  rules:
+    - name: sh-image-tag
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-IMAGE-TAG: pin every container image to a non-latest tag or SHA-256 digest."
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                any:
+                  - key: '{{ "{{" }} regex_match(''(^|/)[^/:@]+(:[^/:@]+|@sha256:[a-f0-9]{64})$'', element.image) {{ "}}" }}'
+                    operator: Equals
+                    value: false
+                  - key: '{{ "{{" }} regex_match('':[Ll][Aa][Tt][Ee][Ss][Tt]$'', element.image) {{ "}}" }}'
+                    operator: Equals
+                    value: true
+    - name: sh-nonroot-uid
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-NONROOT: UID 0 is prohibited at pod and container level."
+        foreach:
+          - list: "request.object.spec.[containers, initContainers, ephemeralContainers][]"
+            deny:
+              conditions:
+                any:
+                  - key: '{{ "{{" }} element.securityContext.runAsUser == `0` {{ "}}" }}'
+                    operator: Equals
+                    value: true
+                  - key: '{{ "{{" }} request.object.spec.securityContext.runAsUser == `0` {{ "}}" }}'
+                    operator: Equals
+                    value: true
+                  - key: '{{ "{{" }} element.securityContext.runAsNonRoot == `false` {{ "}}" }}'
+                    operator: Equals
+                    value: true
+    - name: sh-init-security
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      validate:
+        message: "SH-ESCALATION, SH-READONLY, SH-PRIVILEGED and SH-LIMITS apply to init containers."
+        pattern:
+          spec:
+            =(initContainers):
+              - securityContext:
+                  =(privileged): false
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                resources:
+                  limits:
+                    cpu: "?*"
+                    memory: "?*"

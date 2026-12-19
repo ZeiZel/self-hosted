@@ -163,3 +163,10 @@ openbao_provision_manifest: ""
 openbao_address: ""
 openbao_ca_file: ""
 openbao_admin_token: ""
+
+security_profile_enabled: false
+security_profile: minimal
+security_mfa_verified: false
+security_audit_verified: false
+security_mtls_verified: false
+security_egress_verified: false
