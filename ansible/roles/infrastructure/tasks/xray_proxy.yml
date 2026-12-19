@@ -1,0 +1,17 @@
+﻿---
+- name: Validate explicit proxy selection
+  ansible.builtin.assert:
+    that:
+      - xray_proxy_values_file | length > 0
+      - xray_proxy_routes_reviewed | bool
+    fail_msg: "Provide reviewed proxy routes and tunnel-only egress rules."
+
+- name: Deploy optional VLESS proxy gateway
+  ansible.builtin.command:
+    argv: [helmfile, --file, "{{ kubernetes_path }}/providers/xray-helmfile.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_XRAY_VALUES: "{{ xray_proxy_values_file }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

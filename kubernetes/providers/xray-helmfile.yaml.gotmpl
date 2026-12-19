@@ -1,0 +1,7 @@
+﻿releases:
+  - name: xray-egress
+    namespace: egress
+    createNamespace: true
+    chart: ../charts/xray-egress
+    values:
+      - {{ requiredEnv "SELFHOST_XRAY_VALUES" | quote }}

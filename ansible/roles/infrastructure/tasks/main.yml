@@ -98,6 +98,11 @@
   when: keda_enabled | bool
   tags: [infrastructure, keda]
 
+- name: Include optional Xray proxy
+  ansible.builtin.include_tasks: xray_proxy.yml
+  when: xray_proxy_enabled | bool
+  tags: [infrastructure, xray_proxy]
+
 - name: Include optional Velero schedule
   ansible.builtin.include_tasks: backup_schedule.yml
   when: velero_schedule_enabled | bool
