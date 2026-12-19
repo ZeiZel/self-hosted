@@ -1,0 +1,9 @@
+apps:
+  backstage:
+    repo: charts
+    chart: terra-app
+    namespace: code
+    version: 0.1.0
+    installed: false
+    valueFiles: [terra-app.yaml.gotmpl]
+    needs: [service/authentik, service/vault, db/postgres]

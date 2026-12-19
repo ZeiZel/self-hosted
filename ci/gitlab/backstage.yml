@@ -1,0 +1,13 @@
+selfhost:backstage-inventory:
+  stage: deploy
+  image: $SELFHOST_CLI_IMAGE
+  rules:
+    - if: '$SELFHOST_BACKSTAGE_INVENTORY_ENABLED == "true" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_CLI_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  script:
+    - selfhost backstage-inventory "$SELFHOST_PUBLIC_INVENTORY_FILE" > backstage-catalog.yaml
+  artifacts:
+    access: maintainer
+    expire_in: 7 days
+    paths:
+      - backstage-catalog.yaml
