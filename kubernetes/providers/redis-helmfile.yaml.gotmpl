@@ -4,6 +4,7 @@ releases:
     chart: ./redis
     values:
       - image: {{ requiredEnv "SELFHOST_REDIS_IMAGE" | quote }}
-        aclSecret: {{ requiredEnv "SELFHOST_REDIS_ACL_SECRET" | quote }}
+        aclVaultPath: {{ requiredEnv "SELFHOST_REDIS_ACL_PATH" | quote }}
+        vaultRole: {{ requiredEnv "SELFHOST_REDIS_VAULT_ROLE" | quote }}
         tlsSecret: {{ requiredEnv "SELFHOST_REDIS_TLS_SECRET" | quote }}
       - {{ requiredEnv "SELFHOST_REDIS_VALUES_FILE" | quote }}

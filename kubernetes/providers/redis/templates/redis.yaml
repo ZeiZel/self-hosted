@@ -1,6 +1,11 @@
 ﻿{{- $image := required "A pinned Redis 8 image is required" .Values.image -}}
 {{- if not (regexMatch "^.+:8\\.[0-9]+\\.[0-9]+$" $image) -}}{{ fail "Redis image must have a pinned 8.x.y tag" }}{{- end }}
 apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}
+---
+apiVersion: v1
 kind: Service
 metadata:
   name: {{ .Release.Name }}
@@ -27,8 +32,15 @@ spec:
       labels:
         app.kubernetes.io/name: redis
         app.kubernetes.io/instance: {{ .Release.Name }}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: {{ required "vaultRole is required" .Values.vaultRole | quote }}
+        vault.hashicorp.com/agent-inject-secret-users.acl: {{ required "aclVaultPath is required" .Values.aclVaultPath | quote }}
+        vault.hashicorp.com/agent-inject-template-users.acl: {{ printf "{{ with secret %q }}{{ .Data.data.acl }}{{ end }}" .Values.aclVaultPath | quote }}
+        vault.hashicorp.com/agent-inject-perms-users.acl: "0444"
     spec:
-      automountServiceAccountToken: false
+      serviceAccountName: {{ .Release.Name }}
+      automountServiceAccountToken: true
       securityContext:
         runAsNonRoot: true
         runAsUser: 999
@@ -37,7 +49,12 @@ spec:
       containers:
         - name: redis
           image: {{ $image | quote }}
-          args: ["redis-server", "--port", "0", "--tls-port", "6379", "--tls-cert-file", "/tls/tls.crt", "--tls-key-file", "/tls/tls.key", "--tls-ca-cert-file", "/tls/ca.crt", "--aclfile", "/acl/users.acl", "--appendonly", "yes", "--dir", "/data"]
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              test "$(grep -c '^user default ' /vault/secrets/users.acl)" = 1
+              grep -qx 'user default off' /vault/secrets/users.acl
+              exec redis-server --port 0 --tls-port 6379 --tls-cert-file /tls/tls.crt --tls-key-file /tls/tls.key --tls-ca-cert-file /tls/ca.crt --tls-auth-clients no --aclfile /vault/secrets/users.acl --appendonly yes --dir /data
           ports:
             - name: redis-tls
               containerPort: 6379
@@ -60,14 +77,10 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /data}
             - {name: tls, mountPath: /tls, readOnly: true}
-            - {name: acl, mountPath: /acl, readOnly: true}
       volumes:
         - name: tls
           secret:
             secretName: {{ required "tlsSecret is required" .Values.tlsSecret | quote }}
-        - name: acl
-          secret:
-            secretName: {{ required "aclSecret is required" .Values.aclSecret | quote }}
   volumeClaimTemplates:
     - metadata:
         name: data
@@ -91,4 +104,15 @@ spec:
   policyTypes: [Ingress, Egress]
   ingress:
     {{- toYaml .Values.ingress | nindent 4 }}
-  egress: []
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
+      ports: [{protocol: TCP, port: 8200}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    {{- with .Values.extraEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
