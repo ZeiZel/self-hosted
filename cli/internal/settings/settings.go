@@ -23,10 +23,11 @@ import (
 
 type Schema map[string]any
 type Package struct {
-	Native   bool
-	Schema   Schema
-	Bindings map[string]string
-	Defaults map[string]any
+	Native          bool
+	Schema          Schema
+	Bindings        map[string]string
+	Defaults        map[string]any
+	providerTargets map[string]bool
 }
 
 func confined(base, name string) (string, error) {

@@ -20,11 +20,32 @@ func nativeSettings(root, id string) (*Package, error) {
 	}
 	entry, ok := c.Legacy[id]
 	if ok && entry.Repo == "bitnami" {
-		switch id {
-		case "postgres", "mysql", "valkey", "mongodb", "clickhouse", "rabbitmq", "minio":
-			return &Package{Schema: Schema{"type": "object", "properties": map[string]any{}}, Bindings: map[string]string{}, Native: true}, nil
+		// These targets are scoped to the explicitly selected vendor chart. They
+		// do not control replicas, sidecars, or the vendor's auxiliary pods.
+		charts := map[string]string{"postgres": "postgresql", "mysql": "mysql", "valkey": "valkey", "mongodb": "mongodb", "clickhouse": "clickhouse", "rabbitmq": "rabbitmq", "minio": "minio"}
+		if charts[id] == entry.Chart && charts[id] != "" {
+			prefix := "/resources/"
+			if id == "postgres" || id == "mysql" || id == "valkey" {
+				prefix = "/primary/resources/"
+			}
+			fields := map[string]any{}
+			p := &Package{Schema: Schema{"type": "object", "properties": fields}, Bindings: map[string]string{}, Native: true, providerTargets: map[string]bool{}}
+			for _, metric := range []string{"cpu", "memory"} {
+				pattern := "^[1-9][0-9]*(m)?$"
+				if metric == "memory" {
+					pattern = "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$"
+				}
+				for _, suffix := range []string{"Request", "Limit"} {
+					field := metric + suffix
+					fields[field] = map[string]any{"type": "string", "pattern": pattern, "x-selfhost": map[string]any{"widget": metric}}
+					p.Bindings[field] = prefix + strings.ToLower(suffix) + "s/" + metric
+					p.providerTargets[p.Bindings[field]] = true
+				}
+			}
+			return p, nil
 		}
 	}
+
 	if !ok || entry.Repo != "charts" || filepath.Base(entry.Chart) != entry.Chart || strings.HasPrefix(entry.Chart, ".") {
 		return nil, fmt.Errorf("%s has no local settings descriptor", id)
 	}
@@ -148,7 +169,7 @@ var vaultPath = regexp.MustCompile(`^secret/data/[a-zA-Z0-9_/-]+$`)
 var dbUser = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 func validNativeTarget(target string, value any) bool {
-	if nativeTarget.MatchString(target) || providerResource.MatchString(target) {
+	if nativeTarget.MatchString(target) {
 		return true
 	}
 	if envTarget.MatchString(target) {
@@ -205,7 +226,7 @@ func (p *Package) NativeValues(fields map[string]any) (map[string]any, error) {
 			if def["writeOnly"] == true || ext["sensitive"] == true || ext["widget"] == "secretRef" {
 				return fmt.Errorf("%s requires a separate secret injector", field)
 			}
-			if !p.Native || !validNativeTarget(target, value) {
+			if !p.Native || !(validNativeTarget(target, value) || (providerResource.MatchString(target) && p.providerTargets[target])) {
 				return fmt.Errorf("unsupported native binding for %s", field)
 			}
 			parts := strings.Split(target[1:], "/")
