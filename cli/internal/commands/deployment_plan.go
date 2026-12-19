@@ -116,7 +116,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
-			if len(i.Settings) > 0 {
+			if len(i.Settings) > 0 || i.Replicas != nil {
 				overlay, e := deploymentValues(p.Root, i)
 				if e != nil {
 					return fmt.Errorf("%s: %w", release.ID, e)
@@ -159,8 +159,27 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 	if e = json.Unmarshal(raw, &fields); e != nil {
 		return nil, e
 	}
+	if i.Replicas != nil {
+		if i.HPAOwned == nil || *i.HPAOwned || *i.Replicas < 0 || pkg.Bindings["replicas"] == "" {
+			return nil, fmt.Errorf("scaling needs a replicas binding and explicit non-HPA ownership")
+		}
+		if fields == nil {
+			fields = map[string]any{}
+		}
+		n := *i.Replicas
+		if n == 0 {
+			if i.StoppedReplicas == nil || *i.StoppedReplicas < 1 || pkg.Bindings["replicas"] != "/chart-base/workloads/0/replicas" {
+				return nil, fmt.Errorf("cannot safely stop this workload")
+			}
+			n = *i.StoppedReplicas
+		}
+		fields["replicas"] = float64(n)
+	}
 	if e = settings.Validate(pkg.Schema, fields, "settings"); e != nil {
 		return nil, e
+	}
+	if i.Replicas != nil && *i.Replicas == 0 {
+		fields["replicas"] = float64(0)
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
 	manifest, e := os.ReadFile(filepath.Join(base, "selfhost.yaml"))

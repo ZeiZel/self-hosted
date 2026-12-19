@@ -48,21 +48,49 @@ func newServicesCmd(g *Global) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			paths, err := repoRoot()
+			if err != nil {
+				return err
+			}
+			c, err := catalog.Load(paths.Root)
+			if err != nil {
+				return err
+			}
+			packages := map[string]catalog.Package{}
+			for _, p := range c.Packages {
+				packages[p.ID] = p
+			}
 			state, _, err := desired(g)
 			if err != nil {
 				return err
 			}
 			selected := map[string]appEntry{}
+			counts := map[string]int{}
+			for _, item := range state.Instances {
+				if item.Cluster == g.Cluster {
+					counts[item.Release]++
+				}
+			}
 			for _, item := range state.Instances {
 				if item.Cluster != g.Cluster {
 					continue
 				}
-				e := reg[item.PackageRef]
+				e, ok := reg[item.PackageRef]
+				if !ok {
+					if p, found := packages[item.PackageRef]; found {
+						e.Repo = p.Source.Type
+						e.Chart = p.ID
+					}
+				}
 				enabled := item.Enabled
 				e.Installed = &enabled
 				e.Namespace = item.Namespace
 				e.Version = item.Version
-				selected[item.Release] = e
+				name := item.Release
+				if counts[name] > 1 {
+					name = item.Namespace + "/" + name
+				}
+				selected[name] = e
 			}
 			reg = selected
 			if asJSON {
@@ -124,14 +152,9 @@ func newServicesCmd(g *Global) *cobra.Command {
 					disabled++
 				}
 			}
-			reg := make(map[string]bool)
-			for _, item := range state.Instances {
-				if item.Cluster == g.Cluster {
-					reg[item.Release] = true
-				}
-			}
+
 			ui.Header("Services Summary")
-			ui.Info("total: %d   enabled: %d   disabled: %d", len(reg), enabled, disabled)
+			ui.Info("total: %d   enabled: %d   disabled: %d", enabled+disabled, enabled, disabled)
 			return nil
 		},
 	}
@@ -146,7 +169,7 @@ func newServicesCmd(g *Global) *cobra.Command {
 			names := []string{}
 			for _, item := range state.Instances {
 				if item.Cluster == g.Cluster {
-					names = append(names, item.Release)
+					names = append(names, item.Namespace+"/"+item.Release)
 				}
 			}
 			sort.Strings(names)
@@ -160,7 +183,7 @@ func newServicesCmd(g *Global) *cobra.Command {
 			}
 			for n := range state.Instances {
 				if state.Instances[n].Cluster == g.Cluster {
-					state.Instances[n].Enabled = selected[state.Instances[n].Release]
+					state.Instances[n].Enabled = selected[state.Instances[n].Namespace+"/"+state.Instances[n].Release]
 				}
 			}
 			if err := saveDesired(g, state, exists); err != nil {
@@ -241,6 +264,8 @@ func newServicesCmd(g *Global) *cobra.Command {
 		summary,
 		migrateInstancesCmd(g),
 	)
+	cmd.AddCommand(serviceObservationCommands(g)...)
+	cmd.AddCommand(serviceLifecycleCommands(g)...)
 	return cmd
 }
 
