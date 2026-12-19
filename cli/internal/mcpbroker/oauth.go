@@ -110,7 +110,7 @@ func (s *Server) oauthRevoke(w http.ResponseWriter, r *http.Request, id Identity
 		return
 	}
 	if err := s.oauth.Revoke(r.Context(), id.Issuer, id.Subject, connection.ProviderAudience, input.Target, connection.ProviderSubject); err != nil {
-		http.Error(w, "local revocation recorded; provider revocation may require retry", 502)
+		http.Error(w, "revocation incomplete or status unavailable; retry required", 502)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
