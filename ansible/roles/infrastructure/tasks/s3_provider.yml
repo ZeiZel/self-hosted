@@ -1,0 +1,24 @@
+﻿---
+- name: Validate S3 provider settings
+  ansible.builtin.assert:
+    that:
+      - s3_provider_mode in ['single', 'distributed', 'ha', 'external']
+      - s3_provider_mode == 'external' or (s3_provider_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$') and s3_provider_values_file | length > 0)
+    fail_msg: "Choose external or provide a pinned SeaweedFS chart and reviewed values file."
+
+- name: Deploy optional SeaweedFS provider
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/seaweedfs-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_S3_CHART_VERSION: "{{ s3_provider_chart_version }}"
+    SELFHOST_S3_VALUES_FILE: "{{ s3_provider_values_file }}"
+  when: s3_provider_mode != 'external'
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

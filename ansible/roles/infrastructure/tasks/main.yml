@@ -53,6 +53,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional S3 provider
+  ansible.builtin.include_tasks: s3_provider.yml
+  when: s3_provider_enabled | bool
+  tags: [infrastructure, s3_provider]
+
 - name: Include optional Redis provider
   ansible.builtin.include_tasks: redis_provider.yml
   when: redis_provider_enabled | bool

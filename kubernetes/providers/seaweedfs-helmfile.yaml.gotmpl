@@ -1,0 +1,11 @@
+﻿repositories:
+  - name: seaweedfs
+    url: https://seaweedfs.github.io/seaweedfs/helm
+releases:
+  - name: seaweedfs
+    namespace: storage
+    createNamespace: true
+    chart: seaweedfs/seaweedfs
+    version: {{ requiredEnv "SELFHOST_S3_CHART_VERSION" | quote }}
+    values:
+      - {{ requiredEnv "SELFHOST_S3_VALUES_FILE" | quote }}
