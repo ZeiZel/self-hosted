@@ -1,0 +1,500 @@
+{
+  "affine": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/toeverything/AFFiNE",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "authentik": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/goauthentik/authentik",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "backstage": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/backstage/backstage",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "bytebase": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/bytebase/bytebase",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "cert-manager": {
+    "license": "Apache-2.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/cert-manager/cert-manager",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "clickhouse": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/ClickHouse/ClickHouse",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "coder": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/coder/coder",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "consul": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/hashicorp/consul",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "Upstream product licensing changed in 2023; determine the pinned version before classifying it."
+    ]
+  },
+  "defectdojo": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/DefectDojo/django-DefectDojo",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "dependency-track": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/DependencyTrack/dependency-track",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "devtron": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/devtron-labs/devtron",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "excalidraw": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/excalidraw/excalidraw",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "flipt-dev": {
+    "license": "LicenseRef-Flipt-FCL",
+    "edition": "v2 server",
+    "licenseSource": "https://github.com/flipt-io/flipt/blob/v2/README.md",
+    "restrictions": [
+      "Review the v2 server Fair Core License and the actual pinned edition; client code has separate terms."
+    ]
+  },
+  "flipt-prod": {
+    "license": "LicenseRef-Flipt-FCL",
+    "edition": "v2 server",
+    "licenseSource": "https://github.com/flipt-io/flipt/blob/v2/README.md",
+    "restrictions": [
+      "Review the v2 server Fair Core License and the actual pinned edition; client code has separate terms."
+    ]
+  },
+  "flipt-staging": {
+    "license": "LicenseRef-Flipt-FCL",
+    "edition": "v2 server",
+    "licenseSource": "https://github.com/flipt-io/flipt/blob/v2/README.md",
+    "restrictions": [
+      "Review the v2 server Fair Core License and the actual pinned edition; client code has separate terms."
+    ]
+  },
+  "ghost": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/TryGhost/Ghost",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "gitlab": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/gitlabhq/gitlabhq",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "gitlab-ingress": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This is a local Kubernetes chart, not an independently licensed upstream product."
+    ]
+  },
+  "glance": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/glanceapp/glance",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "harbor": {
+    "license": "Apache-2.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/goharbor/harbor",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "hoppscotch": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Enterprise required by local OIDC configuration; image edition unverified",
+    "licenseSource": "https://docs.hoppscotch.io/documentation/self-host/getting-started",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "Community edition is MIT; do not assume those terms apply to Enterprise. Review license and approved entitlement for the configured images."
+    ]
+  },
+  "hub": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "kestra": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/kestra-io/kestra",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "logging": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This release combines multiple upstream components with potentially different licenses."
+    ]
+  },
+  "metube": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/alexta69/metube",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "minio": {
+    "license": "AGPL-3.0-only",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/minio/minio",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "mongodb": {
+    "license": "SSPL-1.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/mongodb/mongo",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "monitoring": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This release combines multiple upstream components with potentially different licenses."
+    ]
+  },
+  "mysql": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/mysql/mysql-server",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "n8n": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/n8n-io/n8n",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "namespaces": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This is a local Kubernetes chart, not an independently licensed upstream product."
+    ]
+  },
+  "nextcloud": {
+    "license": "AGPL-3.0-only",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/nextcloud/server",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "notesnook": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/streetwriters/notesnook",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "openebs": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/openebs/openebs",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "pangolin": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/fosrl/pangolin",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "penpot": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/penpot/penpot",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "plane": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/makeplane/plane",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "postgres": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/postgres/postgres",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "rabbitmq": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/rabbitmq/rabbitmq-server",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "remnawave": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/remnawave/panel",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "rybbit": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/rybbit-io/rybbit",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "sonarqube": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/SonarSource/sonarqube",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "stalwart": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/stalwartlabs/stalwart",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "stoat": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/stoatchat/stoat",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "supabase": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/supabase/supabase",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "syncthing": {
+    "license": "MPL-2.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/syncthing/syncthing",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "teamcity": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "traefik": {
+    "license": "MIT",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/traefik/traefik",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "valkey": {
+    "license": "BSD-3-Clause",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/valkey-io/valkey",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "vault": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/hashicorp/vault",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "Upstream product licensing changed in 2023; determine the pinned version before classifying it."
+    ]
+  },
+  "vaultwarden": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/dani-garcia/vaultwarden",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "vert": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/VERT-sh/VERT",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "youtrack": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "zerobyte": {
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/nicotsx/zerobyte",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
+  },
+  "sparkyfitness": {
+    "license": "LicenseRef-SparkyFitness",
+    "edition": "Self-hosted",
+    "licenseSource": "https://github.com/CodeWithCJ/SparkyFitness/blob/main/LICENSE",
+    "restrictions": [
+      "Noncommercial terms apply; obtain written rights-holder permission for commercial use and review the pinned version."
+    ]
+  },
+  "sure": {
+    "license": "AGPL-3.0-only",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/we-promise/sure/blob/main/LICENSE",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  }
+}
