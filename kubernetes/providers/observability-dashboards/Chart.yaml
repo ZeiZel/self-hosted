@@ -1,0 +1,3 @@
+﻿apiVersion: v2
+name: selfhost-observability-dashboards
+version: 0.1.0
