@@ -68,19 +68,48 @@ def main():
     releases = plan["releases"]
     if not isinstance(releases, list) or not releases:
         raise ValueError("Plan must contain releases")
-    packages = {p["id"]: p["package"] for p in locked["packages"]}
+    packages = {p["id"]: p for p in locked["packages"]}
+    if len(packages) != len(locked["packages"]):
+        raise ValueError("Duplicate locked package identity")
     keys = set()
     ordered = []
     for item in releases:
-        if set(item) != {"name", "namespace", "needs", "valueFiles"}:
+        required = {"name", "namespace", "needs", "valueFiles"}
+        optional = {"chart", "chartDigest", "chartOrigin"}
+        if not isinstance(item, dict) or not required.issubset(item) or set(item) - required - optional:
             raise ValueError("Invalid release fields")
         name, namespace = item["name"], item["namespace"]
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
             raise ValueError("Invalid release name or namespace")
-        package = packages[namespace + "/" + name]
+        record = packages[namespace + "/" + name]
+        package = record["package"]
         if not NAME.fullmatch(package):
             raise ValueError("Invalid package identity")
         descriptor = root / "catalog" / package / "selfhost.yaml"
+        has_chart = "chart" in item
+        if has_chart != ("chartDigest" in item) or ("chartOrigin" in item and not has_chart):
+            raise ValueError("Incomplete reviewed chart identity")
+        if has_chart:
+            chart, digest = item["chart"], item["chartDigest"]
+            if os.environ.get("SELFHOST_CATALOG_ENABLED") != "true" or not isinstance(chart, str) or not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest):
+                raise ValueError("Invalid reviewed chart identity")
+            expected = root / "catalog" / package / "versions" / digest
+            candidate = root / chart
+            if candidate != expected or candidate.is_symlink() or not candidate.is_dir() or not candidate.resolve().is_relative_to((root / "catalog" / package).resolve()):
+                raise ValueError("Reviewed chart path is invalid")
+            verify_chart_review(candidate)
+            review = json.loads((candidate / ".selfhost-review.json").read_text(encoding="utf-8"))
+            chart_data = yaml.safe_load((candidate / "Chart.yaml").read_text(encoding="utf-8-sig"))
+            if review.get("digest") != digest or str(chart_data.get("version")) != str(record["version"]):
+                raise ValueError("Reviewed chart differs from the locked version")
+            if "chartOrigin" in item:
+                origin = item["chartOrigin"]
+                if not isinstance(origin, dict) or set(origin) != {"path", "checksum"} or not isinstance(origin["path"], str) or not isinstance(origin["checksum"], str) or not re.fullmatch(r"[a-f0-9]{64}", origin["checksum"]):
+                    raise ValueError("Invalid chart origin")
+                expected_origin = root / "catalog" / package / "origins" / (digest + ".json")
+                origin_path = root / origin["path"]
+                if origin_path != expected_origin or origin_path.is_symlink() or not origin_path.is_file() or not origin_path.resolve().is_relative_to((root / "catalog" / package).resolve()) or hashlib.sha256(origin_path.read_bytes()).hexdigest() != origin["checksum"]:
+                    raise ValueError("Chart origin differs from the lock")
         if descriptor.exists():
             if descriptor.is_symlink() or not descriptor.resolve().is_relative_to((root / "catalog").resolve()):
                 raise ValueError("Catalog descriptor escapes catalog")
@@ -138,8 +167,12 @@ def main():
     verify_catalog()
     # Activate just the selected, locked releases for this subprocess. Never
     # express unselected releases as installed=false, which would delete them.
+    extra_instances = set()
+    if env.get("SELFHOST_CATALOG_ENABLED") == "true":
+        catalog_output = json.loads((root / ".selfhost-generated" / "catalog.json").read_text(encoding="utf-8"))
+        extra_instances = {(r["namespace"], r["name"]) for r in catalog_output.get("selfhostCatalogInstances", [])}
     env["SELFHOST_PLAN_SELECTION"] = json.dumps(
-        {r["name"]: {"installed": True, "needs": r["needs"]} for r in releases},
+        {r["name"]: {"installed": True, "needs": r["needs"]} for r in releases if (r["namespace"], r["name"]) not in extra_instances},
         sort_keys=True, separators=(",", ":"))
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):

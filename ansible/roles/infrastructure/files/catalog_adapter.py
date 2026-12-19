@@ -109,11 +109,11 @@ def main():
             chart_data = yaml.safe_load((selected_chart / "Chart.yaml").read_text(encoding="utf-8-sig"))
             if str(chart_data.get("version")) != str(record["version"]):
                 raise ValueError("Selected chart version differs from the lock: " + release)
-            if release in legacy and (name != release or item["namespace"] != legacy[release]["namespace"]):
+            if release in legacy and name != release:
                 raise ValueError("Catalog release collides with a managed legacy app")
             values = {"repo": "catalog", "chart": "./" + selected_chart.relative_to(root).as_posix(),
                       "namespace": item["namespace"], "version": str(record["version"]), "needs": item["needs"]}
-            if release in legacy:
+            if release in legacy and item["namespace"] == legacy[release]["namespace"]:
                 apps[release] = values
             else:
                 instances.append(dict(values, name=release))

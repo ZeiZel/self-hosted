@@ -3,10 +3,12 @@ package commands
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/chartimport"
 	"github.com/ZeiZel/self-hosted/cli/internal/dependencies"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/profiles"
@@ -214,10 +216,8 @@ func wizardCmd(g *Global) *cobra.Command {
 					continue
 				}
 				ids := []string{}
-				approved := map[string]string{}
 				for _, item := range chosenSelection.Packages {
 					ids = append(ids, item.ID)
-					approved[item.ID] = profiles.Approval(item)
 				}
 				sort.Strings(ids)
 				nextStamp := profile + "/" + strings.Join(ids, ",")
@@ -257,17 +257,35 @@ func wizardCmd(g *Global) *cobra.Command {
 					edits = nil
 					stamp = nextStamp
 				}
-				versions := map[string]string{}
+				licenseInfo := map[string]profiles.Info{}
 				for _, pkg := range chosenSelection.Packages {
-					versions[pkg.ID] = pkg.Version
+					licenseInfo[pkg.ID] = pkg
 				}
 				for n := range draft.Instances {
 					i := &draft.Instances[n]
 					if i.Cluster == g.Cluster && i.Enabled {
-						if i.Version != versions[i.PackageRef] {
-							return fmt.Errorf("instance %s/%s is pinned to a different package version; review that version before approval", i.Namespace, i.Release)
+						info, ok := licenseInfo[i.PackageRef]
+						if !ok {
+							return fmt.Errorf("license metadata is missing for %s/%s", i.Namespace, i.Release)
 						}
-						i.LicenseApproval = approved[i.PackageRef]
+						_, versioned, err := chartimport.ResolveVersion(filepath.Join(paths.Root, "kubernetes", "catalog", i.PackageRef), i.Version)
+						if err != nil {
+							return fmt.Errorf("%s/%s: %w", i.Namespace, i.Release, err)
+						}
+						if !versioned && i.Version != info.Version {
+							return fmt.Errorf("instance %s/%s has no reviewed chart for version %s", i.Namespace, i.Release, i.Version)
+						}
+						info.Version = i.Version
+						if !profiles.Approved(info, i.LicenseApproval) {
+							ok, err := confirm(fmt.Sprintf("Approve %s version %s for %s/%s? License: %s; edition: %s; restrictions: %v", info.ID, info.Version, i.Namespace, i.Release, info.License, info.Edition, info.Restrictions))
+							if err != nil {
+								return err
+							}
+							if !ok {
+								return fmt.Errorf("license approval declined for %s/%s", i.Namespace, i.Release)
+							}
+							i.LicenseApproval = profiles.Approval(info)
+						}
 					}
 				}
 				step = 4
