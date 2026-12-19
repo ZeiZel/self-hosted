@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Please read @AGENTS.md before starting. Follow all rules from that file.
+Please read @AGENTS.md before starting. Follow all rules from that file. Use English for all project communication, documentation, specifications, issue records, code comments, and user-facing messages.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 

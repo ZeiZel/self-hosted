@@ -1,20 +1,20 @@
-# 019 · Пошаговая установка и формы сервиса в TUI
+# 019 · Installation wizard and schema-driven TUI forms
 
-Beads `self-hosted-1h1.19` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.19` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь настраивает платформу до применения плана.
+A user configures the platform before approving the deployment plan.
 
-## Требования
+## Requirements
 
-- **FR-01.** Провести через инвентарь, профиль, каталог, зависимости, сеть и VPN, наблюдение, безопасность с backup и update, итоговый diff. Показывать влияние каждого выбора на бюджет.
-- **FR-02.** Генерировать списки и формы по схеме, поддержать поиск, массивы, secretRef, отмену, возврат, reset, locks и сравнение manual с auto. Не печатать секреты и не применять изменения по выходу.
+- **FR-01.** Guide the user through inventory, profile, catalog, dependencies, networking and VPN, telemetry, security with backup and updates, then the final diff. Show each choice's resource impact.
+- **FR-02.** Generate lists and forms from schemas. Support search, arrays, secretRef, cancellation, back navigation, reset, locks and manual versus automatic comparisons. Never print secrets or apply changes on exit.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Отмена сохраняет старую ревизию. CLI и TUI для одинаковых входов дают одинаковый план. Форма объясняет недоступные интеграции и ошибки по полям.
+Cancel preserves the previous revision. The same inputs produce the same plan in CLI and TUI. Explain unavailable integrations and mark invalid fields.
 
-## Зависимости
+## Dependencies
 
 [012](../012-import/spec.md), [017](../017-autoconfig/spec.md).

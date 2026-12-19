@@ -1,17 +1,17 @@
-# План 052 · Перевод оставшегося реестра на общий формат
+# Implementation plan 052 · Migrate the remaining registry to the shared catalog format
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps` · `kubernetes/catalog` · `kubernetes/releases` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps` · `kubernetes/catalog` · `kubernetes/releases` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [013](../013-scaffold/spec.md), [019](../019-wizard/spec.md), [030](../030-cloudbeaver/spec.md), [031](../031-mesh/spec.md), [040](../040-plane/spec.md), [044](../044-automation/spec.md), [048](../048-collaboration/spec.md).
+**Prerequisites** — [013](../013-scaffold/spec.md), [019](../019-wizard/spec.md), [030](../030-cloudbeaver/spec.md), [031](../031-mesh/spec.md), [040](../040-plane/spec.md), [044](../044-automation/spec.md), [048](../048-collaboration/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Подготовить соответствие старых идентификаторов и новых пакетов.
-2. Сверить полный граф зависимостей со ссылками приложений и журналом миграции.
-3. Сохранить явные исключения и перечень не перенесённых экземпляров.
+1. Map old identifiers to packages.
+2. Reconcile the dependency graph with application references and the migration log.
+3. Retain explicit exceptions and a list of instances still awaiting migration.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

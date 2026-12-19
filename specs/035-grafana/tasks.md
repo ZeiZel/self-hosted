@@ -1,10 +1,10 @@
-# Реализация 035 · Отдельный Grafana Stack и профилирование
+# Tasks 035 · Independent Grafana Stack and continuous profiling
 
-Единица учёта в Beads — `self-hosted-1h1.35`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.35`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Определить независимые точки включения метрик, профилей и логов.
-- **T002 · US1 · FR-02.** Назначить один сборщик потоку и одинаковые labels для навигации.
-- **T003 · US1.** Сохранить работу минимальных метрик при отключённых дашбордах.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Define separate controls for metrics, profiles and logs.
+- **T002 · US1 · FR-02.** Assign a single collector per stream and consistent navigation labels.
+- **T003 · US1.** Keep minimal metrics available with dashboards disabled.
+- **T004 · US1.** Document feature availability and edition limits in the profile settings and deployment guide.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

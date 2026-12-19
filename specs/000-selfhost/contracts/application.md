@@ -1,6 +1,6 @@
-# Контракт пакета и настроек
+# Package and settings contract
 
-Целевой формат для 001–014. Пример описывает пакет приложения с необязательным кешем. Значения example.invalid условны. Файл описания хранится отдельно от скачанного архива.
+Target format for features 001–014. This example describes an application with an optional cache. The example.invalid addresses are placeholders. Keep the descriptor outside the downloaded archive.
 
 ```yaml
 apiVersion: selfhost.io/v1alpha1
@@ -53,17 +53,17 @@ spec:
     major: manual
 ```
 
-## Уровни
+## Integration levels
 
-| Уровень | Обязательства |
+| Level | Supported behavior |
 |---|---|
-| Basic | Неизменённый Helm-чарт, рендер, оценка ресурсов, редактирование values, установка, версия, удаление при соблюдении политик |
-| Managed | Сопоставления JSON Pointer, схема настройки, зависимости и явный список интеграций |
-| Native | Стандартная обёртка chart-base, встроенные настройки и поддерживаемые политики Selfhost |
+| Basic | Original Helm chart, rendering, resource estimates, values editing, installation, version management and policy-controlled removal |
+| Managed | JSON Pointer bindings, settings schema, dependencies and declared integrations |
+| Native | Standard chart-base wrapper, built-in settings and supported Selfhost policies |
 
-В одном пакете допускаются Chart.yaml, Chart.lock, values.yaml, values.schema.json, templates, selfhost.yaml и selfhost/ с settings.schema.json, profiles.yaml, integrations.yaml и иконкой. Для обычного архива описание создаётся рядом в каталоге. Схемы и ресурсы не читаются за пределами корня. Запрещены недоверенные внешние ссылки схем и исполнение скриптов.
+Packages can contain Chart.yaml, Chart.lock, values.yaml, values.schema.json, templates, selfhost.yaml and a selfhost/ directory with settings.schema.json, profiles.yaml, integrations.yaml and an icon. For an ordinary archive, create the descriptor alongside it in the catalog. Keep schemas and resources within the package root. Reject untrusted external schema references and never run package scripts.
 
-## Привязка параметров
+## Parameter bindings
 
 ```json
 {
@@ -76,18 +76,18 @@ spec:
 }
 ```
 
-Привязка replicas меняет только /server/replicas. Условие cache.enabled читает булево поле, не выражение shell. Для подключения БД указываются пути для host, port, database, user, способ agent injection и binding отключения встроенной БД. Неподдерживаемое поле возвращает ошибку, а не успешное пустое изменение.
+The replicas binding changes only /server/replicas. The cache.enabled condition reads a Boolean field without running a shell expression. Database bindings specify host, port, database and user paths, the agent injection method and how to disable the bundled database. Report unsupported fields as errors rather than silently accepting empty changes.
 
-## Обмен с API
+## API exchange
 
-| Метод и ресурс v1 | Данные запроса | Результат |
+| Method and v1 resource | Request | Result |
 |---|---|---|
-| GET /packages и /instances | source, environment, namespace | доступный каталог и экземпляры с происхождением |
-| GET /instances/{id}/settings | revision | схема, редактируемые поля, маскированные значения |
-| POST /plans | target, action, changes, baseRevision | plan ID, digest, diff, allocations, approvals, blockers |
-| POST /operations | plan ID, digest, Idempotency-Key | operation ID или прежняя операция |
-| GET /operations/{id} | идентификатор | ход, безопасная диагностика, возможность resume |
-| GET /access/effective | subject, resource | источник и срок каждого разрешения |
-| POST /access/requests | scope, resource, reason, ttl | состояние запроса согласования |
+| GET /packages and /instances | source, environment, namespace | Authorized catalog and instances with provenance |
+| GET /instances/{id}/settings | revision | Schema, editable fields and masked values |
+| POST /plans | target, action, changes, baseRevision | Plan ID, digest, diff, allocations, approvals and blockers |
+| POST /operations | plan ID, digest, Idempotency-Key | New or existing operation ID |
+| GET /operations/{id} | identifier | Progress, redacted diagnostics and resume eligibility |
+| GET /access/effective | subject, resource | Source and expiry of each permission |
+| POST /access/requests | scope, resource, reason, ttl | Approval request status |
 
-Субъект операции берётся из проверенной сессии. Идентификатор экземпляра однозначно кодирует полный ключ. Ошибки содержат code, message, field, source и correlation ID. 403 означает отсутствие прав, 409 — конфликт ревизии или блокировки, 422 — невозможный план. Не возвращать значения секретов даже при ошибке.
+Derive the actor from the verified session. The instance ID must encode the complete key unambiguously. Return code, message, field, source and correlation ID for errors. Use 403 for denied access, 409 for conflicting revisions or locks and 422 for an infeasible plan. Never include secret values in error responses.

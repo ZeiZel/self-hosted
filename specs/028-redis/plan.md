@@ -1,17 +1,17 @@
-# План 028 · Миграция Valkey на Redis 8
+# Implementation plan 028 · Migrate Valkey consumers to Redis 8
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps/storage.yaml` · `kubernetes/releases` · `kubernetes/charts` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps/storage.yaml` · `kubernetes/releases` · `kubernetes/charts` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [005](../005-resolver/spec.md), [007](../007-secrets/spec.md).
+**Prerequisites** — [005](../005-resolver/spec.md), [007](../007-secrets/spec.md), [010](../010-deploy-plan/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Собрать матрицу клиентских версий и требований персистентности.
-2. Разнести потребителей по экземплярам, выдать отдельные ACL и точные endpoints.
-3. Сохранить старые ссылки до явного переключения каждого клиента.
+1. Inventory client versions and persistence requirements.
+2. Assign consumers to instances with separate ACLs and explicit endpoints.
+3. Retain old connection references until each consumer switches.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

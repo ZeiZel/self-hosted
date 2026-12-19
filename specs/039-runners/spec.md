@@ -1,20 +1,20 @@
-# 039 · Пулы GitLab Runner и бюджет каждого CI-задания
+# 039 · GitLab Runner pools and per-job capacity
 
-Beads `self-hosted-1h1.39` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.39` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Тимлид раздельно ограничивает параллелизм и ресурсы сборок.
+A team lead configures build concurrency and the resources of individual CI jobs separately.
 
-## Требования
+## Requirements
 
-- **FR-01.** Согласовать install=false и регистрацию. Выбрать управляемый отдельный release или внешний Runner. Описать small, standard, heavy, security, deploy, optional gpu. Учитывать manager replicas, concurrent, limit, tags, protected и node pool.
-- **FR-02.** Задавать CPU, RAM, ephemeral-storage requests/limits для build, helper и services, PVC и S3 cache отдельно. Запретить privileged по умолчанию. Считать максимум одновременных pod по всем менеджерам и квотам.
+- **FR-01.** Reconcile install=false with runner registration. Support a managed release or external Runner. Provide small, standard, heavy, security, deploy and optional gpu pools. Account for manager replicas, concurrent, limit, tags, protected status and node pools.
+- **FR-02.** Configure CPU, memory and ephemeral-storage requests and limits separately for build, helper and service containers. Separate PVCs from S3 cache. Disable privileged mode by default. Compute peak concurrent pods across managers and quotas.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Четыре задания по 4 Gi с диском 20 Gi показывают 16 Gi памяти и 80 Gi временного места плюс helper и services. Повторный запуск не регистрирует дубликат. Deploy недоступен недоверенным веткам.
+Four jobs requesting 4 Gi of RAM and 20 Gi of disk each require 16 Gi and 80 Gi respectively, plus helpers and services. Retrying registration creates no duplicate. Untrusted branches cannot use deploy runners.
 
-## Зависимости
+## Dependencies
 
 [017](../017-autoconfig/spec.md), [038](../038-gitlab/spec.md).

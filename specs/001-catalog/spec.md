@@ -1,27 +1,27 @@
-# 001 · Каталог приложений и строгий импорт старого реестра
+# 001 · Application catalog and strict legacy registry import
 
-Beads `self-hosted-1h1.1` · P0 · [Контекст](../000-selfhost/spec.md)
+Beads `self-hosted-1h1.1` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Пользовательские сценарии
+## User stories
 
-**US1 · P0.** Оператор открывает `selfhost services list` на существующем checkout и видит детерминированный список, источник и желаемое включение каждого сервиса. Пользователь отличает эти данные от фактической установки в кластере.
+**US1 · P0.** An operator runs `selfhost services list` in an existing checkout and sees a stable list of services, their sources and their desired enablement. The display distinguishes configuration from actual installation in a cluster.
 
-**US2 · P0.** Автор добавляет новый пакет в `kubernetes/catalog/<id>/selfhost.yaml`. Команда `selfhost apps list --json` показывает пакет даже при отсутствии экземпляров. Он не попадает в расчёт включённых сервисов и развёртывание.
+**US2 · P0.** An author adds a package at `kubernetes/catalog/<id>/selfhost.yaml`. The command `selfhost apps list --json` shows it even when it has no instances. The package stays out of capacity calculations and deployments until selected.
 
-## Функциональные требования
+## Functional requirements
 
-- FR-01. Создать Go-модели Package и Instance. Пакет имеет ID, источник и версию. Ключ экземпляра состоит из cluster, environment, namespace, release. Несколько экземпляров одного пакета допустимы.
-- FR-02. Детерминированно читать `kubernetes/apps/*.yaml`, сохранять repo, chart, version, namespace, installed, needs, valueFiles, происхождение и явность installed. Старое отсутствие installed трактовать как true лишь для старого реестра. Не переписывать файлы при чтении.
-- FR-03. Одинаковые объявления одного старого сервиса свести к одной записи с предупреждением и обоими путями. Это требуется для openclaw в ai.yaml и _others.yaml до вывода приложения. При различии полей, включая неизвестные, вернуть ошибку с обоими путями и именем. Дубли YAML-ключей внутри файла запрещены. Не показывать значения, способные содержать секреты.
-- FR-04. Прочитать минимальный заголовок нового манифеста `apiVersion: selfhost.io/v1alpha1`, `kind: Application`, `metadata.name`, `metadata.version`, `spec.source.type` и ссылку на источник. Неизвестную версию, конфликт ID с legacy и несовпадение имени папки отклонить. Отсутствие каталога разрешено. Полная схема относится к 002.
-- FR-05. Сохранить публичный JSON-контракт services list и существующие имена команд. Новый apps list выводит пакеты с происхождением в таблице и JSON, диагностику пишет в stderr. Для services и balance использовать единый адаптер. Не создавать новых прямых вызовов Helm или Kubernetes.
+- **FR-01.** Introduce Go models for Package and Instance. A package has an ID, source and version. Identify each instance by cluster, environment, namespace and release. A package can have multiple instances.
+- **FR-02.** Read `kubernetes/apps/*.yaml` deterministically. Keep repo, chart, version, namespace, installed, needs, valueFiles, source location and whether installed was explicit. Default a missing installed field to true only for legacy entries. Reading files must leave them unchanged.
+- **FR-03.** Merge identical legacy declarations into a single entry and warn with both paths. This supports the duplicate openclaw entries in ai.yaml and _others.yaml until retirement. If any field differs, including an unknown one, return an error naming the service and both files. Reject duplicate keys within a YAML file. Keep potential secrets out of diagnostics.
+- **FR-04.** Read the minimum manifest header with `apiVersion: selfhost.io/v1alpha1`, `kind: Application`, `metadata.name`, `metadata.version`, `spec.source.type` and a source reference. Reject unknown versions, legacy ID collisions and directory names that differ from package names. Allow an absent catalog directory. [Feature 002](../002-manifest/spec.md) covers the full schema.
+- **FR-05.** Preserve existing commands and the public JSON contract of services list. Support table and JSON output with provenance in apps list. Send diagnostics to stderr. Share one adapter between services and balance. Do not add direct Helm or Kubernetes calls.
 
-## Критерии приёмки
+## Acceptance criteria
 
-- SC-01. На исходном дереве с двумя одинаковыми объявлениями openclaw выдаётся одна запись и предупреждение. Изменение namespace в одном файле приводит к отказу без частичного плана.
-- SC-02. Новый пакет без экземпляров виден в apps list, отсутствует в расчёте balance, не меняет SQLite или Helmfile. Порядок обхода файлов не влияет на вывод.
-- SC-03. Ошибки чтения YAML содержат путь к источнику и номер строки, если он доступен. Пустая папка catalog не ломает существующий сценарий.
+- **SC-01.** Identical openclaw declarations yield one entry and a warning. A namespace mismatch fails without producing a partial plan.
+- **SC-02.** A new package with no instances appears only in the package list. Balance, SQLite and Helmfile remain unchanged. File traversal order has no effect on output.
+- **SC-03.** YAML errors include a source path and line number when available. An empty catalog directory preserves legacy behavior.
 
-## Границы
+## Scope
 
-Чтение локальных описаний и отображение. Загрузка удалённых источников, запись экземпляров, исполнение плана и удаление OpenClaw выделены в другие задачи.
+Read and display local metadata. Separate features cover remote sources, instance writes, plan execution and OpenClaw retirement.

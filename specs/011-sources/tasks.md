@@ -1,10 +1,10 @@
-# Реализация 011 · Источники Local, Helm, OCI, Git и фиксация версий
+# Tasks 011 · Local, Helm, OCI and Git sources and version locking
 
-Единица учёта в Beads — `self-hosted-1h1.11`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.11`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Разделить транспорт источника, локальное хранение и индекс.
-- **T002 · US1 · FR-02.** Записывать lock только после проверки совпадения содержимого.
-- **T003 · US1.** Изменение доверенного ключа показывать оператору до обновления.
-- **T004 · US1.** Вернуть структурированную диагностику с источником конфликта в CLI и JSON без частичного обновления.
+- **T001 · US1 · FR-01.** Separate transport, local storage and indexing.
+- **T002 · US1 · FR-02.** Write the lockfile only after checking content identity.
+- **T003 · US1.** Show trust key changes before updating.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

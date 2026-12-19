@@ -1,20 +1,20 @@
-# 010 · Единый план развёртывания через Ansible и Helmfile
+# 010 · A shared deployment plan for Ansible and Helmfile
 
-Beads `self-hosted-1h1.10` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.10` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор разворачивает выбранные экземпляры без отдельных задач Ansible для каждого сервиса.
+An operator deploys selected instances without adding a separate Ansible task per service.
 
-## Требования
+## Requirements
 
-- **FR-01.** Передавать в infrastructure типизированный план с environment, упорядоченными релизами, valueFiles, needs, lock и контрольной суммой. Строить Helmfile input из разрешённого списка и проверять отсутствие одноимённых чужих релизов.
-- **FR-02.** Заменить статические списки apps.yml и databases.yml универсальными шагами. Сохранить теги, --check, diff, resume, локальный deploy release и маскирование. Не применять устаревший план после смены Git revision или контекста.
+- **FR-01.** Pass a typed plan to the infrastructure role with the environment, ordered releases, valueFiles, needs, lockfile and checksum. Generate Helmfile input from an allowlist and detect name collisions with unrelated releases.
+- **FR-02.** Replace hardcoded lists in apps.yml and databases.yml with reusable steps. Preserve all.yml tags, --check, diff, resume, local deploy release and redaction. Reject stale plans when Git revision or execution context changes.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Повтор плана без изменений даёт пустой diff. Сбой зависимости блокирует потребителей. Импорт и отключение пакета не приводят к неявному uninstall через installed=false.
+Repeating a plan with no changes produces an empty diff. A failed dependency blocks its consumers. Importing or disabling a package never implicitly uninstalls a release via installed=false.
 
-## Зависимости
+## Dependencies
 
 [004](../004-settings/spec.md), [005](../005-resolver/spec.md), [008](../008-isolation/spec.md).

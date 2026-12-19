@@ -1,17 +1,17 @@
-# План 012 · Безопасный импорт сторонних чартов
+# Implementation plan 012 · Safe import of third-party charts
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/application` · `cli/internal/security` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `cli/internal/application` · `cli/internal/security` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [011](../011-sources/spec.md), [009](../009-policies/spec.md).
+**Prerequisites** — [009](../009-policies/spec.md), [011](../011-sources/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Поместить скачанный архив в отдельный каталог с лимитами.
-2. Передавать изолированному рендереру чистые значения и заглушки ссылок.
-3. Отдавать по каждому риску тип ресурса, имя и допустимый способ устранения.
+1. Extract downloaded packages in isolated directories with strict limits.
+2. Provide clean values and placeholder references to the isolated renderer.
+3. Identify the resource type, name and available remedy for each risk.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

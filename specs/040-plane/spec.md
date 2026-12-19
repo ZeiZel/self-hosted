@@ -1,20 +1,20 @@
-# 040 · Plane CE и автоматическая связь задач с GitLab
+# 040 · Plane CE and automatic GitLab work item links
 
-Beads `self-hosted-1h1.40` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.40` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Команда переходит с YouTrack, Hub и TeamCity на Plane и GitLab CI.
+A team migrates from YouTrack, Hub and TeamCity to Plane and GitLab CI.
 
-## Требования
+## Requirements
 
-- **FR-01.** Подключить Plane с зависимостями выбранной версии. Настроить Custom Issue Tracker и таблицу project ↔ workspace, шаблон DEV-142. Для CE реализовать подписанные webhooks и Plane API через Go или n8n. Не требовать Pro.
-- **FR-02.** Сопоставить branch/draft → In Progress, review → In Review, approval → Approved, merge → Done. При сбое CI комментировать, закрытие без merge настраивать. Дедупликация, защита от циклов и устаревших событий. Перенести задачи, вложения, пользователей и pipeline до отключения legacy.
+- **FR-01.** Connect the dependencies of the selected Plane version. Configure GitLab Custom Issue Tracker, project-to-workspace mappings and identifiers such as DEV-142. For CE, implement signed webhooks and Plane API calls through Go or n8n without requiring Pro.
+- **FR-02.** Map branch or draft to In Progress, review to In Review, approval to Approved and merge to Done. Comment on CI failures and configure closure without merge. Deduplicate deliveries, reject loops and stale events. Move work items, attachments, users and pipelines before retiring legacy services.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Повтор webhook не создаёт вторую запись. Событие чужого проекта отклоняется. Задачи доступны по ссылкам из MR. Архив прежней системы сохраняется до подтверждения миграции.
+Duplicate webhooks never create duplicate entries. Reject events from unrelated projects. Merge requests link to the right work items. Retain the old archive until migration is confirmed.
 
-## Зависимости
+## Dependencies
 
 [038](../038-gitlab/spec.md), [039](../039-runners/spec.md).

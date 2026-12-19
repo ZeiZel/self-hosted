@@ -1,17 +1,17 @@
-# План 040 · Plane CE и автоматическая связь задач с GitLab
+# Implementation plan 040 · Plane CE and automatic GitLab work item links
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/plane` · `cli/internal/integrations` · `ansible/roles/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/plane` · `cli/internal/integrations` · `ansible/roles/apps`. Some modules may be new.
 
-**Предпосылки** — [038](../038-gitlab/spec.md), [039](../039-runners/spec.md).
+**Prerequisites** — [038](../038-gitlab/spec.md), [039](../039-runners/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Связать ID проекта с workspace и допустимым префиксом задачи.
-2. Хранить ключ доставки и состояние MR для идемпотентных переходов.
-3. Описать переключение проектов и архивирование прежних систем.
+1. Map each project ID to a workspace and permitted issue prefix.
+2. Store delivery keys and merge request state for idempotent transitions.
+3. Document project cutover and archival of previous systems.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

@@ -1,17 +1,17 @@
-# План 037 · Проверки доступности, событийное масштабирование и сеть устройств
+# Implementation plan 037 · Availability checks, event-driven scaling and device networking
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog` · `kubernetes/apps` · `ansible/roles`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog` · `kubernetes/apps` · `ansible/roles`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).
+**Prerequisites** — [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Ввести отдельные манифесты приложений и наборы параметров.
-2. Ограничить права по назначению каждого контроллера и наблюдателя.
-3. При конфликте владельцев реплик вывести обе конфликтующие политики.
+1. Define independent manifests and settings for each tool.
+2. Limit controller and observer privileges to their assigned functions.
+3. Name both conflicting policies when controllers compete for replicas.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

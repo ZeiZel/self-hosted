@@ -1,17 +1,17 @@
-# План 006 · Профили установки и каталог лицензий
+# Implementation plan 006 · Installation profiles and license catalog
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/planner` · `kubernetes/catalog` · `kubernetes/envs`. Пути включают новые модули.
+**Affected paths** — `cli/internal/planner` · `kubernetes/catalog` · `kubernetes/envs`. Some modules may be new.
 
-**Предпосылки** — [004](../004-settings/spec.md), [005](../005-resolver/spec.md).
+**Prerequisites** — [004](../004-settings/spec.md), [005](../005-resolver/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Хранить состав профиля отдельно от availability и policy.
-2. Разрешать добавления и исключения до расчёта обязательных зависимостей.
-3. Для каждого добавления вывести основание и лицензию редакции.
+1. Separate the package set from availability and security policies.
+2. Apply additions and exclusions before computing mandatory dependencies.
+3. Explain why each package was included and identify the edition license.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

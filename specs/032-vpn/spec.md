@@ -1,20 +1,20 @@
-# 032 · Remnawave Node и маршрутизация VLESS
+# 032 · Remnawave Node and VLESS routing
 
-Beads `self-hosted-1h1.32` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.32` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор направляет отдельные приложения или весь внешний трафик через существующий VLESS.
+An operator routes selected workloads or all external traffic through an existing VLESS connection.
 
-## Требования
+## Requirements
 
-- **FR-01.** Добавить к backend отдельный Node с Xray-core и VLESS outbound через secretRef. Ввести профили, direct, vpn, selective, internal, blocked, маршруты по сервису и домену. Сначала HTTP/SOCKS для поддерживаемых клиентов.
-- **FR-02.** Для прозрачного режима выделить управляемый egress gateway с DNS, IPv4/IPv6, Pod/Service CIDR, LAN и исключением адресов управления и самого туннеля. Показать vpn status/test/routes/enable/disable, IP выхода и kill switch.
+- **FR-01.** Add a separate Xray-core Node to the Remnawave backend with VLESS outbound credentials from secretRef. Support direct, vpn, selective, internal and blocked profiles with service and domain rules. Start with HTTP or SOCKS for compatible clients.
+- **FR-02.** Use a managed egress gateway for transparent routing. Cover DNS, IPv4, IPv6, Pod and Service CIDRs, LAN, control endpoints and the tunnel server. Provide vpn status, test, routes, enable, disable, exit IP and kill switch controls.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При падении VPN защищённый workload не переходит на direct. DNS и доступ к PostgreSQL остаются внутренними. Глобальный режим требует явного выбора и доступного пути возврата.
+A protected workload cannot fall back to direct access when the tunnel fails. DNS and PostgreSQL stay internal. Global routing requires explicit selection and a working recovery path.
 
-## Зависимости
+## Dependencies
 
-[010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md), [008](../008-isolation/spec.md).
+[008](../008-isolation/spec.md), [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).

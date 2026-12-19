@@ -1,17 +1,17 @@
-# План 029 · Замена MinIO на SeaweedFS и внешний S3
+# Implementation plan 029 · Replace MinIO with SeaweedFS or external S3
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps/storage.yaml` · `kubernetes/releases` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps/storage.yaml` · `kubernetes/releases` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [005](../005-resolver/spec.md), [007](../007-secrets/spec.md).
+**Prerequisites** — [005](../005-resolver/spec.md), [007](../007-secrets/spec.md), [010](../010-deploy-plan/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Описать размещение томов и метаданных для каждого режима.
-2. Назначить отдельные bucket policies и credentials по потребителям.
-3. Сформировать отчёт переноса объектов и точку возврата записи.
+1. Describe volume and metadata placement per mode.
+2. Assign per-consumer bucket policies and credentials.
+3. Produce a transfer report and define when writes can return to the original store.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

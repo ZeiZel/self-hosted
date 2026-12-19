@@ -1,20 +1,20 @@
-# 020 · Единый вход Authentik и интеграции приложений
+# 020 · Authentik sign-in and application integration
 
-Beads `self-hosted-1h1.20` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.20` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь входит в доступные сервисы через общую точку идентификации.
+A user reaches authorized services through a common identity provider.
 
-## Требования
+## Requirements
 
-- **FR-01.** Ввести паспорт интеграции OIDC, SAML, LDAP, trusted header, forward auth с native_sso, provisioning, group mapping и ограничениями редакции. Идентификатор — issuer и sub. Обеспечить MFA администраторов, сессии и контролируемый аварийный доступ.
-- **FR-02.** Закрыть обход Traefik, удалять входные заголовки идентичности. Описать отдельные протоколы Git SSH, SMTP/IMAP, устройств, API, CI, webhook. Учитывать существующую задачу self-hosted-qd2.3 по middleware.
+- **FR-01.** Record support for OIDC, SAML, LDAP, trusted headers and forward auth, including native_sso, provisioning, group mapping and edition limits. Identify users by issuer and sub. Require administrator MFA and support session controls and audited emergency access.
+- **FR-02.** Prevent direct access around Traefik and strip incoming identity headers. Document Git SSH, SMTP/IMAP, devices, APIs, CI and webhooks separately. Coordinate with middleware work in self-hosted-qd2.3.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Прямой доступ в обход SSO закрыт. Повторный внутренний логин в Plane CE, n8n CE или Stoat явно отображён. Maximum блокирует несовместимую интеграцию без оформленного исключения.
+Direct bypass of SSO is blocked. Clearly flag secondary sign-in for Plane CE, n8n CE or Stoat. Maximum security blocks incompatible integrations without an approved exception.
 
-## Зависимости
+## Dependencies
 
 [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).

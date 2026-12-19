@@ -1,17 +1,17 @@
-# План 051 · SparkyFitness в некоммерческом профиле
+# Implementation plan 051 · SparkyFitness for noncommercial use
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/sparkyfitness` · `kubernetes/charts/sparkyfitness` · `kubernetes/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/sparkyfitness` · `kubernetes/charts/sparkyfitness` · `kubernetes/apps`. Some modules may be new.
 
-**Предпосылки** — [049](../049-home/spec.md).
+**Prerequisites** — [049](../049-home/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сохранить источник лицензии и назначение установки в каталоге.
-2. Разнести права членов семьи, данные здоровья и внешние интеграции.
-3. Отклонять автоматическое включение при конфликте профиля лицензий.
+1. Record the license source and intended use in the catalog.
+2. Separate household permissions, health records and credentials for external integrations.
+3. Reject automatic inclusion when a license conflicts with the selected profile.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

@@ -1,17 +1,17 @@
-# План 023 · OpenCost, VPA и Goldilocks внутри Headlamp
+# Implementation plan 023 · OpenCost, VPA and Goldilocks in Headlamp
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `plugins/headlamp` · `kubernetes/apps` · `cli/internal/planner`. Пути включают новые модули.
+**Affected paths** — `plugins/headlamp` · `kubernetes/apps` · `cli/internal/planner`. Some modules may be new.
 
-**Предпосылки** — [022](../022-headlamp/spec.md), [035](../035-grafana/spec.md).
+**Prerequisites** — [022](../022-headlamp/spec.md), [035](../035-grafana/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сопоставить затраты с labels релиза, namespace и временем.
-2. Добавить модель локальных тарифов и интервалы агрегации.
-3. Передавать рекомендацию в planner с исходными данными и ссылкой на workload.
+1. Match costs to release labels, namespaces and time windows.
+2. Model local rates and aggregation intervals.
+3. Send recommendations to the planner with source measurements and a workload reference.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

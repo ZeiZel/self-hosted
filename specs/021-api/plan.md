@@ -1,17 +1,17 @@
-# План 021 · Общий Selfhost API и политика операций
+# Implementation plan 021 · Shared Selfhost API and operation policies
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/api` · `cli/internal/commands` · `cli/internal/cluster` · `cli/internal/telegram`. Пути включают новые модули.
+**Affected paths** — `cli/internal/api` · `cli/internal/commands` · `cli/internal/cluster` · `cli/internal/telegram`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).
+**Prerequisites** — [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Определить схему API, доменные ошибки и обязательные scopes.
-2. Разнести операции чтения и подтверждённое исполнение через очередь.
-3. Вернуть неизменный ID для повторной операции и отклонять изменённый payload.
+1. Define API types, domain errors and required scopes.
+2. Separate reads from queued, approved execution.
+3. Return the original ID for retries and reject changed payloads under the same key.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

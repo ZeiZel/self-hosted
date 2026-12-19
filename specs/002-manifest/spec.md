@@ -1,22 +1,20 @@
-# 002 · Формат selfhost.yaml и уровни интеграции
+# 002 · The selfhost.yaml format and integration levels
 
-Beads `self-hosted-1h1.2` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.2` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Автор описывает приложение один раз для каталога и интерфейсов.
+A package author describes an application once for the catalog and all management interfaces.
 
-## Требования
+## Requirements
 
-- **FR-01.** Описать JSON Schema selfhost.io/v1alpha1 для metadata, spec.source, deployment, settings, dependencies, bindings и integrations. Разделить Basic, Managed и Native по поддерживаемым операциям.
-- **FR-02.** Сохранять обычный чарт неизменённым. Разрешить отдельный sidecar-манифест в каталоге, версию формата мигрировать явной командой.
+- **FR-01.** Define a JSON Schema for selfhost.io/v1alpha1 covering metadata, spec.source, deployment, settings, dependencies, bindings and integrations. Distinguish Basic, Managed and Native by the operations they support.
+- **FR-02.** Keep the upstream chart intact. Allow a separate manifest in the catalog and migrate format versions only on explicit request. When kubernetes/catalog/<id>/ has a Chart.yaml but no selfhost.yaml, read only its name and version. Require a matching directory name and assign Basic, local and path `.`.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Для локального каталога без selfhost.yaml читать только name и version из Chart.yaml в kubernetes/catalog/<id>/. Имя совпадает с директорией. Полученный Basic использует source.type local и path `.`. Команда `selfhost apps migrate <id> --to selfhost.io/v1alpha1` выводит кандидат YAML в stdout, не меняет исходный пакет и не исполняет шаблонов. Повтор для v1alpha1 идемпотентен. Неизвестные версии отклоняются. Массовое преобразование старых apps/*.yaml не входит в эту команду.
+A chart without metadata shows its Basic limitations. `selfhost apps migrate <id> --to selfhost.io/v1alpha1` prints candidate YAML without executing templates or modifying files. Repeating it on v1alpha1 is idempotent. Reject unsupported versions and paths outside the package. Exclude bulk migration of apps/*.yaml.
 
-Чарт без метаданных получает Basic и перечень ограничений. Неизвестный apiVersion или выход пути за границу пакета останавливает импорт.
-
-## Зависимости
+## Dependencies
 
 [001](../001-catalog/spec.md).

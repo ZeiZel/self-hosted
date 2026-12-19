@@ -1,20 +1,20 @@
-# 030 · CloudBeaver Community вместо Bytebase
+# 030 · Replace Bytebase with CloudBeaver Community
 
-Beads `self-hosted-1h1.30` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.30` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Разработчик получает доступ к разрешённым подключениям в браузере.
+A developer uses authorized database connections in the browser.
 
-## Требования
+## Requirements
 
-- **FR-01.** Интегрировать CloudBeaver CE через Authentik reverse proxy, user-header и team-header. Закрыть прямой доступ и anonymous. Отдельно выдавать персональные SQL-роли через политику БД.
-- **FR-02.** Составить список поддерживаемых драйверов CE, не вводить собственных лимитов. Перенести описания подключений без паролей. Разделить SQL review в GitLab CI и доступ в клиенте. Убирать Bytebase после переноса.
+- **FR-01.** Integrate CloudBeaver CE with Authentik reverse proxy authentication, user-header and team-header. Disable direct and anonymous access. Issue personal SQL roles separately through the database policy.
+- **FR-02.** List compatible CE drivers without introducing platform quotas. Migrate connection definitions without passwords. Keep SQL review in GitLab CI separate from database access. Retire Bytebase after migration.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Поддельный group header игнорируется. QA видит test, production доступен только при выдаче. Неподдерживаемый драйвер обозначен в каталоге.
+Ignore forged group headers. QA can see test databases. Production requires an explicit grant. Identify unsupported drivers in the catalog.
 
-## Зависимости
+## Dependencies
 
 [010](../010-deploy-plan/spec.md), [025](../025-access/spec.md).

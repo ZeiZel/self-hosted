@@ -1,20 +1,20 @@
-# 003 · Экземпляры и желаемое состояние в Git
+# 003 · Instances and desired state in Git
 
-Beads `self-hosted-1h1.3` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.3` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор независимо управляет dev, stage и prod одного приложения.
+An operator manages development, staging and production instances of the same application independently.
 
-## Требования
+## Requirements
 
-- **FR-01.** Хранить cluster/environment/namespace/release, packageRef, version, enabled, настройки и ссылку на lock в Git. Явные параметры экземпляра приоритетнее профиля и defaults.
-- **FR-02.** Согласовать services list, select, enable, summary и план. Перенос старых SQLite-предпочтений и env.yaml начать с diff, конфликт решать явно. Оставить SQLite для кеша и хода операции.
+- **FR-01.** Store cluster, environment, namespace, release, packageRef, version, enabled state, settings and a lockfile reference in Git. Explicit instance settings override profile and package defaults.
+- **FR-02.** Make services list, select, enable, summary and planning use the same state. Preview differences between SQLite preferences and env.yaml before migration. Resolve conflicts explicitly and keep SQLite for the cache and operation progress.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Изменение dev не меняет prod. После перезапуска CLI и в чистом checkout план совпадает. Несохранённые локальные предпочтения не теряются без предупреждения.
+Changing dev leaves production untouched. The same inputs yield the same plan after a restart or fresh checkout. Warn before discarding unsaved preferences.
 
-## Зависимости
+## Dependencies
 
 [001](../001-catalog/spec.md).

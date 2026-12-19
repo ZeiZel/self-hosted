@@ -1,20 +1,20 @@
-# 050 · Sure для личного бюджета
+# 050 · Sure for personal budgeting
 
-Beads `self-hosted-1h1.50` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.50` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Член семьи работает со своими финансами через Authentik.
+A household member accesses personal finances through Authentik.
 
-## Требования
+## Requirements
 
-- **FR-01.** Оформить пакет Sure под AGPLv3 с OIDC, регистрацией по разрешённой группе, БД и фоновыми зависимостями выбранной версии. Включить бюджет, транзакции и отчёты без demo data.
-- **FR-02.** Разделить пользователей и домохозяйства. Защитить backup, скрыть суммы и назначения платежей в логах. Внешний AI, MCP и банковские подключения выключены до явного разрешения.
+- **FR-01.** Package Sure under AGPLv3 with OIDC, group-restricted registration and the database and background services required by the selected version. Enable budgets, transactions and reports without demo data.
+- **FR-02.** Isolate users and households. Protect backups and omit amounts and payment details from logs. Keep external AI, MCP and banking integrations off until explicitly authorized.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Посторонний пользователь не видит бюджет семьи. Выбор Sure не добавляет Actual Budget. Базовые финансовые операции не требуют внешнего AI.
+An unrelated user cannot see the household budget. Choosing Sure does not install Actual Budget. Basic financial operations work without external AI.
 
-## Зависимости
+## Dependencies
 
 [049](../049-home/spec.md).

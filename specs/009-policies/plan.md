@@ -1,17 +1,17 @@
-# План 009 · Профили безопасности и обязательные проверки поставки
+# Implementation plan 009 · Security profiles and mandatory delivery controls
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/charts` · `.github/workflows` · `cli/internal/security` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `kubernetes/charts` · `.github/workflows` · `cli/internal/security` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).
+**Prerequisites** — [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Составить матрицу правил по профилям и типам workload.
-2. Привязать отчёт CI и Admission к одним идентификаторам правил.
-3. При истечении исключения блокировать новые изменения затронутого объекта.
+1. Map rules to profiles and workload types.
+2. Use the same rule identifiers in CI and admission reports.
+3. Block new changes to affected objects when their exceptions expire.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

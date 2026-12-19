@@ -1,20 +1,20 @@
-# 024 · Active Directory, LDAP и локальные группы
+# 024 · Active Directory, LDAP and local groups
 
-Beads `self-hosted-1h1.24` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.24` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Администратор подключает домен или работает только с локальными пользователями.
+An administrator connects a domain or manages users locally.
 
-## Требования
+## Requirements
 
-- **FR-01.** Реализовать local, active-directory, hybrid. Настроить LDAPS/StartTLS с проверкой сертификата, base DN, фильтры, sync interval, вложенность с защитой от циклов и стабильные идентификаторы источника.
-- **FR-02.** AD по умолчанию только для чтения. Отдельный коннектор с делегированными правами на разрешённые OU и группы для создания, изменения и членства. Запретить доменные привилегированные группы и эскалацию через вложенность.
+- **FR-01.** Support local, active-directory and hybrid modes. Configure verified LDAPS or StartTLS, base DN, filters, synchronization interval, cycle-safe nested groups and stable source identifiers.
+- **FR-02.** Make AD read-only by default. Use a separate delegated connector for creation, editing and membership changes in permitted OUs and groups. Exclude privileged domain groups and prevent escalation through nesting.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Одинаковый email в двух источниках не объединяет учётные записи. Удаление человека из группы учитывается при синхронизации. Обрыв LDAP не удаляет весь каталог.
+Matching email addresses from two sources never merge identities. Synchronization recognizes removed memberships. A failed LDAP connection cannot erase the directory.
 
-## Зависимости
+## Dependencies
 
 [020](../020-sso/spec.md).

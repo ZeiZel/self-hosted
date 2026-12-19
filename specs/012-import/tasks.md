@@ -1,10 +1,10 @@
-# Реализация 012 · Безопасный импорт сторонних чартов
+# Tasks 012 · Safe import of third-party charts
 
-Единица учёта в Beads — `self-hosted-1h1.12`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.12`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Поместить скачанный архив в отдельный каталог с лимитами.
-- **T002 · US1 · FR-02.** Передавать изолированному рендереру чистые значения и заглушки ссылок.
-- **T003 · US1.** Отдавать по каждому риску тип ресурса, имя и допустимый способ устранения.
-- **T004 · US1.** Вернуть структурированную диагностику с источником конфликта в CLI и JSON без частичного обновления.
+- **T001 · US1 · FR-01.** Extract downloaded packages in isolated directories with strict limits.
+- **T002 · US1 · FR-02.** Provide clean values and placeholder references to the isolated renderer.
+- **T003 · US1.** Identify the resource type, name and available remedy for each risk.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

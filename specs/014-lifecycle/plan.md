@@ -1,17 +1,17 @@
-# План 014 · Управление жизненным циклом релизов
+# Implementation plan 014 · Release lifecycle management
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/lifecycle` · `cli/internal/commands` · `ansible/roles/infrastructure`. Пути включают новые модули.
+**Affected paths** — `cli/internal/lifecycle` · `cli/internal/commands` · `ansible/roles/infrastructure`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [012](../012-import/spec.md).
+**Prerequisites** — [010](../010-deploy-plan/spec.md), [012](../012-import/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Ввести состояния остановки и удаления с отдельными переходами.
-2. Проверять блокирующих потребителей и судьбу данных до исполнения.
-3. Хранить прежний масштаб отдельно от текущего числа pod.
+1. Define distinct stop and removal state transitions.
+2. Identify blocking consumers and data retention before execution.
+3. Store the previous scaling configuration separately from the live pod count.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Связать план с окружением и Git revision. При сбое зафиксировать последний завершённый шаг и не повторять необратимые операции при resume. Предыдущий lock применим лишь при совместимом формате данных.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

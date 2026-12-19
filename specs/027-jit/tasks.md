@@ -1,10 +1,10 @@
-# Реализация 027 · Временные права, аудит и отзыв доступов
+# Tasks 027 · Temporary access, audit and revocation
 
-Единица учёта в Beads — `self-hosted-1h1.27`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.27`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Сохранить запрос, согласующих и абсолютный срок действия.
-- **T002 · US1 · FR-02.** Сделать отзыв повторяемым и независимым от доступности отдельного коннектора.
-- **T003 · US1.** При увольнении отражать прогресс блокировки по всем провайдерам.
-- **T004 · US1.** Записывать субъект, область, решение и причину отказа без секретов, различать запрет и недоступность провайдера.
+- **T001 · US1 · FR-01.** Persist the request, approvers and absolute expiration time.
+- **T002 · US1 · FR-02.** Make revocation repeatable when individual connectors are unavailable.
+- **T003 · US1.** Report offboarding progress per provider.
+- **T004 · US1.** Audit the actor, scope, decision and reason without logging credentials. Distinguish an explicit denial from an unavailable provider.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

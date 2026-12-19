@@ -1,20 +1,20 @@
-# 021 · Общий Selfhost API и политика операций
+# 021 · Shared Selfhost API and operation policies
 
-Beads `self-hosted-1h1.21` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.21` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор использует одинаковые действия из CLI и Headlamp.
+Operators perform the same actions from the CLI and Headlamp.
 
-## Требования
+## Requirements
 
-- **FR-01.** Ввести Go API v1 для каталога, settings, plans, operations, observed state и аудита. Отделить read-only адаптер наблюдения от Ansible executor. Прямые kubectl из CLI и TUI перевести на адаптер.
-- **FR-02.** Авторизовать actor, scope, instance и действие. Проверять hash плана, idempotency key и актуальность revision, вести журнал и блокировку на экземпляр. Для Telegram оставить уведомления без управляющих привилегий.
+- **FR-01.** Provide Go API v1 for the catalog, settings, plans, operations, observed state and audits. Separate the read-only observation adapter from the Ansible executor. Move existing direct kubectl calls out of CLI and TUI commands.
+- **FR-02.** Authorize the actor, scope, instance and action. Check the plan digest, idempotency key and revision. Audit and lock each instance during execution. Limit Telegram to notifications.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Два повторных запроса на restart дают одну операцию. Просроченный diff пересчитывается. Чужой namespace недоступен даже при прямом вызове API.
+Two identical restart requests produce one operation. An expired diff requires a new plan. Direct API calls cannot reach an unauthorized namespace.
 
-## Зависимости
+## Dependencies
 
 [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).

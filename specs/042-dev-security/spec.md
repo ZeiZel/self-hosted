@@ -1,20 +1,20 @@
-# 042 · SonarQube Community Build, Dependency-Track и DefectDojo
+# 042 · SonarQube Community Build, Dependency-Track and DefectDojo
 
-Beads `self-hosted-1h1.42` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.42` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Инженер связывает качество кода и риски поставки с конкретным коммитом.
+An engineer ties code quality and supply chain risk to an exact commit.
 
-## Требования
+## Requirements
 
-- **FR-01.** Оформить независимые установки и шаблоны GitLab CI. Привязать отчёт анализа к проекту и SHA, CycloneDX SBOM передавать в Dependency-Track, разрешённые результаты в DefectDojo.
-- **FR-02.** Ограничить credentials областью проекта, нормализовать повторные загрузки, настраивать пороги и исключения со сроком. Показать ограничения Community для веток и MR.
+- **FR-01.** Provide independent installations and GitLab CI templates. Associate reports with project and SHA, send CycloneDX SBOMs to Dependency-Track and import approved findings into DefectDojo.
+- **FR-02.** Scope credentials per project and deduplicate repeated submissions. Configure thresholds and expiring exceptions. Document Community limitations for branches and merge requests.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Повтор pipeline не дублирует находку. Отсутствие выключенного инструмента не блокирует CI. Ошибка обязательного анализатора видна отдельно от чистого отчёта.
+Running a pipeline again does not duplicate findings. Disabled tools never block CI. A failed mandatory analyzer cannot appear as a clean report.
 
-## Зависимости
+## Dependencies
 
-[039](../039-runners/spec.md), [009](../009-policies/spec.md).
+[009](../009-policies/spec.md), [039](../039-runners/spec.md).

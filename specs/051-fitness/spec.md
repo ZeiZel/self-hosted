@@ -1,20 +1,20 @@
-# 051 · SparkyFitness в некоммерческом профиле
+# 051 · SparkyFitness for noncommercial use
 
-Beads `self-hosted-1h1.51` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.51` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Домашний пользователь ведёт дневник питания и тренировок.
+A home user tracks nutrition and workouts.
 
-## Требования
+## Requirements
 
-- **FR-01.** Подключить CodeWithCJ/SparkyFitness с привязкой к версии, OIDC, раздельными профилями и минимальными полномочиями БД. Зафиксировать некоммерческую лицензию и отдельное разрешение правообладателя для коммерческого сценария.
-- **FR-02.** Ограничить маршруты данных здоровья, зашифровать копии, отключить внешний AI, MCP и содержательные логи по умолчанию. Не включать в корпоративный full или oss-only автоматически.
+- **FR-01.** Integrate CodeWithCJ/SparkyFitness at a pinned version with OIDC, separate profiles and minimum database privileges. Record the noncommercial license and require permission from the rights holder for commercial use.
+- **FR-02.** Restrict health data routes, encrypt backups and disable external AI, MCP and content logging by default. Exclude automatic enrollment in corporate full and oss-only profiles.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Профиль другого члена семьи недоступен без предоставления прав. Коммерческая установка без подтверждённых прав заблокирована. Отключение AI не препятствует дневнику.
+Other household members' profiles require explicit permission. Block commercial installation without evidence of authorization. The diary works with AI disabled.
 
-## Зависимости
+## Dependencies
 
 [049](../049-home/spec.md).

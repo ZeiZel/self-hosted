@@ -1,8 +1,8 @@
-# Целевые сценарии CLI
+# Target CLI workflows
 
-Команды описывают будущий интерфейс. Не все из них реализованы. Значения адресов условны. Эти примеры не выполняют установку при чтении.
+These examples describe the planned interface. Some commands are still pending. Addresses are illustrative. Reading this guide does not deploy anything.
 
-## Принести собственный чарт
+## Import your own chart
 
 ```bash
 selfhost repos add company oci://harbor.example.invalid/charts
@@ -15,9 +15,9 @@ selfhost plan --add my-app
 selfhost services install my-app --instance my-app-dev --namespace development
 ```
 
-Сначала оператор видит черновик с источником и ограничениями. Запуск install требует прав, неизменившегося плана и подтверждения. Без выбранного окружения неоднозначное имя отклоняется.
+The operator first sees a draft with the source and limitations. Installation requires authorization, an unchanged plan and confirmation. Reject ambiguous application names when no environment is selected.
 
-## Создать пакет из образа
+## Create a package from an image
 
 ```bash
 selfhost apps create weather-api --image harbor.example.invalid/team/weather:1.4.2 --port 8080
@@ -26,9 +26,9 @@ selfhost apps package ./weather-api
 selfhost apps publish ./weather-api --registry company
 ```
 
-Мастер запрашивает workload, endpoints, том, зависимости, SSO и egress. Публикация является отдельным действием и не меняет версии работающих экземпляров.
+The wizard asks for the workload, endpoints, volume, dependencies, SSO and egress. Publication is a separate action and leaves running instance versions unchanged.
 
-## Работа оператора
+## Operator workflows
 
 ```bash
 selfhost profile plan home
@@ -45,8 +45,8 @@ selfhost updates check
 selfhost security report
 ```
 
-В установщике пользователь переходит от машин к профилю, каталогу, данным, маршрутам, телеметрии, доступам и итоговому diff. В TUI Enter открывает выбранный объект, / фильтрует, ? показывает доступные команды. Сохранение формы не означает одобрение деплоя.
+The installer moves from machines to profiles, catalog, data, routing, telemetry, access and the final diff. In the TUI, Enter opens the selected object, / filters the list and ? displays available commands. Saving a form does not authorize deployment.
 
-## Передача задачи разработчику
+## Developer handoff
 
-Открыть [карту](../README.md), затем spec.md, plan.md и tasks.md функции. Состояние получать через `bd show <id>`. Доступные задачи показывает `bd ready`. После выбора использовать `bd update <id> --claim`. Разработчик отдельно указывает, что реализовано и какие проверки фактически проводились.
+Open the [index](../README.md), then read spec.md, plan.md and tasks.md for the feature. Use `bd show <id>` to inspect status and `bd ready` to find available work. Claim a selected issue with `bd update <id> --claim`. Report implementation progress and the checks actually performed separately.

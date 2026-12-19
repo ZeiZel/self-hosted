@@ -1,20 +1,20 @@
-# 048 · Коммуникация, AFFiNE и файловые сервисы
+# 048 · Communication, AFFiNE and file services
 
-Beads `self-hosted-1h1.48` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.48` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Организация выбирает существующие рабочие приложения без дублирующих систем.
+An organization selects existing collaboration tools without installing redundant systems.
 
-## Требования
+## Requirements
 
-- **FR-01.** Сохранить Stoat, Stalwart, AFFiNE, Notesnook, Penpot, Excalidraw, Nextcloud для файлов и Syncthing. Подключить Listmonk только по явному выбору для рассылок через ограниченный SMTP. Документировать SSO-клиенты и права на данные.
-- **FR-02.** Дать схемы настроек, scopes backup и реальные зависимости. Проверить MongoDB и S3 у Notesnook, RabbitMQ у Stoat, протоколы почтовых клиентов и доступ к AFFiNE. Не включать Talk, дополнительную wiki или офисный пакет.
+- **FR-01.** Retain Stoat, Stalwart, AFFiNE, Notesnook, Penpot, Excalidraw, Nextcloud for files and Syncthing. Offer Listmonk only by explicit selection for mailing lists through restricted SMTP. Document SSO clients and data permissions.
+- **FR-02.** Supply settings schemas, backup scopes and actual dependencies. Check MongoDB and S3 for Notesnook, RabbitMQ for Stoat, mail client protocols and AFFiNE access. Exclude Talk, extra wikis and office suites.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Nextcloud не разворачивает чат и совместный офис. Отказ от рассылок исключает Listmonk. Права почтовой отправки не дают доступ к чужим ящикам.
+Nextcloud does not deploy chat or a collaborative office suite. Opting out of mailing lists excludes Listmonk. Send privileges cannot grant access to another person's mailbox.
 
-## Зависимости
+## Dependencies
 
 [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).

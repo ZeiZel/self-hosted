@@ -1,10 +1,10 @@
-# Реализация 047 · Подключение GitLab, Plane, AFFiNE и n8n к MCP и AI
+# Tasks 047 · Connect GitLab, Plane, AFFiNE and n8n to MCP and AI
 
-Единица учёта в Beads — `self-hosted-1h1.47`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.47`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Составить матрицу версий, протоколов и редакций четырёх сервисов.
-- **T002 · US1 · FR-02.** Применять персональный разрешённый набор инструментов на каждом шаге.
-- **T003 · US1.** Показать пропущенный шаг и причину без раскрытия защищённого контекста.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Map versions, protocols and editions for all four services.
+- **T002 · US1 · FR-02.** Filter tools by the current user's permissions at each step.
+- **T003 · US1.** Explain skipped steps without disclosing protected content.
+- **T004 · US1.** Audit the actor, scope, decision and reason without logging credentials. Distinguish an explicit denial from an unavailable provider.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

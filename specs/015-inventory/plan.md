@@ -1,17 +1,17 @@
-# План 015 · Инвентаризация серверов и пулы узлов
+# Implementation plan 015 · Machine inventory and node pools
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `ansible/roles` · `cli/internal/db/machines.go` · `cli/internal/commands/balance.go`. Пути включают новые модули.
+**Affected paths** — `ansible/roles` · `cli/internal/db/machines.go` · `cli/internal/commands/balance.go`. Some modules may be new.
 
-**Предпосылки** — [003](../003-instances/spec.md).
+**Prerequisites** — [003](../003-instances/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Добавить версионированный снимок характеристик и времени получения.
-2. Связать машину и узел без привязки только к IP.
-3. Запретить размещение на отсутствующем или несовместимом пуле.
+1. Version inventory snapshots and timestamp observations.
+2. Match machines to nodes using stable identifiers beyond IP addresses.
+3. Prevent placement on missing or incompatible pools.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

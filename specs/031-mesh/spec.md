@@ -1,20 +1,20 @@
-# 031 · CoreDNS и опциональный Istio Ambient вместо Consul
+# 031 · Replace Consul with CoreDNS and optional Istio Ambient
 
-Beads `self-hosted-1h1.31` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.31` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Домашний кластер работает без mesh, организация включает mTLS в выбранных зонах.
+A home cluster runs without a mesh while an organization enables mTLS in selected namespaces.
 
-## Требования
+## Requirements
 
-- **FR-01.** Удалить ожидания Consul, service_registration, connect-inject, DNS и needs после переноса discovery на Kubernetes Services. Сохранить Calico, Traefik и Gateway API.
-- **FR-02.** Включать istiod, ztunnel и при необходимости waypoint для L7, AuthorizationPolicy и Kiali. Проверять совместимость версий CNI и CRD до подключения зон. Переносить по namespace с обратным переключением.
+- **FR-01.** Move discovery to Kubernetes Services. Remove Consul startup checks, service_registration, connect-inject, DNS references and needs after migration. Keep Calico, Traefik and Gateway API.
+- **FR-02.** Provide istiod, ztunnel, optional L7 waypoints, AuthorizationPolicy and Kiali. Check CNI and CRD compatibility before enrolling namespaces. Support incremental rollout and rollback per namespace.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Отключённый mesh не требует Consul и sidecars. При включении разрешённые приложения доступны, запреты сохраняются. Откат одной зоны не меняет остальные.
+Disabling the mesh removes any dependency on Consul or sidecars. Enabling it preserves intended traffic and denials. Reverting one namespace leaves the rest unchanged.
 
-## Зависимости
+## Dependencies
 
-[010](../010-deploy-plan/spec.md), [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).
+[007](../007-secrets/spec.md), [008](../008-isolation/spec.md), [010](../010-deploy-plan/spec.md).

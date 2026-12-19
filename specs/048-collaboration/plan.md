@@ -1,17 +1,17 @@
-# План 048 · Коммуникация, AFFiNE и файловые сервисы
+# Implementation plan 048 · Communication, AFFiNE and file services
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog` · `kubernetes/charts` · `kubernetes/apps/services.yaml`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog` · `kubernetes/charts` · `kubernetes/apps/services.yaml`. Some modules may be new.
 
-**Предпосылки** — [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).
+**Prerequisites** — [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Зафиксировать минимальные зависимости и возможности существующих сервисов.
-2. Разделить почту, рассылку, чат, документы и файлы по отдельным grants.
-3. Вынести неподдержанные способы входа в отчёт профиля.
+1. Record minimum dependencies and capabilities of existing services.
+2. Use distinct grants for mail, mailing lists, chat, documentation and files.
+3. Report unsupported sign-in methods in the profile.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

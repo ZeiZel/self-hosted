@@ -1,17 +1,17 @@
-# План 008 · Сегментация namespace, RBAC и сетевых политик
+# Implementation plan 008 · Namespace isolation, RBAC and network policies
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/charts/namespaces` · `kubernetes/chart-base/templates` · `kubernetes/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/charts/namespaces` · `kubernetes/chart-base/templates` · `kubernetes/apps`. Some modules may be new.
 
-**Предпосылки** — можно начинать самостоятельно.
+**Prerequisites** — No prerequisites.
 
-## Последовательность
+## Implementation sequence
 
-1. Инвентаризировать namespace selectors и реальные порты получателей.
-2. Сгенерировать парные правила ingress и egress, убрать более широкие разрешения.
-3. Показать потерянные маршруты и изменение адресов при переносе namespace.
+1. Inventory namespace selectors and actual destination ports.
+2. Generate matching ingress and egress rules and remove wider grants.
+3. Identify lost routes and address changes before moving a namespace.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

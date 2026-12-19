@@ -1,10 +1,10 @@
-# Реализация 044 · Вывод OpenClaw и режимы n8n и Kestra
+# Tasks 044 · Retire OpenClaw and configure n8n and Kestra
 
-Единица учёта в Beads — `self-hosted-1h1.44`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.44`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Составить отчёт по оставшимся ссылкам OpenClaw и его данным.
-- **T002 · US1 · FR-02.** Привязать зависимости n8n к режиму и размеру worker pool.
-- **T003 · US1.** Разделить права trigger, исполнителя и credentials workflow.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Inventory remaining OpenClaw references and data.
+- **T002 · US1 · FR-02.** Bind n8n dependencies to execution mode and worker pool size.
+- **T003 · US1.** Separate trigger, executor and workflow credential permissions.
+- **T004 · US1.** Include affected instances and retained data in the diff. Record why execution stopped and where it can resume.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

@@ -1,17 +1,17 @@
-# План 039 · Пулы GitLab Runner и бюджет каждого CI-задания
+# Implementation plan 039 · GitLab Runner pools and per-job capacity
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/gitlab` · `kubernetes/releases/gitlab.yaml.gotmpl` · `ansible/roles/apps/tasks/infrastructure/gitlab.yml` · `cli/internal/planner`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/gitlab` · `kubernetes/releases/gitlab.yaml.gotmpl` · `ansible/roles/apps/tasks/infrastructure/gitlab.yml` · `cli/internal/planner`. Some modules may be new.
 
-**Предпосылки** — [017](../017-autoconfig/spec.md), [038](../038-gitlab/spec.md).
+**Prerequisites** — [017](../017-autoconfig/spec.md), [038](../038-gitlab/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сопоставить manager, runner и job с настройками параллелизма.
-2. Рассчитать pod с helper, service-контейнерами и локальным диском.
-3. Добавить отдельные квоты и защищённые теги deploy.
+1. Map manager, runner and job concurrency settings.
+2. Calculate pod resources including helpers, services and temporary disk.
+3. Apply separate quotas and protected deployment tags.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

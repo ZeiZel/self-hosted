@@ -1,20 +1,20 @@
-# 009 · Профили безопасности и обязательные проверки поставки
+# 009 · Security profiles and mandatory delivery controls
 
-Beads `self-hosted-1h1.9` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.9` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор выбирает минимальный, максимальный или собственный профиль.
+An operator selects a minimal, maximum or custom security profile.
 
-## Требования
+## Requirements
 
-- **FR-01.** Реализовать minimal, maximum, custom с неизменяемым минимумом из конституции. Ввести Kyverno audit → enforce, Gitleaks, Trivy, Kubeconform и проверку подписей Cosign. Исключения ограничить областью, владельцем и сроком.
-- **FR-02.** Maximum требует MFA, аудита, mTLS для выбранных зон и allowlist egress. Подключать Falco, Trivy Operator, CrowdSec и Wazuh отдельными модулями с учётом их стоимости. При отсутствии обязательного компонента отмечать профиль неполным.
+- **FR-01.** Enforce the baseline in the constitution for every profile. Introduce Kyverno in audit mode before enforcing it. Integrate Gitleaks, Trivy, Kubeconform and Cosign verification. Limit exceptions by owner, scope and expiration.
+- **FR-02.** Maximum requires MFA, auditing, mTLS in selected zones and an egress allowlist. Offer Falco, Trivy Operator, CrowdSec and Wazuh separately and account for their cost. Flag incomplete profiles when required components are missing.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Просроченное исключение не применяется. Custom не разрешает root, открытые секреты или latest. Отчёт security audit показывает ресурс, правило, способ исправления и влияние перехода в enforce.
+Expired exceptions do not apply. Custom cannot allow root, plaintext secrets or latest tags. The security audit identifies the resource, rule, remedy and impact of enforcement.
 
-## Зависимости
+## Dependencies
 
 [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).

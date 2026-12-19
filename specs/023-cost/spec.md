@@ -1,20 +1,20 @@
-# 023 · OpenCost, VPA и Goldilocks внутри Headlamp
+# 023 · OpenCost, VPA and Goldilocks in Headlamp
 
-Beads `self-hosted-1h1.23` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.23` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор сравнивает стоимость и пользу изменения ресурсов.
+An operator compares workload cost with the benefits of a resource change.
 
-## Требования
+## Requirements
 
-- **FR-01.** Расширить существующий плагин OpenCost. Включать минимальный Prometheus при выборе OpenCost с ELK. Собрать request, actual, P95, VPA Off, Goldilocks и стоимость по workload, namespace и узлу.
-- **FR-02.** Поддержать тарифы физических серверов, электричество, диски, валюту и окно расчёта. Рекомендация создаёт diff в общем planner с учётом блокировок и доступной ёмкости.
+- **FR-01.** Extend the existing OpenCost plugin. Offer minimal Prometheus when OpenCost is selected with ELK. Show requests, actuals, P95, recommendations from VPA in Off mode and Goldilocks, and cost per workload, namespace and node.
+- **FR-02.** Support on-premises rates, electricity, disk charges, currencies and billing periods. Send proposed changes to the common planner with capacity and field locks intact.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Без тарифа показываются ресурсы и отсутствие цены. Изменение из Headlamp сохраняется после повторного деплоя. Кластерная стоимость не раскрывает чужие проекты.
+Show resource use and mark cost unavailable when no rate is configured. Headlamp changes survive redeployment. Cost views never expose unauthorized projects.
 
-## Зависимости
+## Dependencies
 
 [022](../022-headlamp/spec.md), [035](../035-grafana/spec.md).

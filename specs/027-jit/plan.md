@@ -1,17 +1,17 @@
-# План 027 · Временные права, аудит и отзыв доступов
+# Implementation plan 027 · Temporary access, audit and revocation
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/access` · `cli/internal/api` · `cli/internal/telegram`. Пути включают новые модули.
+**Affected paths** — `cli/internal/access` · `cli/internal/api` · `cli/internal/telegram`. Some modules may be new.
 
-**Предпосылки** — [025](../025-access/spec.md).
+**Prerequisites** — [025](../025-access/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сохранить запрос, согласующих и абсолютный срок действия.
-2. Сделать отзыв повторяемым и независимым от доступности отдельного коннектора.
-3. При увольнении отражать прогресс блокировки по всем провайдерам.
+1. Persist the request, approvers and absolute expiration time.
+2. Make revocation repeatable when individual connectors are unavailable.
+3. Report offboarding progress per provider.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

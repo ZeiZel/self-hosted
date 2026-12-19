@@ -1,20 +1,20 @@
-# 045 · LiteLLM и внешние узлы инференса
+# 045 · LiteLLM and external inference nodes
 
-Beads `self-hosted-1h1.45` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.45` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь выбирает модель в пределах личной квоты и политики данных.
+A user selects a model within personal quotas and data policy.
 
-## Требования
+## Requirements
 
-- **FR-01.** Единый OpenAI-compatible endpoint для внутренних Ollama, vLLM, llama.cpp и embeddings на других узлах и внешних разрешённых API. Привязать ключ к subject, приложению и проекту. Поддержать бюджеты и rate limits.
-- **FR-02.** Разрешать public по явному списку, internal и confidential только внутри, restricted запрещать. Отключить хранение содержимого чувствительных запросов. Прямой выход или Remnawave по выбору, без внешнего fallback при сбое.
+- **FR-01.** Expose an OpenAI-compatible endpoint for internal Ollama, vLLM, llama.cpp and embedding services on separate nodes and for approved external APIs. Bind credentials to subject, application and project. Support budgets and rate limits.
+- **FR-02.** Use explicit allowlists for public data. Keep internal and confidential data on internal nodes. Reject restricted data and disable sensitive prompt logging. Support direct or Remnawave routing with no external fallback on failure.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Утечка через fallback исключена. Превышение квоты одного пользователя не блокирует остальных. Установка шлюза не скачивает веса и не резервирует GPU в основном кластере.
+Failure cannot redirect private data externally. A user exhausting their quota does not block others. Installing the gateway neither downloads model weights nor reserves GPUs in the main cluster.
 
-## Зависимости
+## Dependencies
 
 [025](../025-access/spec.md).

@@ -1,10 +1,10 @@
-# Реализация 050 · Sure для личного бюджета
+# Tasks 050 · Sure for personal budgeting
 
-Единица учёта в Beads — `self-hosted-1h1.50`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.50`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Настроить регистрацию домохозяйства и разрешённые OIDC-группы.
-- **T002 · US1 · FR-02.** Разделить фоновые задания, данные и ключи банковских соединений.
-- **T003 · US1.** Исключить финансовые поля из телеметрии и уведомлений.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Configure household enrollment and eligible OIDC groups.
+- **T002 · US1 · FR-02.** Isolate background jobs, data and banking credentials.
+- **T003 · US1.** Exclude financial fields from telemetry and notifications.
+- **T004 · US1.** Document feature availability and edition limits in the profile settings and deployment guide.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

@@ -202,12 +202,12 @@ chart-base:
           enabled = true
           port = 443
 
-          # Let's Encrypt (optional, если нужно получить сертификат)
+          # Optionally request a certificate from Let's Encrypt.
           [certificate.acme]
           enable = false
           renew = 30
 
-          # или self-signed для текущей конфигурации
+          # Alternatively, use a self-signed certificate for this configuration.
           [certificate.self-signed]
           enable = true
 
@@ -222,7 +222,7 @@ chart-base:
       stringData:
         # Domain configuration
         STALWART_HOSTNAME: mail.localhost
-        # LDAP для Authentik
+        # LDAP integration with Authentik
         LDAP_HOST: authentik.service.svc.cluster.local
         LDAP_PORT: "389"
         LDAP_BIND_DN: cn=admin,dc=authentik,dc=local

@@ -1,20 +1,20 @@
-# 038 · GitLab CE, хранилище и конфигурация компонентов
+# 038 · GitLab CE components, storage and authentication
 
-Beads `self-hosted-1h1.38` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.38` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Команда задаёт параметры GitLab независимо от CI-пулов.
+A team configures GitLab independently of its CI runner pools.
 
-## Требования
+## Requirements
 
-- **FR-01.** Описать Webservice replicas/Puma workers, Sidekiq queues/concurrency, GitLab Shell, Gitaly CPU/RAM/PVC, PostgreSQL, Redis HA, S3 для LFS, uploads, artifacts, packages и backups. Выбирать встроенный registry или Harbor.
-- **FR-02.** Включить OIDC Authentik, routes Gateway API, группы, protected branches, timeout и retention. Учитывать текущий chart 8.8.2, обязательные ступени обновления и обратимость данных. Согласовать удаление gitlab-ingress с self-hosted-qd2.4.
+- **FR-01.** Expose Webservice replicas and Puma workers, Sidekiq queues and concurrency, GitLab Shell, Gitaly CPU, RAM and PVC, PostgreSQL, Redis HA and S3 for LFS, uploads, artifacts, packages and backups. Choose the built-in registry or Harbor.
+- **FR-02.** Configure Authentik OIDC, Gateway API routes, groups, protected branches, timeouts and retention. Start from chart 8.8.2, honor mandatory upgrade steps and account for data compatibility. Coordinate gitlab-ingress retirement with self-hosted-qd2.4.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Изменение Sidekiq не меняет CI. План показывает память всех компонентов и отдельный диск Gitaly. Неизвестная совместимость версий блокирует переключение.
+Changing Sidekiq leaves CI settings intact. Preview memory for all components and separate Gitaly storage. Block cutover if version compatibility is unknown.
 
-## Зависимости
+## Dependencies
 
 [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).

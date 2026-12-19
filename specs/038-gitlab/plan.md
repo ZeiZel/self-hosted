@@ -1,17 +1,17 @@
-# План 038 · GitLab CE, хранилище и конфигурация компонентов
+# Implementation plan 038 · GitLab CE components, storage and authentication
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/releases/gitlab.yaml.gotmpl` · `kubernetes/catalog/gitlab` · `ansible/roles/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/releases/gitlab.yaml.gotmpl` · `kubernetes/catalog/gitlab` · `ansible/roles/apps`. Some modules may be new.
 
-**Предпосылки** — [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).
+**Prerequisites** — [020](../020-sso/spec.md), [028](../028-redis/spec.md), [029](../029-s3/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Уточнить значения чарта и допустимые параметры версии для каждого компонента.
-2. Сопоставить OIDC, S3, Redis и SQL с внешними подключениями.
-3. Показывать изменение Gitaly отдельно от дисков CI.
+1. Map supported chart values to each component and version.
+2. Connect OIDC, S3, Redis and SQL providers.
+3. Separate Gitaly storage changes from CI disk changes.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

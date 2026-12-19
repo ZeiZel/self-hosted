@@ -1,17 +1,17 @@
-# План 049 · Домашний профиль и AdGuard Home
+# Implementation plan 049 · Home profile and AdGuard Home
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog` · `ansible/roles` · `kubernetes/envs`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog` · `ansible/roles` · `kubernetes/envs`. Some modules may be new.
 
-**Предпосылки** — [020](../020-sso/spec.md), [006](../006-profiles/spec.md).
+**Prerequisites** — [006](../006-profiles/spec.md), [020](../020-sso/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разнести DNS локальной сети и служебную зону Kubernetes.
-2. Подключить отдельный маршрут администрирования и резервный DNS.
-3. Показать зависимости домашнего набора с отключёнными корпоративными опциями.
+1. Separate LAN DNS from Kubernetes service discovery.
+2. Provide a distinct administration route and fallback DNS.
+3. Show home dependencies with enterprise options disabled.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

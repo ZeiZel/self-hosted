@@ -1,17 +1,17 @@
-# План 032 · Remnawave Node и маршрутизация VLESS
+# Implementation plan 032 · Remnawave Node and VLESS routing
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/charts/remnawave` · `ansible/roles` · `cli/internal/commands` · `plugins/headlamp`. Пути включают новые модули.
+**Affected paths** — `kubernetes/charts/remnawave` · `ansible/roles` · `cli/internal/commands` · `plugins/headlamp`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md), [008](../008-isolation/spec.md).
+**Prerequisites** — [008](../008-isolation/spec.md), [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разделить управление профилями и обработку трафика нодой Xray.
-2. Добавить политики доменов, DNS и исключений внутренних маршрутов.
-3. Показать режим при отказе и последнее наблюдение внешнего IP.
+1. Separate profile management from Xray traffic handling.
+2. Add domain, DNS and internal routing exclusions.
+3. Show failure behavior and the most recent exit IP observation.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

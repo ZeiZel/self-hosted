@@ -1,17 +1,17 @@
-# План 046 · Персональный MCP через ContextForge
+# Implementation plan 046 · Personal MCP sessions through ContextForge
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/contextforge` · `cli/internal/access` · `cli/internal/api`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/contextforge` · `cli/internal/access` · `cli/internal/api`. Some modules may be new.
 
-**Предпосылки** — [025](../025-access/spec.md), [027](../027-jit/spec.md).
+**Prerequisites** — [025](../025-access/spec.md), [027](../027-jit/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Связать grant целевого сервиса с неизменяемой личностью и audience.
-2. Разнести виртуальные серверы и изолированные stdio-сессии.
-3. Отзывать инструменты и токены при истечении доступа.
+1. Bind each grant to a stable identity and target audience.
+2. Isolate virtual servers and stdio sessions.
+3. Revoke tools and tokens when access expires.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

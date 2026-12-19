@@ -1,10 +1,10 @@
-# Реализация 031 · CoreDNS и опциональный Istio Ambient вместо Consul
+# Tasks 031 · Replace Consul with CoreDNS and optional Istio Ambient
 
-Единица учёта в Beads — `self-hosted-1h1.31`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.31`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Перечислить все зависимости запуска и регистрации Consul.
-- **T002 · US1 · FR-02.** Перевести discovery на Services и разделить ztunnel и waypoint.
-- **T003 · US1.** Дать переключатель участия каждой зоны и карту маршрутов Kiali.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Inventory all Consul registration and startup dependencies.
+- **T002 · US1 · FR-02.** Move discovery to Services and specify when ztunnel or a waypoint is needed.
+- **T003 · US1.** Expose per-namespace enrollment and a Kiali traffic map.
+- **T004 · US1.** Include affected instances and retained data in the diff. Record why execution stopped and where it can resume.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

@@ -4,15 +4,15 @@ namespace: productivity
 # Global Configuration
 # ============================================
 global:
-  postgresqlEnabled: false  # Используем внешний PostgreSQL
-  redisEnabled: false       # Используем внешний Redis/Valkey
+  postgresqlEnabled: false  # Use external PostgreSQL.
+  redisEnabled: false       # Use external Redis or Valkey.
   imagePullSecrets: []
 
 # ============================================
 # Core Configuration
 # ============================================
 config:
-  # Public URI - измени на свой домен
+  # Set the public URI to your domain.
   publicUri: "https://penpot.{{ .Values.infra.host | default "localhost" }}"
 
   # Feature flags
@@ -25,14 +25,14 @@ config:
     disable-demo-users
     disable-demo-warning
 
-  # Secret key для сессий - ЗАМЕНИ НА СВОЙ!
-  # Генерируй: python3 -c "import secrets; print(secrets.token_urlsafe(64))"
+  # Supply a unique secret key for sessions.
+  # Generate a key with python3 -c "import secrets; print(secrets.token_urlsafe(64))"
   apiSecretKey: "{{ .Values.secrets.penpotApiSecretKey | default "CHANGE-ME-PLEASE-USE-STRONG-SECRET-KEY" }}"
 
-  # Whitelist доменов для регистрации (пустой = все разрешены)
+  # Allowed registration domains. Leave empty to allow all domains.
   registrationDomainWhitelist: ""
 
-  # Отключи телеметрию
+  # Disable telemetry.
   telemetryEnabled: false
 
 # ============================================
@@ -61,7 +61,7 @@ assets:
   storageBackend: "assets-fs"
   filesystem:
     directory: "/opt/data/assets"
-  # Для S3 (MinIO):
+  # S3 storage with MinIO
   # storageBackend: "assets-s3"
   # s3:
   #   accessKeyID: "{{ .Values.secrets.minioAccessKey }}"
@@ -93,20 +93,20 @@ providers:
     baseURI: "https://auth.{{ .Values.infra.host | default "localhost" }}/application/o/penpot/"
     clientID: "penpot-7932f05049515d51"
     clientSecret: "4061092aab4fff4740bf2fbcad224cf49dd67cdbe7aa718a5da93daa6bc62442"
-    # Optional: явные URI (auto-discovery если не указаны)
+    # Optional explicit endpoints. Omit them to use automatic discovery.
     authURI: ""
     tokenURI: ""
     userURI: ""
-    # Roles (опционально)
+    # Optional roles
     roles: ""
     rolesAttribute: ""
     # Scopes
     scopes: "openid profile email"
-    # Атрибуты
+    # Attributes
     nameAttribute: "name"
     emailAttribute: "email"
 
-  # Отключи другие провайдеры
+  # Disable other providers.
   google:
     enabled: false
   github:
@@ -227,14 +227,14 @@ exporter:
 persistence:
   assets:
     enabled: true
-    storageClass: "local-path"  # Измени на свой StorageClass
+    storageClass: "local-path"  # Set this to your StorageClass.
     size: 20Gi
     accessModes:
       - ReadWriteOnce
     annotations: {}
 
   exporter:
-    enabled: false  # Включи если replicaCount > 1
+    enabled: false  # Enable when replicaCount > 1.
     storageClass: "local-path"
     size: 10Gi
     accessModes:
@@ -248,14 +248,14 @@ ingress:
   className: traefik
 
   annotations:
-    # Cert-Manager для TLS
+    # Use cert-manager for TLS.
     cert-manager.io/cluster-issuer: "letsencrypt"
 
     # Traefik middlewares
     traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
     traefik.ingress.kubernetes.io/router.tls: "true"
 
-    # Опционально: Authentik Forward Auth (если нужен дополнительный слой защиты)
+    # Optionally enable Authentik Forward Auth for an additional access check.
     # traefik.ingress.kubernetes.io/router.middlewares: "service-authentik-forwardauth@kubernetescrd"
 
   # Hosts

@@ -1,17 +1,17 @@
-# План 024 · Active Directory, LDAP и локальные группы
+# Implementation plan 024 · Active Directory, LDAP and local groups
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/access` · `kubernetes/releases/authentik.yaml.gotmpl` · `ansible/roles`. Пути включают новые модули.
+**Affected paths** — `cli/internal/access` · `kubernetes/releases/authentik.yaml.gotmpl` · `ansible/roles`. Some modules may be new.
 
-**Предпосылки** — [020](../020-sso/spec.md).
+**Prerequisites** — [020](../020-sso/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Создать настройки подключения и выбор разрешённых OU.
-2. Хранить владельца записи, прямое членство и вычисленное наследование отдельно.
-3. Транзакцию записи AD завершать повторным чтением и аудитом.
+1. Add connection settings and an allowed OU selector.
+2. Track record ownership, direct membership and inherited membership separately.
+3. Read back and audit every AD write.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

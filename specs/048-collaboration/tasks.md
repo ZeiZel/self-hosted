@@ -1,10 +1,10 @@
-# Реализация 048 · Коммуникация, AFFiNE и файловые сервисы
+# Tasks 048 · Communication, AFFiNE and file services
 
-Единица учёта в Beads — `self-hosted-1h1.48`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.48`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Зафиксировать минимальные зависимости и возможности существующих сервисов.
-- **T002 · US1 · FR-02.** Разделить почту, рассылку, чат, документы и файлы по отдельным grants.
-- **T003 · US1.** Вынести неподдержанные способы входа в отчёт профиля.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Record minimum dependencies and capabilities of existing services.
+- **T002 · US1 · FR-02.** Use distinct grants for mail, mailing lists, chat, documentation and files.
+- **T003 · US1.** Report unsupported sign-in methods in the profile.
+- **T004 · US1.** Document feature availability and edition limits in the profile settings and deployment guide.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

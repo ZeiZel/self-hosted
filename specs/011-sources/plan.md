@@ -1,17 +1,17 @@
-# План 011 · Источники Local, Helm, OCI, Git и фиксация версий
+# Implementation plan 011 · Local, Helm, OCI and Git sources and version locking
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/catalog` · `kubernetes/.helmfile/repositories.yaml` · `kubernetes/catalog`. Пути включают новые модули.
+**Affected paths** — `cli/internal/catalog` · `kubernetes/.helmfile/repositories.yaml` · `kubernetes/catalog`. Some modules may be new.
 
-**Предпосылки** — [002](../002-manifest/spec.md), [007](../007-secrets/spec.md).
+**Prerequisites** — [002](../002-manifest/spec.md), [007](../007-secrets/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разделить транспорт источника, локальное хранение и индекс.
-2. Записывать lock только после проверки совпадения содержимого.
-3. Изменение доверенного ключа показывать оператору до обновления.
+1. Separate transport, local storage and indexing.
+2. Write the lockfile only after checking content identity.
+3. Show trust key changes before updating.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

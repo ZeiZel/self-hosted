@@ -1,20 +1,20 @@
-# 046 · Персональный MCP через ContextForge
+# 046 · Personal MCP sessions through ContextForge
 
-Beads `self-hosted-1h1.46` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.46` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь IDE получает единый адрес MCP со своими инструментами.
+An IDE user connects to one MCP endpoint and sees only their authorized tools.
 
-## Требования
+## Requirements
 
-- **FR-01.** Прототипировать IBM ContextForge Apache-2.0. Валидировать issuer, sub, audience, scopes и сроки. Делегировать OAuth отдельно для каждой цели, шифровать refresh tokens. Проверить привязку хранения по email и исключить повторное присвоение grant.
-- **FR-02.** Создавать логическую пользовательскую сессию, изолировать stdio в краткоживущем процессе. Ограничить инструменты пересечением прав сервиса, пользователя и политики. Запретить passthrough токена, общий admin fallback и выдачу секретов модели.
+- **FR-01.** Prototype Apache-2.0 IBM ContextForge. Validate issuer, sub, audience, scopes and expiry. Delegate OAuth separately to each target and encrypt refresh tokens. Check email-based storage to prevent reassignment of grants.
+- **FR-02.** Create isolated logical sessions per user and short-lived processes for stdio. Intersect service, user and policy permissions. Prohibit token passthrough, shared administrator fallback and disclosure of secrets to models.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Два пользователя с одинаковым email в разных issuer не получают чужих инструментов. Отзыв доступа останавливает новые вызовы. Необратимое действие требует подтверждения для конкретных аргументов.
+Matching email addresses from different issuers cannot share tools. Revocation prevents new calls. Confirm irreversible actions against their exact arguments.
 
-## Зависимости
+## Dependencies
 
 [025](../025-access/spec.md), [027](../027-jit/spec.md).

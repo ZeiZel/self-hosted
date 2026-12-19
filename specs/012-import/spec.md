@@ -1,20 +1,20 @@
-# 012 · Безопасный импорт сторонних чартов
+# 012 · Safe import of third-party charts
 
-Beads `self-hosted-1h1.12` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.12` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь оценивает риски пакета до регистрации.
+A user assesses package risks before registration.
 
-## Требования
+## Requirements
 
-- **FR-01.** Реализовать apps add/import/inspect/validate. Прочитать Chart.yaml, values, schema, lock. Изолированно рендерить с лимитами и без рабочих секретов. Не исполнять присланные .gotmpl, плагины, shell, playbooks и hooks.
-- **FR-02.** Показать workloads, образы, ресурсы, PVC, порты, RBAC, CRD, hooks, конфликты и пробелы probes/NetworkPolicy/ServiceMonitor. Различать блокировки и требующие согласования риски. Угаданные зависимости оставить предложениями.
+- **FR-01.** Implement apps add, import, inspect and validate. Read Chart.yaml, values, schema and lockfile. Render in isolation with resource limits and no live secrets. Never execute supplied .gotmpl files, plugins, shell commands, playbooks or hooks.
+- **FR-02.** Report workloads, images, resources, PVCs, ports, RBAC, CRDs, hooks, conflicts and missing probes, NetworkPolicy or ServiceMonitor. Separate blockers from risks needing approval. Treat inferred dependencies as suggestions.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Недоверенный чарт с hostPath или cluster-wide привилегиями не устанавливается. Корректный обычный чарт остаётся неизменным и получает отдельное описание. Импорт сам не создаёт release.
+An untrusted chart requesting hostPath or cluster-wide privileges cannot install. A valid chart remains unchanged and receives a separate descriptor. Import creates no release.
 
-## Зависимости
+## Dependencies
 
-[011](../011-sources/spec.md), [009](../009-policies/spec.md).
+[009](../009-policies/spec.md), [011](../011-sources/spec.md).

@@ -1,17 +1,17 @@
-# План 022 · Headlamp и плагин Selfhost
+# Implementation plan 022 · Headlamp and the Selfhost plugin
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps` · `kubernetes/releases` · `plugins/headlamp` · `cli/internal/api`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps` · `kubernetes/releases` · `plugins/headlamp` · `cli/internal/api`. Some modules may be new.
 
-**Предпосылки** — [017](../017-autoconfig/spec.md), [021](../021-api/spec.md).
+**Prerequisites** — [017](../017-autoconfig/spec.md), [021](../021-api/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Привязать окружение и namespace плагина к текущей сессии.
-2. Подключить каталог, формы и карточки операций через API v1.
-3. Разрешать кнопки только при наличии операции и полномочий.
+1. Bind the plugin environment and namespace to the current session.
+2. Load catalog entries, forms and operation details through API v1.
+3. Enable controls only when both the feature and permission are present.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

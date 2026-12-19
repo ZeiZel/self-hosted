@@ -1,20 +1,20 @@
-# 037 · Проверки доступности, событийное масштабирование и сеть устройств
+# 037 · Availability checks, event-driven scaling and device networking
 
-Beads `self-hosted-1h1.37` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.37` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Владелец подключает только нужные инструменты эксплуатации.
+An owner selects only the operational tools required for the installation.
 
-## Требования
+## Requirements
 
-- **FR-01.** Описать независимые Uptime Kuma, Gatus, KEDA и Headscale. Разделить внешние проверки доступности, декларативные пробы, триггеры очередей и приватный доступ устройств.
-- **FR-02.** Запретить двум контроллерам одновременно управлять одним масштабом. Предусмотреть внешнее размещение проверок и сохранение последнего состояния при потере кластера. Разграничить Headscale и VLESS egress.
+- **FR-01.** Provide independent Uptime Kuma, Gatus, KEDA and Headscale packages. Distinguish external availability checks, declarative probes, queue triggers and private device access.
+- **FR-02.** Prevent two controllers from managing the same scale target. Allow external probes and preserve the last known state during cluster outages. Separate Headscale device connectivity from VLESS egress.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Выбор одного Gatus не устанавливает Kuma. При недоступной метрике KEDA соблюдается безопасный минимум. Headscale не меняет маршрут внешнего трафика.
+Gatus can run without Kuma. KEDA respects the safe minimum when a metric is unavailable. Headscale leaves external traffic routing unchanged.
 
-## Зависимости
+## Dependencies
 
 [010](../010-deploy-plan/spec.md), [020](../020-sso/spec.md).

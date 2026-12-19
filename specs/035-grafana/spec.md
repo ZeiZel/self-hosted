@@ -1,20 +1,20 @@
-# 035 · Отдельный Grafana Stack и профилирование
+# 035 · Independent Grafana Stack and continuous profiling
 
-Beads `self-hosted-1h1.35` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.35` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор получает метрики, логи и профили без Elastic.
+An operator uses metrics, logs and profiles without installing Elastic.
 
-## Требования
+## Requirements
 
-- **FR-01.** Сделать независимыми Grafana, Prometheus, Loki, Alertmanager, Alloy, Pyroscope и optional Tempo. Перевести Promtail на Alloy без двойного сбора. Поддержать retention и переходы по меткам сервиса.
-- **FR-02.** Подключить kube-state-metrics, cAdvisor, node exporter, правила ServiceMonitor и минимальный Prometheus для аналитики. Разделить отсутствие данных и реальный ноль. Профили подключать по доступности языка и политики.
+- **FR-01.** Allow independent selection of Grafana, Prometheus, Loki, Alertmanager, Alloy, Pyroscope and optional Tempo. Migrate Promtail to Alloy without duplicate ingestion. Configure retention and cross-links by service labels.
+- **FR-02.** Connect kube-state-metrics, cAdvisor, node exporter, ServiceMonitor rules and minimal Prometheus for analytics. Distinguish missing data from zero. Enable profiles according to runtime support and access policy.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При выключенном Elastic работают графики, история памяти и алерты. Отключение профилей не ломает логи. Необходимые привилегии профилировщика видны до установки.
+Charts, memory history and alerts work without Elastic. Disabling profiling preserves logs. Show required profiling privileges before installation.
 
-## Зависимости
+## Dependencies
 
 [010](../010-deploy-plan/spec.md).

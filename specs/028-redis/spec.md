@@ -1,20 +1,20 @@
-# 028 · Миграция Valkey на Redis 8
+# 028 · Migrate Valkey consumers to Redis 8
 
-Beads `self-hosted-1h1.28` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.28` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор выбирает совместимый кеш или очередь при подключении сервиса.
+An operator selects a compatible cache or queue when connecting a service.
 
-## Требования
+## Requirements
 
-- **FR-01.** Выбрать AGPLv3 для Redis 8 и проверить совместимость закреплённых клиентов до переключения. Разрешить standalone, Sentinel, cluster, external. Исключить Redis Cluster для GitLab. Выделить durable очереди отдельно от вытесняемого кеша.
-- **FR-02.** Заменить DNS valkey-primary и valkey-master, init, ACL, TLS, метрики, политики и ссылки в реестре. Переносить persistent данные с остановкой записи, копией и документированным возвратом.
+- **FR-01.** Use the AGPLv3 option for Redis 8. Check compatibility with pinned clients before switching. Support standalone, Sentinel, cluster and external modes. Reject Redis Cluster for GitLab. Isolate durable queues from evictable caches.
+- **FR-02.** Replace valkey-primary and valkey-master DNS references, initialization, ACLs, TLS, metrics, policies and registry entries. Pause writes, back up persistent state and document recovery before moving data.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-GitLab с cluster отклонён до применения. Профиль без зависимостей Redis ничего не устанавливает. Откат не смешивает две очереди.
+A GitLab cluster-mode configuration fails before deployment. Profiles without Redis consumers install no Redis instance. Rollback keeps queues separate.
 
-## Зависимости
+## Dependencies
 
-[010](../010-deploy-plan/spec.md), [005](../005-resolver/spec.md), [007](../007-secrets/spec.md).
+[005](../005-resolver/spec.md), [007](../007-secrets/spec.md), [010](../010-deploy-plan/spec.md).

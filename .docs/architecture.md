@@ -1,7 +1,7 @@
 # Architecture Documentation
 
 **Project**: Self-Hosted Infrastructure Platform
-**Last Updated**: July 1, 2026
+**Last Updated**: December 19, 2026
 **Version**: 2.0.0
 **Status**: ⛔ NOT production-ready (see [production-readiness-review.md](./production-readiness-review.md))
 
@@ -21,6 +21,8 @@
 ## Overview
 
 ### Selfhost roadmap · 2026-12-19
+
+English is the working language for specifications, guides, issue records, code comments and user-facing messages. Each numbered feature retains its original Beads ID and specification path. Update the issue in Beads before refreshing the tracked JSONL export.
 
 The [Spec Kit index](../specs/README.md) maps epic `self-hosted-1h1` to individual implementation contracts. The inventory below describes the historical baseline. The [target design](../specs/000-selfhost/plan.md) separates catalog packages, environment instances, observed state and approved operations.
 

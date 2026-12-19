@@ -1,10 +1,10 @@
-# Реализация 003 · Экземпляры и желаемое состояние в Git
+# Tasks 003 · Instances and desired state in Git
 
-Единица учёта в Beads — `self-hosted-1h1.3`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.3`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Использовать отдельные файлы по среде и уникальный полный ключ.
-- **T002 · US1 · FR-02.** Предоставить отчёт о различиях имён, версии и enabled перед первой записью.
-- **T003 · US1.** Вывести drift отдельно от локального черновика.
-- **T004 · US1.** Вернуть структурированную диагностику с источником конфликта в CLI и JSON без частичного обновления.
+- **T001 · US1 · FR-01.** Define files per environment and a unique composite key.
+- **T002 · US1 · FR-02.** Compare names, versions and enabled flags before the first write.
+- **T003 · US1.** Show deployment drift separately from local edits.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

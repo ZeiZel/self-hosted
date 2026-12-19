@@ -1,10 +1,10 @@
-# Реализация 022 · Headlamp и плагин Selfhost
+# Tasks 022 · Headlamp and the Selfhost plugin
 
-Единица учёта в Beads — `self-hosted-1h1.22`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.22`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Привязать окружение и namespace плагина к текущей сессии.
-- **T002 · US1 · FR-02.** Подключить каталог, формы и карточки операций через API v1.
-- **T003 · US1.** Разрешать кнопки только при наличии операции и полномочий.
-- **T004 · US1.** Записывать субъект, область, решение и причину отказа без секретов, различать запрет и недоступность провайдера.
+- **T001 · US1 · FR-01.** Bind the plugin environment and namespace to the current session.
+- **T002 · US1 · FR-02.** Load catalog entries, forms and operation details through API v1.
+- **T003 · US1.** Enable controls only when both the feature and permission are present.
+- **T004 · US1.** Document feature availability and edition limits in the profile settings and deployment guide.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

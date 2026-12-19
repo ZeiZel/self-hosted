@@ -1,17 +1,17 @@
-# План 033 · Резервирование, восстановление и независимая копия
+# Implementation plan 033 · Backups, recovery and an independent copy
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps/backup.yaml` · `ansible/roles` · `cli/internal/lifecycle`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps/backup.yaml` · `ansible/roles` · `cli/internal/lifecycle`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [029](../029-s3/spec.md).
+**Prerequisites** — [010](../010-deploy-plan/spec.md), [029](../029-s3/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Назначить единственный механизм резервирования на каждый вид данных.
-2. Связать копии с RPO, RTO, retention и внешним хранилищем.
-3. Представить отчёт восстановления отдельно от результата записи архива.
+1. Assign one backup mechanism to each data type.
+2. Bind each copy to its recovery objectives, retention and external storage.
+3. Separate recovery reports from archive write results.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

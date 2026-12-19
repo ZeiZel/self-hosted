@@ -1,20 +1,20 @@
-# 043 · Flipt и Hoppscotch
+# 043 · Flipt and Hoppscotch
 
-Beads `self-hosted-1h1.43` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.43` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Разработчик управляет флагами и тестирует API внутри платформы.
+A developer manages feature flags and tests APIs inside the platform.
 
-## Требования
+## Requirements
 
-- **FR-01.** Описать Flipt для feature flags и Hoppscotch для коллекций. Разделить dev/stage/prod, версии и резервирование. Отметить FCL версии Flipt v2 и особенности каждой редакции SSO.
-- **FR-02.** Выдавать SDK только необходимые права чтения, изменения production ограничить группой. Не публиковать credentials коллекций или доступ к внутренним API через общий proxy.
+- **FR-01.** Use Flipt for flags and Hoppscotch for collections. Separate development, staging and production, versions and backups. Record the Flipt v2 FCL and SSO support by edition.
+- **FR-02.** Grant SDKs only the read permissions they need. Limit production changes to the assigned group. Keep collection credentials private and prevent the shared proxy from exposing internal APIs.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При oss-only несовместимая версия Flipt исключена с объяснением. Флаг stage не меняет prod. Forgejo и Flagsmith не устанавливаются.
+The oss-only filter excludes incompatible Flipt editions with an explanation. A staging flag cannot affect production. Do not install Forgejo or Flagsmith.
 
-## Зависимости
+## Dependencies
 
-[038](../038-gitlab/spec.md), [006](../006-profiles/spec.md).
+[006](../006-profiles/spec.md), [038](../038-gitlab/spec.md).

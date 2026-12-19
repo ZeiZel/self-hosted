@@ -1,20 +1,20 @@
-# 049 · Домашний профиль и AdGuard Home
+# 049 · Home profile and AdGuard Home
 
-Beads `self-hosted-1h1.49` · P2 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.49` · P2 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Владелец сохраняет домашний DNS при обслуживании Kubernetes.
+An owner keeps home DNS available during Kubernetes maintenance.
 
-## Требования
+## Requirements
 
-- **FR-01.** Добавить AdGuard Home как выбираемый DNS с внутренним UI через Authentik. Разрешить размещение на выделенном узле через Ansible с резервным DNS. Не заменять CoreDNS для svc.cluster.local.
-- **FR-02.** Сохранить Glance с RSS, Nextcloud, Vaultwarden, Syncthing, VERT и MeTube. Исключить лишние серверы медиа, PDF и RSS. Настроить локальные группы Family, Parents, Children, Guests и раздельное хранение.
+- **FR-01.** Offer AdGuard Home for DNS with internal administration through Authentik. Support deployment on a dedicated node using Ansible and a fallback DNS service. Retain CoreDNS for svc.cluster.local.
+- **FR-02.** Retain Glance with RSS, Nextcloud, Vaultwarden, Syncthing, VERT and MeTube. Avoid redundant media, PDF and RSS servers. Configure local Family, Parents, Children and Guests groups with isolated storage.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Home работает без AD и mesh. При потере UI кластера выделенный DNS обслуживает LAN. Внешний открытый рекурсивный DNS запрещён.
+Home works without AD or a mesh. Dedicated DNS continues serving the LAN during a cluster UI outage. Prohibit open recursive DNS on the public network.
 
-## Зависимости
+## Dependencies
 
-[020](../020-sso/spec.md), [006](../006-profiles/spec.md).
+[006](../006-profiles/spec.md), [020](../020-sso/spec.md).

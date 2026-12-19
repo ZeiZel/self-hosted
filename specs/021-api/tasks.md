@@ -1,10 +1,10 @@
-# Реализация 021 · Общий Selfhost API и политика операций
+# Tasks 021 · Shared Selfhost API and operation policies
 
-Единица учёта в Beads — `self-hosted-1h1.21`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.21`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Определить схему API, доменные ошибки и обязательные scopes.
-- **T002 · US1 · FR-02.** Разнести операции чтения и подтверждённое исполнение через очередь.
-- **T003 · US1.** Вернуть неизменный ID для повторной операции и отклонять изменённый payload.
-- **T004 · US1.** Записывать субъект, область, решение и причину отказа без секретов, различать запрет и недоступность провайдера.
+- **T001 · US1 · FR-01.** Define API types, domain errors and required scopes.
+- **T002 · US1 · FR-02.** Separate reads from queued, approved execution.
+- **T003 · US1.** Return the original ID for retries and reject changed payloads under the same key.
+- **T004 · US1.** Include affected instances and retained data in the diff. Record why execution stopped and where it can resume.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

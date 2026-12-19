@@ -1,10 +1,10 @@
-# Реализация 019 · Пошаговая установка и формы сервиса в TUI
+# Tasks 019 · Installation wizard and schema-driven TUI forms
 
-Единица учёта в Beads — `self-hosted-1h1.19`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.19`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Разделить переходы мастера и состояние незаписанного черновика.
-- **T002 · US1 · FR-02.** Привязать общие виджеты к типизированным полям и live-бюджету.
-- **T003 · US1.** При возврате на шаг сбрасывать устаревшие подтверждения.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Keep wizard navigation separate from the unsaved draft.
+- **T002 · US1 · FR-02.** Connect shared widgets to typed fields and live resource estimates.
+- **T003 · US1.** Invalidate obsolete approvals when an earlier choice changes.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

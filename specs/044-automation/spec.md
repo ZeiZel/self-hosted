@@ -1,20 +1,20 @@
-# 044 · Вывод OpenClaw и режимы n8n и Kestra
+# 044 · Retire OpenClaw and configure n8n and Kestra
 
-Beads `self-hosted-1h1.44` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.44` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Владелец переносит автоматизацию в управляемые workflow.
+An owner moves automation into managed workflows.
 
-## Требования
+## Requirements
 
-- **FR-01.** Удалить оба объявления OpenClaw, чарт и связанные установки, сохранив явную миграцию старого экземпляра и пользовательских данных. Сохранить Kestra с S3 по необходимости. Не размещать модели в основном кластере.
-- **FR-02.** Дома запускать n8n regular. В queue требовать отдельные workers, Redis и общую ссылку на ключ шифрования. Настраивать concurrency, квоты, webhooks и политику credentials отдельно от AI.
+- **FR-01.** Remove both OpenClaw declarations, its chart and related installation steps. Provide an explicit migration path for existing instances and user data. Retain Kestra with S3 when needed. Keep model serving outside the main cluster.
+- **FR-02.** Use n8n regular mode at home. In queue mode require separate workers, Redis and a shared encryption key reference. Configure concurrency, quotas, webhooks and workflow credentials independently of AI.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Новый full не содержит OpenClaw. Queue без worker блокируется. Regular без других потребителей не устанавливает Redis ради очередей. Workflow не получает прав оператора кластера.
+A fresh full profile excludes OpenClaw. Queue mode without a worker is blocked. Regular mode alone does not pull in Redis. Workflows cannot inherit cluster operator privileges.
 
-## Зависимости
+## Dependencies
 
 [020](../020-sso/spec.md), [028](../028-redis/spec.md).

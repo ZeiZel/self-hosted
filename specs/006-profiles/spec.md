@@ -1,20 +1,20 @@
-# 006 · Профили установки и каталог лицензий
+# 006 · Installation profiles and license catalog
 
-Beads `self-hosted-1h1.6` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.6` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь выбирает домашний или корпоративный состав и независимо задаёт HA.
+A user selects a home or organization profile and configures availability independently.
 
-## Требования
+## Requirements
 
-- **FR-01.** Реализовать minimal, home, homelab, developer, team, business, enterprise, full, custom и независимые availability, resources, security. Конфигурация full разрешает альтернативы и конфликты явно.
-- **FR-02.** Добавить profile list/plan/export, catalog search/info/dependencies и фильтр oss-only. Учитывать редакцию, SPDX, ограничения применения и обязательные зависимости. Не устанавливать новый пакет при обновлении индекса.
+- **FR-01.** Support minimal, home, homelab, developer, team, business, enterprise, full and custom. Keep availability, resources and security independent. Resolve alternatives and conflicts explicitly in full.
+- **FR-02.** Provide profile list, plan and export, catalog search, info and dependencies, and an oss-only filter. Record editions, SPDX identifiers, restrictions and required dependencies. Index updates never install packages.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Home допускает один узел. Enterprise без HA возможен в лаборатории. Full не выбирает взаимоисключающие или запрещённые лицензией приложения. Неизвестная лицензия требует решения владельца.
+Home can use a single node. A lab can run enterprise without HA. Full excludes incompatible or unlicensed combinations. Unknown licenses require an owner decision.
 
-## Зависимости
+## Dependencies
 
 [004](../004-settings/spec.md), [005](../005-resolver/spec.md).

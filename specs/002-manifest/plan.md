@@ -1,17 +1,17 @@
-# План 002 · Формат selfhost.yaml и уровни интеграции
+# Implementation plan 002 · The selfhost.yaml format and integration levels
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/catalog` · `kubernetes/catalog`. Пути включают новые модули.
+**Affected paths** — `cli/internal/catalog` · `kubernetes/catalog`. Some modules may be new.
 
-**Предпосылки** — [001](../001-catalog/spec.md).
+**Prerequisites** — [001](../001-catalog/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Ввести дескриптор версии, тип источника и таблицу возможностей уровня.
-2. Отделить ошибку формата от недоступного локального пути.
-3. Сохранить происхождение Basic при выпуске кандидата YAML.
+1. Define version and source descriptors and a capability table for each level.
+2. Distinguish format errors from unavailable local paths.
+3. Preserve the origin of a Basic chart in the generated candidate.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

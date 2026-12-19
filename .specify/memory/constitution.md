@@ -1,12 +1,14 @@
-# Конституция Selfhost
+# Selfhost constitution
 
-Версия 1.0.0 · 19.12.2026 · Целевая архитектура
+Version 1.0.0 · December 19, 2026 · Target architecture
 
-1. **Одна модель приложения.** Встроенный сервис и пользовательский чарт проходят один путь. Пакет определяет возможности, экземпляр задаёт размещение и настройки. Импорт ничего не устанавливает.
-2. **Единое желаемое состояние.** Git хранит настройки, ссылки на секреты и версии. SQLite хранит кеш и ход операций. Данные наблюдения помечаются источником и временем. Отсутствие метрик не означает нулевое потребление.
-3. **Разделение полномочий.** CLI, TUI и Headlamp запрашивают один план. Изменения Kubernetes идут через Ansible all.yml → infrastructure → Helmfile. Запись в AD и выдача токенов выполняются отдельными делегированными коннекторами. Не выдавать интерфейсам cluster-admin.
-4. **Изоляция.** Личность из Authentik, контроль в целевом сервисе и минимальные разрешения. Нет общих пользовательских токенов, секретов в Git, логах или планах. Каждая интеграция явно объявляет ограничения редакции.
-5. **Безопасный минимум.** Непривилегированные контейнеры, read-only root, отдельные SA, RBAC, адресные NetworkPolicy, requests и limits, фиксированные образы, probes и мониторинг. Исключения имеют владельца, обоснование, область и срок. Импорт изолирован от секретов, рабочего kubeconfig и выполнения кода пакета на контроллере.
-6. **Сохранность данных.** Остановка, удаление релиза и уничтожение данных являются разными операциями. Удаление последнего потребителя не удаляет БД. Миграция состояния требует копии, процедуры восстановления и явного переключения.
-7. **Управление изменениями.** Для каждой функции выделяется каталог specs/NNN-name с требованиями, планом и декомпозицией. Статус, исполнитель и блокировки ведутся в Beads. Критерии приёмки описывают будущий результат. Непроверенный код не означает готовность к production.
-8. **Приоритет решений.** Более поздние решения владельца заменяют ранние альтернативы. Изменения контрактов сопровождаются версией, правилами обратной совместимости и записью в .docs/architecture.md. Нельзя ослаблять защиту для сохранения совместимости.
+Use English for project communication, documentation, specifications, issue records, code comments and user-facing messages.
+
+1. **One application model.** Built-in applications and user charts follow the same lifecycle. Packages describe capabilities. Instances specify placement and settings. Import never installs software.
+2. **One source of desired state.** Git stores configuration, secret references and versions. SQLite stores cache entries and operation progress. Record the source and time of every observation. Missing measurements do not imply zero consumption.
+3. **Separation of responsibilities.** CLI, TUI and Headlamp request the same plan. Kubernetes changes follow Ansible all.yml → infrastructure → Helmfile. Dedicated connectors handle delegated AD writes and token issuance. Interfaces never receive cluster-admin.
+4. **Isolation.** Authenticate through Authentik, enforce authorization at the target service and grant the least privilege required. Keep user tokens personal and secrets out of Git, logs and plans. Document edition limits for each integration.
+5. **Security baseline.** Use unprivileged containers, read-only root filesystems, dedicated service accounts, RBAC, targeted NetworkPolicies, requests and limits, pinned images, probes and monitoring. Exceptions require an owner, rationale, scope and expiration. Isolate imports from secrets, live kubeconfig files and execution of package code on the controller.
+6. **Data protection.** Stopping a workload, uninstalling a release and destroying data are separate actions. Removing the last consumer preserves its database. Stateful migrations require backups, a recovery procedure and explicit cutover.
+7. **Change management.** Give each feature a specs/NNN-name directory with requirements, a plan and implementation steps. Track ownership, status and blockers in Beads. Acceptance criteria describe the expected result. Unverified code does not establish production readiness.
+8. **Decision precedence.** Later owner decisions supersede earlier alternatives. Version contract changes, document compatibility and update .docs/architecture.md. Never weaken security to preserve compatibility.

@@ -19,7 +19,7 @@ chart-base:
         prometheus.io/port: "8080"
         prometheus.io/path: "/metrics"
       initContainers:
-        # Ожидание Hub
+        # Wait for Hub
         - name: wait-for-hub
           image: curlimages/curl:8.21.0  # Pinned version - do not use :latest
           command:
@@ -31,7 +31,7 @@ chart-base:
                 sleep 5
               done
               echo "Hub is ready!"
-        # Ожидание GitLab
+        # Wait for GitLab
         - name: wait-for-gitlab
           image: curlimages/curl:8.21.0  # Pinned version - do not use :latest
           command:

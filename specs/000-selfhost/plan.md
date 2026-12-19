@@ -1,45 +1,45 @@
-# Технический план
+# Technical plan
 
-[Конституция](../../.specify/memory/constitution.md) · [Спецификация](spec.md) · [Декомпозиция](tasks.md)
+[Constitution](../../.specify/memory/constitution.md) · [Specification](spec.md) · [Workstreams](tasks.md)
 
-## Точки расширения
+## Integration points
 
-| Сегодня | Что меняется |
+| Starting point | Planned change |
 |---|---|
-| cli/internal/commands/services.go объединяет apps/*.yaml. Выбор сохраняется в SQLite | Общий Go-каталог, экземпляры и настройки в Git. SQLite остаётся кешем |
-| cli/internal/commands/balance.go предполагает 4 CPU и 8 GiB. В cluster/client.go берётся первый контейнер | Факты Ansible, Allocatable и рендер со всеми контейнерами, временные ряды для фактической нагрузки |
-| cli/internal/tui использует разные порядки строк для отображения и выбора | Одна модель выборки по UID, отмена запросов и доступный режим без метрик |
-| kubernetes/.helmfile/releases.yaml.gotmpl трактует отсутствие installed как true | Явный утверждённый список релизов. Для старого формата сохранить историческую семантику при чтении |
-| ansible/roles/infrastructure/tasks/apps.yml и databases.yml содержат именные задачи | Универсальный исполнитель графа с сохранением тегов all.yml. Локальный deploy-releases.yml остаётся средством разработки |
-| kubernetes/chart-base рендерит общие ресурсы | Привести к конституции, добавить bindings и проверку результата сторонних чартов |
+| cli/internal/commands/services.go combines apps/*.yaml. SQLite holds selections | Introduce a shared Go catalog with instances and settings in Git. Keep SQLite as a cache |
+| cli/internal/commands/balance.go assumes four cores and 8 GiB. cluster/client.go reads the first container | Use Ansible facts, Allocatable, manifests rendered with all containers and time series for actual usage |
+| cli/internal/tui displays and selects rows in different orders | Share one row model keyed by UID, cancel stale requests and support operation without metrics |
+| kubernetes/.helmfile/releases.yaml.gotmpl defaults a missing installed field to true | Generate an explicit approved release list. Preserve the old default when reading legacy entries |
+| ansible/roles/infrastructure/tasks/apps.yml and databases.yml contain per-service tasks | Execute the dependency graph through all.yml while retaining tags. Reserve local deploy-releases.yml for development |
+| kubernetes/chart-base renders common resources | Apply the constitution, support bindings and check the rendered output of third-party charts |
 
-## Путь изменений
+## Change flow
 
 ```mermaid
 flowchart LR
-  CLI[Go CLI и TUI] --> Core[Каталог и планировщик]
+  CLI[Go CLI and TUI] --> Core[Catalog and planner]
   UI[Headlamp] --> API[Selfhost API]
   API --> Core
-  Git[Git и lock] --> Core
-  Facts[Факты и наблюдения] --> Core
-  Core --> Diff[Права, бюджет и diff]
-  Diff --> Review[Подтверждённая ревизия]
+  Git[Git and lockfile] --> Core
+  Facts[Facts and observations] --> Core
+  Core --> Diff[Permissions, budget and diff]
+  Diff --> Review[Approved revision]
   Review --> Ansible[Ansible all.yml]
   Ansible --> Helmfile
   Helmfile --> K8s[Kubernetes]
   K8s --> Facts
 ```
 
-## Переход действующего окружения
+## Migrating an existing environment
 
-1. Сохранить исходные имена, release history и ссылки на тома. Составить отчёт о различиях Git, SQLite и наблюдаемого состояния. Никакого применения при чтении.
-2. Защитить секреты и сеть, отделить identity от приложений. До появления нового пути входа сохранить контролируемый аварийный доступ.
-3. Подключить план к старым релизам в режиме сравнения. Обрабатывать только подтверждённый набор, сохранять границу успешного шага для resume.
-4. Перенести stateful-компоненты по одному с отдельными копиями. Зафиксировать точку прекращения записи, условия возврата и несовместимые изменения схемы. Сначала переключать одного потребителя.
-5. Перевести пользовательские интерфейсы и коннекторы на общие контракты. Старые релизы выводить отдельным согласованным изменением, после перехода всех потребителей.
+1. Preserve original names, release history and volume references. Report differences among Git, SQLite and observed state. Discovery is read-only.
+2. Protect secrets and network access. Separate identity infrastructure from applications. Keep controlled emergency access until the new sign-in path is available.
+3. Compare plans against legacy releases before enabling changes. Process only the approved set and record the last successful step for resume.
+4. Migrate one stateful component at a time with an independent backup. Document when writes stop, when to revert and which schema changes prevent rollback. Switch a single consumer first.
+5. Move interfaces and connectors to shared contracts. Retire old releases in a separately approved change after all consumers have switched.
 
-## Ограничения
+## Constraints
 
-Не брать открытые секреты из прежней среды для рендера пакетов. Не передавать пользовательские параметры как командную строку произвольного shell. План для одной среды нельзя воспроизводить в другой. Смена версии API, неподдерживаемый тип настройки и отсутствие механизма безопасного отката должны быть показаны до подтверждения.
+Keep legacy plaintext secrets out of package rendering. Never turn user parameters into arbitrary shell commands. Bind a plan to one environment. Disclose API version changes, unsupported setting types and missing safe rollback paths before approval.
 
-Оценки RAM из обсуждения иллюстративны. Источник чисел в UI — конкретные данные текущего плана и наблюдения. Приёмочные сценарии в спецификациях описывают будущую проверку и не содержат заявлений о выполнении тестов.
+Memory figures discussed during planning are illustrative. Display values derived from the current plan and observations. Specification acceptance criteria describe future checks and make no claim that tests have run.

@@ -1,20 +1,20 @@
-# 047 · Подключение GitLab, Plane, AFFiNE и n8n к MCP и AI
+# 047 · Connect GitLab, Plane, AFFiNE and n8n to MCP and AI
 
-Beads `self-hosted-1h1.47` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.47` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Разработчик связывает свою задачу, документацию и MR в одной авторизованной сессии.
+A developer follows a work item through its documentation, branch and merge request in one authenticated session.
 
-## Требования
+## Requirements
 
-- **FR-01.** Использовать поддерживаемый GitLab MCP или API-адаптер для старых версий. Plane CE через stdio с персональным токеном. Для AFFiNE проверить доступ конкретного пользователя к документу независимо от BYOK workspace, при необходимости ограничить adapter чтением.
-- **FR-02.** Ограничить n8n списком workflow и их credentials. Отобразить grants, доступные модели и инструменты, подтверждения и отзыв. При отсутствии пользовательской делегации показывать недоступность. Пользовательский MCP включать только после одобрения.
+- **FR-01.** Use GitLab's supported MCP server or an API adapter for older releases. Connect Plane CE over stdio with a personal token. Check each user's access to each AFFiNE document independently of the workspace model key (BYOK). Limit the adapter to read-only access where necessary.
+- **FR-02.** Restrict n8n to approved workflows and their credentials. Display grants, available models and tools, confirmations and revocation controls. Mark a tool unavailable when the service cannot delegate the user's authority. Require approval before enabling a custom MCP server.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При запросе задачи → документа → ветки → MR каждый шаг проверяет права пользователя. Закрытый документ не попадает в контекст. Невозможно получить общую учётную запись при отказе OAuth.
+Each step from work item to document to branch to merge request checks the user's permissions. An inaccessible document never enters the model context. OAuth failure cannot trigger a fallback to a shared account.
 
-## Зависимости
+## Dependencies
 
 [040](../040-plane/spec.md), [044](../044-automation/spec.md), [045](../045-models/spec.md), [046](../046-mcp/spec.md).

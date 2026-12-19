@@ -1,20 +1,20 @@
-# 026 · Интерфейс управления AD и доступами
+# 026 · AD and access management interfaces
 
-Beads `self-hosted-1h1.26` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.26` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Администратор меняет группы и роли через Headlamp, CLI или TUI.
+An administrator edits groups and roles through Headlamp, CLI or TUI.
 
-## Требования
+## Requirements
 
-- **FR-01.** Добавить Users, Groups, AD/LDAP, Roles, Permissions Matrix, Service Accounts, Database, MCP, Requests, Sessions и Audit. В карточке показать источник, MFA, department, группы и effective permissions.
-- **FR-02.** Команды access users/groups, ad test/status/sync, matrix, effective, sessions и audit используют общий API. Перед массовым назначением показать влияние на пользователей, конфликты и срок. Недоступную запись AD отмечать read-only.
+- **FR-01.** Provide Users, Groups, AD/LDAP, Roles, Permissions Matrix, Service Accounts, Database, MCP, Requests, Sessions and Audit. Show source, MFA, department, memberships and effective rights on the user page.
+- **FR-02.** Use a shared API for access users, groups, ad test/status/sync, matrix, effective, sessions and audit. Preview affected users, conflicts and expiry before bulk changes. Mark unavailable AD writes as read-only.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Группа Backend даёт роль только в проекте Alpha. UI и CLI показывают одинаковый источник. Изменение членства вне делегированной OU отклоняется сервером.
+Backend membership grants a role only in Alpha. UI and CLI show the same source. The server rejects membership changes outside the delegated OU.
 
-## Зависимости
+## Dependencies
 
 [022](../022-headlamp/spec.md), [025](../025-access/spec.md).

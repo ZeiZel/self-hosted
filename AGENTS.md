@@ -1,8 +1,6 @@
-Отлично! Теперь на основе лучших практик из полученной информации доработаю AGENTS.md. Вот улучшенная версия:
-
-***
-
 # AGENTS.md
+
+Use English for all project communication, documentation, specifications, issue records, code comments, and user-facing messages.
 
 **AI Agent Context for Self-Hosted Infrastructure Platform**
 **Version:** 2.0.0

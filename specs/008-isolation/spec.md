@@ -1,20 +1,20 @@
-# 008 · Сегментация namespace, RBAC и сетевых политик
+# 008 · Namespace isolation, RBAC and network policies
 
-Beads `self-hosted-1h1.8` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.8` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Администратор ограничивает подключения сервисов по назначению.
+An administrator restricts connections to the services each workload needs.
 
-## Требования
+## Requirements
 
-- **FR-01.** Разделить identity, secrets, management, observability, security, ci, workspaces, egress, storage, backup, ai, db и прикладные зоны. Мигрировать DNS, Gateway, PVC и роли по одной зоне с обратным маршрутом.
-- **FR-02.** Заменить name и namespace.type на kubernetes.io/metadata.name для выбора namespace. Удалить широкие allowDB и общие разрешения. Ввести default deny, DNS к CoreDNS, адресные пары namespace+pod+port в обе стороны, SA без лишних токенов.
+- **FR-01.** Separate identity, secrets, management, observability, security, ci, workspaces, egress, storage, backup, ai, db and application zones. Migrate DNS, Gateway routes, PVCs and roles one zone at a time with a rollback path.
+- **FR-02.** Use kubernetes.io/metadata.name in namespace selectors instead of name or namespace.type. Remove broad allowDB and shared grants. Apply default deny, explicit CoreDNS access and namespace, pod and port constraints in both directions. Avoid unnecessary service account tokens.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Приложение с PostgreSQL-доступом получает только требуемый порт и DNS, не получает доступ к Redis и соседней БД. Сохраняются ingress, мониторинг и доступ к секретам по явным правилам.
+A PostgreSQL client can use DNS and its assigned database port without reaching Redis or another database. Explicit rules preserve ingress, monitoring and secret delivery.
 
-## Зависимости
+## Dependencies
 
-можно начинать самостоятельно.
+No prerequisites.

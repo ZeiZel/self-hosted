@@ -1,17 +1,17 @@
-# План 013 · Генератор приложения из образа и публикация в Harbor
+# Implementation plan 013 · Generate applications from images and publish to Harbor
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/application` · `kubernetes/chart-base` · `kubernetes/catalog`. Пути включают новые модули.
+**Affected paths** — `cli/internal/application` · `kubernetes/chart-base` · `kubernetes/catalog`. Some modules may be new.
 
-**Предпосылки** — [012](../012-import/spec.md), [004](../004-settings/spec.md).
+**Prerequisites** — [004](../004-settings/spec.md), [012](../012-import/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сгенерировать portable-зависимость chart-base с фиксированной версией.
-2. Связать параметры мастера с workload, route, PVC и probes.
-3. Разделить выпуск артефакта и публикацию в индекс.
+1. Pin a portable chart-base dependency.
+2. Bind wizard inputs to workloads, routes, volumes and probes.
+3. Keep packaging separate from index publication.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

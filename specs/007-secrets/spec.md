@@ -1,20 +1,20 @@
-# 007 · Секреты и переход на OpenBao
+# 007 · Secret management and migration to OpenBao
 
-Beads `self-hosted-1h1.7` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.7` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Администратор разворачивает платформу без открытых учётных данных.
+An administrator deploys the platform without storing plaintext credentials in Git.
 
-## Требования
+## Requirements
 
-- **FR-01.** Исключить _all_plain.yaml, резервный vault.yml.bak и встроенные пароли из рабочего процесса. Bootstrap через SOPS с age или Ansible Vault. Описать инвентаризацию, отзыв и перевыпуск раскрытых данных владельцем.
-- **FR-02.** Использовать OpenBao с Raft, аудитом, Kubernetes auth, адресными политиками и agent injection. Поддержать внешний Vault. Переносить mounts и роли после защищённой копии и сверки доступа. Не переписывать историю и не отзывать живые ключи автоматически.
+- **FR-01.** Remove _all_plain.yaml, the vault.yml.bak backup and built-in passwords from the active workflow. Bootstrap with SOPS and age or Ansible Vault. Document how owners inventory, revoke and reissue exposed credentials.
+- **FR-02.** Configure OpenBao with Raft, auditing, Kubernetes auth, scoped policies and agent injection. Support external Vault. Back up mounts and roles securely and review permissions before migration. Never rewrite history or revoke live keys automatically.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При отсутствии secretRef запуск останавливается без печати значения. Новый workload не создаёт Secret из values. Переход не зависит от регистрации в Consul. План фиксирует необходимость внешней ротации.
+A missing secretRef stops startup without revealing the value. New workloads do not create Secrets from Helm values. Migration works without Consul registration. The plan identifies credentials that owners must rotate externally.
 
-## Зависимости
+## Dependencies
 
-можно начинать самостоятельно.
+No prerequisites.

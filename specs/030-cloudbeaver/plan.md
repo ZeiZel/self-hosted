@@ -1,17 +1,17 @@
-# План 030 · CloudBeaver Community вместо Bytebase
+# Implementation plan 030 · Replace Bytebase with CloudBeaver Community
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/apps/storage.yaml` · `kubernetes/charts/cloudbeaver` · `cli/internal/access`. Пути включают новые модули.
+**Affected paths** — `kubernetes/apps/storage.yaml` · `kubernetes/charts/cloudbeaver` · `cli/internal/access`. Some modules may be new.
 
-**Предпосылки** — [010](../010-deploy-plan/spec.md), [025](../025-access/spec.md).
+**Prerequisites** — [010](../010-deploy-plan/spec.md), [025](../025-access/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Составить перечень требуемых драйверов и ограничений CE.
-2. Привязать proxy user и team к проверенным заголовкам Authentik.
-3. Отдельно показать роль СУБД и разрешение видеть подключение.
+1. List required drivers and edition limitations.
+2. Bind proxy users and teams to verified Authentik headers.
+3. Distinguish SQL privileges from permission to view a connection.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

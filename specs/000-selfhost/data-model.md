@@ -1,36 +1,36 @@
-# Модель данных и инварианты
+# Data model and invariants
 
-## Сущности
+## Entities
 
-| Сущность | Идентичность и владение | Содержимое |
+| Entity | Identity and ownership | Contents |
 |---|---|---|
-| Source | ID репозитория, администратор каталога | тип, адрес, credentialsRef, ключ доверия, допустимые пути |
-| Package | уникальный ID в каталоге и версия формата | metadata, spec, уровень интеграции, источник. Конфликт имён запрещён |
-| Lock | пакет и версия | chart version, appVersion, Git commit или OCI digest, digest архива, subcharts и образы |
-| Instance | cluster, environment, namespace, release | ссылка на Package и lock, настройки, placement, owner, desired state |
-| Capability | тип, область, ID поставщика | совместимые версии, вид подключения, потребители, ссылки на учётные данные |
-| Inventory | кластер, узел, observedAt | физические ресурсы, Allocatable, labels, роли, диски, доступность |
-| Sample | workload UID, контейнер, интервал | request, limit, usage, источник, свежесть, OOM, recommendation |
-| Grant | источник, issuer, sub, ресурс, scope, срок | роль, цепочка групп, основание, автор согласования, результат отзыва |
-| Plan | immutable ID и digest | ревизия Git, окружение, снимок фактов, зависимости, diff, бюджет, риски, подтверждения |
-| Operation | ID идемпотентности и plan digest | субъект, начало и окончание, последний шаг, статус, ссылки на безопасный журнал |
+| Source | Repository ID, catalog administrator | Type, address, credentialsRef, trust key and permitted paths |
+| Package | Unique catalog ID and format version | Metadata, spec, integration level and origin. Reject name collisions |
+| Lock | Package and version | Chart version, appVersion, Git commit or OCI digest, archive digest, subcharts and images |
+| Instance | Cluster, environment, namespace, release | Package and lock references, settings, placement, owner and desired state |
+| Capability | Type, scope, provider ID | Supported versions, connection type, consumers and credential references |
+| Inventory | Cluster, node, observedAt | Physical capacity, Allocatable, labels, roles, disks and availability |
+| Sample | Workload UID, container, interval | Request, limit, usage, source, freshness, OOM events and recommendation |
+| Grant | Source, issuer, sub, resource, scope, expiry | Role, group inheritance, justification, approver and revocation result |
+| Plan | Immutable ID and digest | Git revision, environment, facts snapshot, dependencies, diff, budget, risks and approvals |
+| Operation | Idempotency key and plan digest | Actor, start and finish, last step, status and links to redacted logs |
 
-## Настройки и состояние
+## Settings and state
 
-- Приоритет от низкого к высокому — defaults чарта, defaults пакета, профиль, autoconfig для незакреплённых полей, явные параметры экземпляра. CLI сначала формирует кандидат. Запись после подтверждения создаёт новую ревизию. Секреты представлены ссылками.
-- Изменение массива заменяет массив целиком, кроме полей с явным ключом объединения. Пустое значение и отсутствие различаются. Конфликт двух bindings в один путь требует решения оператора.
-- Git определяет желаемое состояние. Наблюдаемое состояние приходит через адаптер чтения. Отдельно отображаются draft, факт применения и актуальность наблюдения. Состояние неизвестно при потере связи.
-- Наличие пакета в каталоге не создаёт экземпляр. Удалённая из каталога версия остаётся в lock работающего экземпляра. При её недоступности план останавливается.
-- Узлы зависимостей разрешаются по полным идентификаторам. Для shared один provider с отдельными базами, пользователями и ACL. Для dedicated отдельный экземпляр. External хранит ссылку и не увеличивает бюджет локальных ресурсов.
+- Apply settings in ascending precedence order. Start with chart defaults, then package defaults, profile values, automatic choices for unlocked fields and finally explicit instance settings. The CLI drafts a candidate. Confirmation creates a new revision. Store secrets by reference.
+- Replace arrays as a whole unless the field defines a merge key. Distinguish an empty value from an absent field. Ask the operator to resolve two bindings targeting one path.
+- Git defines desired state. The read adapter supplies observed state. Display the draft, application result and observation age separately. Lost connectivity means the state is unknown.
+- Registering a package creates no instance. Retain the locked version of a running instance even if the catalog drops it. Stop planning if that version cannot be retrieved.
+- Resolve dependencies by full ID. Shared providers serve separate databases, users and ACLs. Dedicated providers have independent instances. External providers use references and consume no local capacity.
 
-## Планировщик
+## Planner
 
-Для каждого ресурса вычислить сумму запросов одновременно работающих контейнеров, включая постоянно работающие sidecar. Сопоставить её с максимумом запросов на этапах инициализации с учётом уже запущенных restartable init. Добавить pod overhead. Распределять по репликам и подходящим узлам, для DaemonSet учитывать каждую допустимую ноду. Не суммировать значения requests и actual как независимые расходы.
+For each resource, sum requests for concurrently running containers, including persistent sidecars. Compare that sum with peak demand during initialization, accounting for restartable init containers already running. Add pod overhead. Place replicas on eligible nodes and count DaemonSets once per eligible node. Never add requests and measured usage as independent costs.
 
-Показывать раздельно остаток Allocatable после requests, наблюдаемый запас, применённый резерв и временный пик rollout. На сценарии N−1 повторить размещение без каждого соответствующего узла. Указывать ограничение, делающее план невозможным. Удаление сервиса не освобождает его сохранённый диск.
+Show remaining Allocatable after requests, measured headroom, reserved capacity and temporary rollout peaks separately. For N−1 planning, repeat placement with each relevant node removed in turn. Identify the constraint preventing placement. Removing a service does not release disk space held by retained volumes.
 
-## Доступ
+## Access
 
-Ключ пользователя — источник и пара issuer/sub. Вложенное членство вычисляется с защитой от циклов. Запрет приоритетнее разрешения. Полномочие ограничено ролью платформы, областью действия, доступом целевого сервиса и сроком. Выдача, срок действия, отзыв и подтверждение отзыва у поставщика фиксируются раздельно. Токены и содержимое запросов исключаются из журнала.
+Identify users by source and the issuer/sub pair. Detect cycles in nested memberships. Explicit denial takes precedence. Bound permissions by platform role, scope, target service rights and expiration. Record issuance, expiration, revocation and provider confirmation separately. Keep tokens and request bodies out of the audit log.
 
-Пример — Backend → Project Alpha → PostgreSQL dev read/write. Для production назначается отдельное временное чтение с основанием INC-145 и двумя согласующими. Истечение срока не меняет постоянную роль dev.
+For example, Backend membership grants read/write access to the Alpha development database. A separate production read grant for incident INC-145 requires two approvers and has a time limit. Its expiry leaves the development role intact.

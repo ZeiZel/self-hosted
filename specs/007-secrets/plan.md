@@ -1,17 +1,17 @@
-# План 007 · Секреты и переход на OpenBao
+# Implementation plan 007 · Secret management and migration to OpenBao
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/.helmfile/environments.yaml.gotmpl` · `kubernetes/chart-base/templates/secrets.yaml` · `ansible/group_vars` · `kubernetes/charts/vault`. Пути включают новые модули.
+**Affected paths** — `kubernetes/.helmfile/environments.yaml.gotmpl` · `kubernetes/chart-base/templates/secrets.yaml` · `ansible/group_vars` · `kubernetes/charts/vault`. Some modules may be new.
 
-**Предпосылки** — можно начинать самостоятельно.
+**Prerequisites** — No prerequisites.
 
-## Последовательность
+## Implementation sequence
 
-1. Составить перечень ссылок и владельцев без раскрытия значений.
-2. Перенести bootstrap и runtime в разные хранилища и политики доступа.
-3. Описать переключение потребителя и отзыв прежней учётной записи.
+1. Inventory secret references and owners without exposing values.
+2. Separate bootstrap and runtime stores and access policies.
+3. Document how to switch a consumer and retire its old credentials.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

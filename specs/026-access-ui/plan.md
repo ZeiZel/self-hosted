@@ -1,17 +1,17 @@
-# План 026 · Интерфейс управления AD и доступами
+# Implementation plan 026 · AD and access management interfaces
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `plugins/headlamp/access` · `cli/internal/commands` · `cli/internal/tui`. Пути включают новые модули.
+**Affected paths** — `plugins/headlamp/access` · `cli/internal/commands` · `cli/internal/tui`. Some modules may be new.
 
-**Предпосылки** — [022](../022-headlamp/spec.md), [025](../025-access/spec.md).
+**Prerequisites** — [022](../022-headlamp/spec.md), [025](../025-access/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Добавить поиск пользователей и групп и карточку доступа.
-2. Реализовать матрицу с областью прав на уровне ячейки.
-3. Показывать предварительный результат массового изменения до отправки.
+1. Add user and group search with individual access details.
+2. Give each matrix cell its own resource scope.
+3. Show a preview before submitting bulk updates.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

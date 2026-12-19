@@ -1,17 +1,17 @@
-# План 045 · LiteLLM и внешние узлы инференса
+# Implementation plan 045 · LiteLLM and external inference nodes
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/litellm` · `cli/internal/access` · `cli/internal/api`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/litellm` · `cli/internal/access` · `cli/internal/api`. Some modules may be new.
 
-**Предпосылки** — [025](../025-access/spec.md).
+**Prerequisites** — [025](../025-access/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Описать разрешённые модели и принадлежность каждого endpoint.
-2. Вычислять маршрут после проверки класса данных и бюджета.
-3. Сохранять учёт потребления без логирования prompt и ответа.
+1. Define permitted models and ownership for every endpoint.
+2. Choose the route only after checking data classification and budget.
+3. Meter usage without logging prompts or responses.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

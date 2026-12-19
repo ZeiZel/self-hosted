@@ -1,17 +1,17 @@
-# План 041 · Backstage, Coder и Harbor
+# Implementation plan 041 · Backstage, Coder and Harbor
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog` · `kubernetes/releases` · `kubernetes/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog` · `kubernetes/releases` · `kubernetes/apps`. Some modules may be new.
 
-**Предпосылки** — [020](../020-sso/spec.md), [038](../038-gitlab/spec.md).
+**Prerequisites** — [020](../020-sso/spec.md), [038](../038-gitlab/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Описать переменные каждого независимого пакета и владельца каталога.
-2. Связать ссылки и шаблоны с правами GitLab и workspace.
-3. Разделить публичное описание сервиса и защищённый доступ к данным.
+1. Define each package's settings and catalog owner.
+2. Bind templates and links to GitLab and workspace permissions.
+3. Separate public service descriptions from protected data.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

@@ -1,20 +1,20 @@
-# 011 · Источники Local, Helm, OCI, Git и фиксация версий
+# 011 · Local, Helm, OCI and Git sources and version locking
 
-Beads `self-hosted-1h1.11` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.11` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Разработчик подключает внешний или корпоративный каталог.
+A developer connects a third-party or corporate catalog.
 
-## Требования
+## Requirements
 
-- **FR-01.** Добавить repos add/list/update/validate, источники official, organization, local, community, external и credentialsRef. Фиксировать версию пакета и чарта отдельно от appVersion, OCI digest, Git commit и зависимости в lock.
-- **FR-02.** Ограничить пути, размер и распаковку, запретить ссылки за корень и плавающие refs при исполнении. Загружать через изолированный контур Ansible, сохранять проверенный кеш. Смена содержимого при прежней версии требует нового решения.
+- **FR-01.** Implement repos add, list, update and validate for official, organization, local, community and external sources with credentialsRef. Lock package and chart versions separately from appVersion. Record OCI digests, Git commits and dependencies.
+- **FR-02.** Limit paths, archive size and extraction. Reject links outside the root and floating references at execution time. Fetch through isolated Ansible automation and retain a verified cache. Require approval if content changes under an existing version.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Локальный чарт, архив, OCI из Harbor и Git subpath получают воспроизводимый источник. Недоступный репозиторий не стирает предыдущий индекс. Подмена digest блокирует применение.
+A local chart, archive, Harbor artifact or Git subdirectory can be resolved reproducibly. An unavailable source leaves the previous index intact. A digest mismatch blocks application.
 
-## Зависимости
+## Dependencies
 
 [002](../002-manifest/spec.md), [007](../007-secrets/spec.md).

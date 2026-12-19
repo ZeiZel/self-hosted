@@ -1,17 +1,17 @@
-# План 005 · Граф зависимостей и БД по запросу
+# Implementation plan 005 · Dependency resolution and on-demand databases
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/dependencies` · `kubernetes/apps` · `ansible/roles/infrastructure/tasks/databases.yml`. Пути включают новые модули.
+**Affected paths** — `cli/internal/dependencies` · `kubernetes/apps` · `ansible/roles/infrastructure/tasks/databases.yml`. Some modules may be new.
 
-**Предпосылки** — [002](../002-manifest/spec.md), [003](../003-instances/spec.md).
+**Prerequisites** — [002](../002-manifest/spec.md), [003](../003-instances/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разделить узлы release и capability в графе.
-2. Вычислять транзитивное замыкание и полный путь до missing provider.
-3. Выводить потребителей shared и список unused без автоматического удаления.
+1. Represent releases and capabilities as distinct node types.
+2. Resolve transitive dependencies and trace missing providers back to their consumers.
+3. List shared consumers and unused resources without deleting anything.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

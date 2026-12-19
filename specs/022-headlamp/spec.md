@@ -1,20 +1,20 @@
-# 022 · Headlamp и плагин Selfhost
+# 022 · Headlamp and the Selfhost plugin
 
-Beads `self-hosted-1h1.22` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.22` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор управляет приложениями из браузера под своей учётной записью.
+An operator manages applications in a browser with personal credentials.
 
-## Требования
+## Requirements
 
-- **FR-01.** Подключить Headlamp через Authentik и персональный Kubernetes RBAC. Дать каталог, inventory, формы, diff, restart, scale, RAM, размещение, update, backup, rollback, ссылки на логи и профили.
-- **FR-02.** Регистрировать панели Access, VPN, AI, CI и Cost по доступным возможностям. Все постоянные изменения направлять в Selfhost API. Проверить перенос используемых функций Devtron перед его отключением.
+- **FR-01.** Integrate Headlamp with Authentik and individual Kubernetes RBAC. Expose the catalog, inventory, forms, diff, restart, scaling, memory, placement, updates, backup, rollback and links to logs and profiles.
+- **FR-02.** Register Access, VPN, AI, CI and Cost panels by capability. Route persistent changes through the Selfhost API. Inventory the Devtron features in use before retiring it.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Viewer не может изменить память. У оператора видна область операции, итог и ревизия Git. Отсутствие отдельного backend скрывает только его панель.
+Viewers cannot change memory. Operators see the scope, result and Git revision of each change. An unavailable backend affects only its panel.
 
-## Зависимости
+## Dependencies
 
 [017](../017-autoconfig/spec.md), [021](../021-api/spec.md).

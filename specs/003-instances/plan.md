@@ -1,17 +1,17 @@
-# План 003 · Экземпляры и желаемое состояние в Git
+# Implementation plan 003 · Instances and desired state in Git
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/db` · `cli/internal/commands/services.go` · `kubernetes/envs`. Пути включают новые модули.
+**Affected paths** — `cli/internal/db` · `cli/internal/commands/services.go` · `kubernetes/envs`. Some modules may be new.
 
-**Предпосылки** — [001](../001-catalog/spec.md).
+**Prerequisites** — [001](../001-catalog/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Использовать отдельные файлы по среде и уникальный полный ключ.
-2. Предоставить отчёт о различиях имён, версии и enabled перед первой записью.
-3. Вывести drift отдельно от локального черновика.
+1. Define files per environment and a unique composite key.
+2. Compare names, versions and enabled flags before the first write.
+3. Show deployment drift separately from local edits.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Отделить разбор входа от записи результата. Писать новую ревизию атомарно после диагностики. При конфликте оставить последний согласованный каталог, lock и файлы пользователя без изменений.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

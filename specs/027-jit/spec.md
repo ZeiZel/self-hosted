@@ -1,20 +1,20 @@
-# 027 · Временные права, аудит и отзыв доступов
+# 027 · Temporary access, audit and revocation
 
-Beads `self-hosted-1h1.27` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.27` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Сотрудник запрашивает доступ к production на ограниченный срок.
+An employee requests production access for a limited time.
 
-## Требования
+## Requirements
 
-- **FR-01.** Моделировать запрос с основанием, ресурсом, ролью, TTL, approvers и запретом самосогласования. Отдельно хранить временную выдачу и постоянную роль. Уведомлять владельцев и журналировать решения.
-- **FR-02.** Онбординг и увольнение синхронизируют поддерживаемые сервисы. Отзывать сессии, OAuth grants, ключи MCP, доступы БД и GitLab. При недоступности цели ставить повтор, показывать остаточный риск, сохранять аудит без секретов.
+- **FR-01.** Record a reason, resource, role, TTL and approvers. Prevent self-approval. Track temporary grants independently of permanent roles. Notify owners and log decisions.
+- **FR-02.** Synchronize onboarding and offboarding across supported services. Revoke sessions, OAuth grants, MCP keys, database rights and GitLab access. Retry unavailable targets and show residual risk. Exclude secrets from audit records.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Через два часа временный read-only истекает после перезапуска API. Блокировка пользователя сразу запрещает новые запросы. Отказ одного сервиса не считается полным отзывом.
+Two-hour read-only access expires even after an API restart. Account suspension immediately prevents new requests. A failed provider leaves revocation incomplete.
 
-## Зависимости
+## Dependencies
 
 [025](../025-access/spec.md).

@@ -1,17 +1,17 @@
-# План 020 · Единый вход Authentik и интеграции приложений
+# Implementation plan 020 · Authentik sign-in and application integration
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/releases` · `kubernetes/chart-base` · `kubernetes/catalog`. Пути включают новые модули.
+**Affected paths** — `kubernetes/releases` · `kubernetes/chart-base` · `kubernetes/catalog`. Some modules may be new.
 
-**Предпосылки** — [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).
+**Prerequisites** — [007](../007-secrets/spec.md), [008](../008-isolation/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Определить способ авторизации для каждого браузерного и машинного маршрута.
-2. Обеспечить проверенный источник заголовков и закрыть прямой доступ.
-3. Вывести полноту SSO и поддерживаемые способы отзыва сессий.
+1. Map authentication methods to browser and machine routes.
+2. Trust identity headers only from the verified proxy and prevent direct access.
+3. Show the extent of SSO support and available revocation methods.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

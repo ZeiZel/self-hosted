@@ -1,43 +1,43 @@
-# 000 · Модульная платформа Selfhost
+# 000 · Modular Selfhost platform
 
-**Эпик** `self-hosted-1h1` · Решения от 19.12.2026 · [Карта 52 спецификаций](../README.md) · [План](plan.md)
+**Epic** `self-hosted-1h1` · Decisions as of December 19, 2026 · [All 52 specifications](../README.md) · [Plan](plan.md)
 
-## Продукт
+## Product
 
-Владелец домашнего сервера и администратор организации выбирают приложения из общего каталога. Профиль задаёт стартовый набор. Пользователь меняет состав, отказоустойчивость, безопасность и ресурсы независимо. Платформа объясняет каждую зависимость, требуемые права и нагрузку до применения плана.
+Home server owners and organization administrators choose applications from one catalog. A profile supplies starting defaults. Operators can independently adjust the application set, availability, security and resource allocation. Before deployment, the platform explains each dependency, permission and capacity requirement.
 
-## Приоритетные сценарии
+## Priority user stories
 
-### US1 · P0 · Собственный чарт
+### US1 · P0 · Bring your own chart
 
-Разработчик импортирует локальный Helm-чарт. Платформа показывает происхождение, версии, риски, возможные bindings и бюджет. Если он выбирает один dev-экземпляр, в план входят только он и отсутствующие зависимости. Повторный импорт той же версии не меняет работающие приложения. Смена содержимого под тем же digest блокирует операцию.
+A developer imports a local Helm chart. The platform displays provenance, versions, risks, possible bindings and the resource budget. Selecting a development instance adds only that instance and missing dependencies to the plan. Reimporting the same version leaves running applications alone. A digest mismatch blocks the operation.
 
-### US2 · P0 · Домашний сервер
+### US2 · P0 · Home server
 
-Владелец выбирает Nextcloud для файлов, Glance для RSS, Sure для бюджета и опциональный AdGuard Home. После выбора доступны местные группы Authentik и расчёт свободной памяти. AD, Istio, Elastic, AI, CI и корпоративные сервисы не обязательны. Работа с фитнесом и финансами не разрешает отправку данных внешней модели.
+An owner selects Nextcloud for files, Glance for RSS, Sure for budgeting and optionally AdGuard Home. The platform offers local Authentik groups and estimates available memory. AD, Istio, Elastic, AI, CI and corporate services remain optional. Enabling fitness or financial applications gives no permission to send data to external models.
 
-### US3 · P0 · Организация
+### US3 · P0 · Organization
 
-Администратор подключает AD и назначает Backend права в проекте Alpha. При входе через Authentik разработчик получает разрешённые проекты, документацию и инструменты. По задаче DEV-142 создаёт ветку, pipeline исполняется в выделенном пуле, в Plane отражается состояние MR. Чужой проект недоступен. Отзыв членства виден в аудите и в фактических полномочиях.
+An administrator connects AD and grants the Backend group access to project Alpha. After signing in through Authentik, a developer sees authorized projects, documents and tools. The developer creates a branch for DEV-142. A dedicated runner pool runs the pipeline and Plane reflects the merge request status. Unrelated projects stay inaccessible. Revoking membership changes effective access and creates an audit record.
 
-### US4 · P1 · Эксплуатация
+### US4 · P1 · Operations
 
-Оператор из Headlamp или TUI открывает workload, сравнивает request, limit, actual, P95 и рекомендацию. Видит изменение бюджета по узлам и риск отказа. После подтверждения сохраняется новая ревизия. Если отсутствуют метрики, интерфейс сообщает об этом. При выборе ELK без Grafana можно подключить Prometheus отдельно для расчётов.
+An operator opens a workload in Headlamp or the TUI and compares requests, limits, actual usage, P95 and recommendations. The preview shows the capacity impact on each node and the risk of failure. Approval saves a new revision. The interface flags missing metrics. With ELK alone, operators can select Prometheus separately for resource accounting.
 
-### US5 · P1 · Персональный AI
+### US5 · P1 · Personal AI access
 
-Пользователь подключает IDE к одному MCP endpoint, подтверждает доступ к сервисам и выполняет действия с собственными полномочиями. При отсутствии разрешения на документ его содержимое не попадает в контекст модели. Один недоступный провайдер не открывает запасной путь к чужим данным.
+A user connects an IDE to a single MCP endpoint, grants service access and acts with personal permissions. Documents the user cannot read never enter the model context. Losing a provider cannot open another route to someone else's data.
 
-## Условия готовности платформы
+## Platform acceptance criteria
 
-- SC-01. Приложение добавляется без изменений Go, Ansible и интерфейсов. Два экземпляра одного пакета имеют независимые версии, доступы и данные.
-- SC-02. Одинаковые Git revision, lock, факты машин и настройки дают одинаковый план в CLI, TUI и Headlamp. Повторное применение не создаёт дубликатов.
-- SC-03. Каждый изменённый ресурс связан с экземпляром, субъектом и причиной. Неподтверждённое действие и импорт не изменяют кластер.
-- SC-04. Доступны режимы без централизованного логирования, Grafana Stack, Elastic Stack и hybrid. Отключение модуля не удаляет данные.
-- SC-05. Состояние перехода со старого стека видно по каждому потребителю. Пропущенная зависимость, отсутствие свободного места или права на редакцию дают понятную причину остановки.
+- **SC-01.** Users can add an application without changing Go, Ansible or interface code. Two instances of a package have independent versions, access policies and data.
+- **SC-02.** The same Git revision, lockfile, machine facts and settings produce the same plan in CLI, TUI and Headlamp. Reapplying it creates no duplicates.
+- **SC-03.** Every changed resource has an associated instance, actor and reason. Importing or previewing an unapproved operation leaves the cluster unchanged.
+- **SC-04.** Support no centralized logging, Grafana Stack, Elastic Stack and hybrid operation. Disabling a module preserves its data.
+- **SC-05.** Show migration progress per consumer. Missing dependencies, insufficient storage and edition restrictions each produce an actionable explanation before execution.
 
-## Границы решения
+## Boundaries
 
-Платформа не заменяет AD, оркестратор Kubernetes или систему прав конкретного приложения. Нет требования разворачивать GPU, домен Windows, полный стек мониторинга или все приложения для каждого профиля. Понятие full ограничено совместимостью, правами использования и бюджетом. Не обещаем нативный SSO по одному факту наличия reverse proxy.
+AD, Kubernetes and application authorization retain their respective responsibilities. Profiles can operate without GPUs, Windows domains, full monitoring or the entire catalog. Compatibility, licenses and available capacity constrain the full profile. Reverse proxy authentication alone does not establish native SSO.
 
-[Решения по сервисам](research.md) · [Модель](data-model.md) · [Контракты](contracts/application.md) · [Сценарии CLI](quickstart.md) · [Этапы](tasks.md)
+[Service decisions](research.md) · [Data model](data-model.md) · [Contracts](contracts/application.md) · [CLI scenarios](quickstart.md) · [Workstreams](tasks.md)

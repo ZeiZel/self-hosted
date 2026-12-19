@@ -1,20 +1,20 @@
-# 013 · Генератор приложения из образа и публикация в Harbor
+# 013 · Generate applications from images and publish to Harbor
 
-Beads `self-hosted-1h1.13` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.13` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Команда выпускает пакет без написания Go и Ansible.
+A team packages a service without writing Go or Ansible.
 
-## Требования
+## Requirements
 
-- **FR-01.** Добавить apps init/create с image, port, видом workload, probes, политиками сети, SSO, хранилищем и зависимостями. Генерировать тонкий chart-base wrapper, values, schema, selfhost.yaml, README и Helm test.
-- **FR-02.** Предусмотреть apps test/package/publish с явным источником назначения и CI GitLab → сканирование → сборка → подпись → Harbor → обновление индекса. Запретить перезапись существующего ID и публикацию credentials.
+- **FR-01.** Implement apps init and create with image, port, workload type, probes, network policies, SSO, storage and dependencies. Generate a thin chart-base wrapper, values, schema, selfhost.yaml, README and Helm test.
+- **FR-02.** Provide apps test, package and publish with an explicit destination. Run scanning, packaging, signing and Harbor publication from GitLab CI before updating the index. Prevent ID overwrites and credential publication.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Образ с закреплённой версией создаёт Native-пакет, устанавливаемый в другом checkout без локальных абсолютных путей. Пропущенный endpoint не превращается в выдуманную метрику.
+A pinned image produces a Native package that works in another checkout without local absolute paths. Missing endpoints never produce invented metrics.
 
-## Зависимости
+## Dependencies
 
-[012](../012-import/spec.md), [004](../004-settings/spec.md).
+[004](../004-settings/spec.md), [012](../012-import/spec.md).

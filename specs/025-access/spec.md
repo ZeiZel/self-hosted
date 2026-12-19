@@ -1,20 +1,20 @@
-# 025 · Матрица прав, роли и фактический доступ
+# 025 · Roles, permission matrix and effective access
 
-Beads `self-hosted-1h1.25` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.25` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Владелец проекта видит основания каждого разрешения пользователя.
+A project owner can explain why a user holds each permission.
 
-## Требования
+## Requirements
 
-- **FR-01.** Связать пользователя, вложенные группы, логическую роль, приложение, project, namespace, database, tool и срок. Сопоставлять роли с реальными возможностями сервиса. Разделить пользователей и service accounts.
-- **FR-02.** Возвращать effective access с цепочкой наследования, запретами, временем, источником и расхождением с наблюдаемыми правами. Ограничить Kubernetes RoleBinding конкретным namespace. Поддержать сравнение до и после массового изменения.
+- **FR-01.** Relate users, nested groups, logical roles, applications, projects, namespaces, databases, tools and expiry. Map roles to capabilities supported by the target service. Separate human and service accounts.
+- **FR-02.** Return the inheritance chain, denials, time, source and differences from observed privileges. Scope Kubernetes RoleBindings to a namespace. Preview the effects of bulk changes.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Пользователь из двух групп видит обе причины доступа. Отзыв одной не убирает законное второе назначение. Запрет важнее разрешения, неизвестное состояние не выдаётся за подтверждённое.
+A user in two groups sees both grant paths. Removing one preserves the other valid assignment. Explicit denials take precedence. Unknown access is never reported as confirmed.
 
-## Зависимости
+## Dependencies
 
 [021](../021-api/spec.md), [024](../024-directory/spec.md).

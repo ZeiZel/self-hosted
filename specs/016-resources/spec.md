@@ -1,20 +1,20 @@
-# 016 · Расчёт памяти и CPU по сервисам до и после установки
+# 016 · Per-service memory and CPU accounting
 
-Beads `self-hosted-1h1.16` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.16` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор оценивает стоимость добавления приложения и реальное потребление.
+An operator compares projected capacity with actual usage before and after deployment.
 
-## Требования
+## Requirements
 
-- **FR-01.** Суммировать requests и limits по всем контейнерам, репликам, sidecars, эффективному пику init, pod overhead и DaemonSet на подходящих узлах. Считать зависимости один раз. Удалить синтетические 128/512 Mi и replicas=1.
-- **FR-02.** Вывести resources с фильтрами service, namespace, node и JSON. Разделить desired, observed, requests, limits, actual, P95 и recommendation с окном и источником. Учитывать OOM, rollout и системный резерв без двойного вычитания.
+- **FR-01.** Aggregate requests and limits across all containers, replicas, sidecars, effective init peaks, pod overhead and eligible DaemonSet nodes. Count shared dependencies once. Remove synthetic 128 Mi and 512 Mi defaults and the one-replica assumption.
+- **FR-02.** Provide resources filters for service, namespace and node plus JSON output. Separate desired and observed values, requests, limits, actual usage, P95 and recommendations. Include source, time window, OOM events, rollout peaks and reserves without double counting.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Две реплики с контейнерами по 256 и 64 Mi запрашивают 640 Mi до overhead. Отсутствие limit или Prometheus не даёт ложный ноль. Показан дефицит конкретного узла.
+Two replicas with 256 Mi and 64 Mi containers request 640 Mi before overhead. Missing limits or Prometheus data never appear as zero. Identify the specific node with insufficient capacity.
 
-## Зависимости
+## Dependencies
 
-[015](../015-inventory/spec.md), [005](../005-resolver/spec.md).
+[005](../005-resolver/spec.md), [015](../015-inventory/spec.md).

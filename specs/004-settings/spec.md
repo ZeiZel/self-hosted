@@ -1,20 +1,20 @@
-# 004 · Типизированные настройки и сопоставление Helm values
+# 004 · Typed settings and Helm value bindings
 
-Beads `self-hosted-1h1.4` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.4` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Владелец меняет любой поддержанный параметр без ручной правки шаблонов.
+An owner changes supported settings without editing templates.
 
-## Требования
+## Requirements
 
-- **FR-01.** Читать values.schema.json и settings.schema.json, x-selfhost для CPU, памяти, диска, cron, ссылок на секреты, групп, пулов и подключений. При отсутствии схемы предложить черновик и YAML-режим.
-- **FR-02.** Добавить settings list/describe/get/set/validate/diff/export/reset. Применять JSON Pointer bindings, валидировать типы, диапазоны, enum, массивы и условия. Маскировать чувствительные поля во всех форматах.
+- **FR-01.** Read values.schema.json and settings.schema.json. Use x-selfhost for CPU, memory, storage, cron, secret references, groups, pools and connections. Offer a draft schema and YAML editor when a schema is missing.
+- **FR-02.** Support settings list, describe, get, set, validate, diff, export and reset. Apply JSON Pointer bindings and check types, ranges, enums, arrays and conditions. Redact sensitive values in every format.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Изменение replicas попадает в /server/replicas стороннего чарта. Неизвестный путь не создаёт фиктивную настройку. Невалидная форма оставляет файл неизменным.
+Changing replicas updates /server/replicas in the third-party chart. An unknown path cannot create a fictitious setting. Invalid input leaves the file unchanged.
 
-## Зависимости
+## Dependencies
 
 [002](../002-manifest/spec.md), [003](../003-instances/spec.md).

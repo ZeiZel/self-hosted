@@ -1,10 +1,10 @@
-# Реализация 026 · Интерфейс управления AD и доступами
+# Tasks 026 · AD and access management interfaces
 
-Единица учёта в Beads — `self-hosted-1h1.26`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.26`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Добавить поиск пользователей и групп и карточку доступа.
-- **T002 · US1 · FR-02.** Реализовать матрицу с областью прав на уровне ячейки.
-- **T003 · US1.** Показывать предварительный результат массового изменения до отправки.
-- **T004 · US1.** Записывать субъект, область, решение и причину отказа без секретов, различать запрет и недоступность провайдера.
+- **T001 · US1 · FR-01.** Add user and group search with individual access details.
+- **T002 · US1 · FR-02.** Give each matrix cell its own resource scope.
+- **T003 · US1.** Show a preview before submitting bulk updates.
+- **T004 · US1.** Audit the actor, scope, decision and reason without logging credentials. Distinguish an explicit denial from an unavailable provider.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

@@ -1,9 +1,9 @@
-# План реализации 001
+# Implementation plan 001 · Catalog
 
-[Спецификация](spec.md) · [Конституция](../../.specify/memory/constitution.md)
+[Specification](spec.md) · [Constitution](../../.specify/memory/constitution.md)
 
-Вынести загрузку из cli/internal/commands/services.go в cli/internal/catalog. Принимать корень как аргумент для изолированных каталогов. Использовать текущий yaml.v3 и стандартную библиотеку. Сопоставлять нормализованные полные узлы YAML с сохранением исходного пути. Не разрешать переходы вне каталога пакета.
+Extract the loader from cli/internal/commands/services.go into cli/internal/catalog. Accept a root directory argument so callers can isolate catalog trees. Use the existing yaml.v3 dependency and Go standard library. Compare complete normalized YAML nodes and preserve source paths. Reject paths that escape a package root.
 
-Сохранить адаптер loadAppRegistry для текущих команд. Зарегистрировать apps list в cli/internal/commands/root.go. Для новых пакетов поддержать source.type local, helm, oci, git, image. На этом этапе ссылки на источники являются данными. Не выполнять шаблоны, загрузку и сетевые обращения.
+Keep loadAppRegistry as the adapter for existing commands. Register apps list in cli/internal/commands/root.go. Accept local, helm, oci, git and image source types. Treat references as data during discovery. Do not render templates, download artifacts or contact external services.
 
-При конфликте прекратить чтение до записи состояния. Миграция обратима, так как старые YAML остаются исходными данными.
+On conflict, stop before persisting any state. Preserve the original YAML files so the migration remains reversible.

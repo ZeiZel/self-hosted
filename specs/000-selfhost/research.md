@@ -1,40 +1,40 @@
-# Решения и границы поддержки
+# Decisions and support boundaries
 
-Версии и лицензии относятся к выбираемой редакции. Для каждого пакета сохраняется источник, версия, лицензия, право коммерческого использования и поддержка SSO. Решения ниже заменяют более ранние варианты обсуждения. Они не означают, что миграция уже выполнена.
+Versions and license terms depend on the selected edition. Record the source, version, license, commercial use rights and SSO support for each package. These decisions supersede earlier proposals. They describe the target state and do not imply that migration has occurred.
 
-## Технологические решения
+## Technology choices
 
-| Область | Выбор и ограничение |
+| Area | Decision and constraints |
 |---|---|
-| Оператор | Go, Cobra, Bubble Tea и единый API. [Headlamp](https://headlamp.dev/) с расширением Selfhost, Glance как пользовательская страница, Backstage для разработчиков. GPUI не входит в этот этап. Devtron вывести после инвентаризации нужных функций |
-| Секреты | [Vault использует BUSL](https://github.com/hashicorp/vault/blob/main/LICENSE). Целевой OSS-провайдер — [OpenBao](https://openbao.org/), существующий внешний Vault доступен как интеграция |
-| Данные | [Redis 8 под AGPLv3](https://redis.io/legal/licenses/) вместо Valkey. [GitLab не поддерживает Redis Cluster](https://docs.gitlab.com/install/requirements/). Режим выбирается по потребителю. PostgreSQL, MongoDB, MySQL, RabbitMQ, ClickHouse и Supabase только по графу |
-| Хранение | [SeaweedFS S3](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API) вместо MinIO, OpenEBS для PVC. Внешний S3 возможен. Отдельные ACL на artifacts, LFS, uploads, packages, assets и backups |
-| Управление БД | CloudBeaver CE вместо Bytebase. [Reverse proxy authentication](https://dbeaver.com/docs/cloudbeaver/Reverse-proxy-header-authentication/) позволяет передать пользователя и команды. [Поддержка драйверов](https://dbeaver.com/docs/cloudbeaver/Server-Architecture/) зависит от редакции. SQL-роли обеспечиваются сервером БД |
-| Сеть | Kubernetes Services и CoreDNS для обнаружения. [Istio Ambient](https://istio.io/latest/docs/ambient/architecture/data-plane/) опционален вместо Consul. Calico и Traefik остаются. [Remnawave Node с Xray](https://docs.rw/learn-en/server-routing/) подключает VLESS. Внешний Pangolin и приватный Headscale решают отдельные задачи |
-| Телеметрия | Независимые ELK и Grafana/Prometheus/Loki. [Alloy вместо Promtail](https://grafana.com/docs/loki/latest/send-data/promtail/), Pyroscope для профилирования, Tempo по желанию. Loki и Elastic различаются полнотекстовым поиском. [OpenCost для Headlamp](https://headlamp.dev/blog/2024/08/08/opencost-plugin/) расширяется совместно с VPA и Goldilocks |
-| Разработка | GitLab CE и Runner вместо TeamCity. Plane CE вместо YouTrack. Hub выводится после переноса пользователей. Harbor, Coder, Backstage, Renovate, SonarQube Community Build, Dependency-Track, DefectDojo, Hoppscotch и Flipt подключаются по отдельности. [Flipt v2](https://github.com/flipt-io/flipt/blob/v2/LICENSE) имеет FCL, учитываем это в oss-only |
-| Коммуникация | Stoat и Stalwart, Listmonk только для рассылок. AFFiNE для документации. Сохранить Notesnook, Penpot, Excalidraw, Nextcloud для файлов и Syncthing. Не добавлять дополнительные офисные и коммуникационные системы |
-| Автоматизация | Удалить OpenClaw. [n8n](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) сохраняется с указанием лицензии, [queue mode](https://docs.n8n.io/hosting/scaling/queue-mode/) требует workers. Kestra остаётся. Модели размещаются вне основного кластера |
-| Дом | AdGuard Home, RSS в Glance, [Sure с Authentik](https://github.com/we-promise/sure/blob/main/docs/hosting/oidc.md), [SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness/blob/main/LICENSE) с ограничением коммерческого использования. Vaultwarden, VERT, MeTube и прочие существующие приложения сохраняются по выбору |
+| Operator tools | Go, Cobra, Bubble Tea and a shared API. Use [Headlamp](https://headlamp.dev/) with the Selfhost plugin, Glance for the user dashboard and Backstage for developers. GPUI is outside this phase. Inventory active Devtron features before retiring it |
+| Secrets | [Vault uses BUSL](https://github.com/hashicorp/vault/blob/main/LICENSE). Choose [OpenBao](https://openbao.org/) as the open-source provider and allow existing external Vault integrations |
+| Data | Replace Valkey with [Redis 8 under AGPLv3](https://redis.io/legal/licenses/). [GitLab does not support Redis Cluster](https://docs.gitlab.com/install/requirements/). Select a compatible mode per consumer. Install PostgreSQL, MongoDB, MySQL, RabbitMQ, ClickHouse and Supabase only when the dependency graph requires them |
+| Storage | Replace MinIO with [SeaweedFS S3](https://github.com/seaweedfs/seaweedfs/wiki/Amazon-S3-API), keep OpenEBS for PVCs and allow external S3. Separate ACLs for artifacts, LFS, uploads, packages, assets and backups |
+| Database management | Replace Bytebase with CloudBeaver CE. [Reverse proxy authentication](https://dbeaver.com/docs/cloudbeaver/Reverse-proxy-header-authentication/) conveys users and teams. [Driver support](https://dbeaver.com/docs/cloudbeaver/Server-Architecture/) varies by edition. Enforce SQL roles on the database server |
+| Networking | Kubernetes Services and CoreDNS provide discovery. Offer [Istio Ambient](https://istio.io/latest/docs/ambient/architecture/data-plane/) in place of Consul. Keep Calico and Traefik. [Remnawave Node with Xray](https://docs.rw/learn-en/server-routing/) connects to VLESS. Pangolin handles external access while Headscale connects private devices |
+| Telemetry | Run ELK and Grafana/Prometheus/Loki independently. [Replace Promtail with Alloy](https://grafana.com/docs/loki/latest/send-data/promtail/), use Pyroscope for profiles and offer Tempo for traces. Loki and Elastic differ in full-text search. Extend [OpenCost in Headlamp](https://headlamp.dev/blog/2024/08/08/opencost-plugin/) with VPA and Goldilocks recommendations |
+| Development | GitLab CE and Runner replace TeamCity. Plane CE replaces YouTrack. Retire Hub after migrating users. Select Harbor, Coder, Backstage, Renovate, SonarQube Community Build, Dependency-Track, DefectDojo, Hoppscotch and Flipt independently. Account for the [Flipt v2 FCL](https://github.com/flipt-io/flipt/blob/v2/LICENSE) when filtering for oss-only |
+| Communication | Keep Stoat, Stalwart, AFFiNE for documentation, Notesnook, Penpot, Excalidraw, Nextcloud for files and Syncthing. Offer Listmonk only for mailing lists. Exclude additional office and communication suites |
+| Automation | Remove OpenClaw. Retain [n8n with its license terms](https://github.com/n8n-io/n8n/blob/master/LICENSE.md) and provision workers for [queue mode](https://docs.n8n.io/hosting/scaling/queue-mode/). Keep Kestra. Host models outside the main cluster |
+| Home | AdGuard Home, RSS in Glance, [Sure with Authentik](https://github.com/we-promise/sure/blob/main/docs/hosting/oidc.md) and [SparkyFitness](https://github.com/CodeWithCJ/SparkyFitness/blob/main/LICENSE) subject to commercial use restrictions. Keep Vaultwarden, VERT, MeTube and other existing applications selectable |
 
-Из расширения исключены Forgejo, Flagsmith, CloudNativePG, Beszel, отдельный обязательный sing-box, Actual Budget, дополнительный домашний медиастек, ERP, HR, CRM и ITSM. Профиль business обозначает набор существующих инструментов организации. Новые корпоративные системы учёта в него не входят.
+Exclude Forgejo, Flagsmith, CloudNativePG, Beszel, a mandatory standalone sing-box client, Actual Budget, extra home media services, ERP, HR, CRM and ITSM. The business profile selects existing organizational tools without introducing corporate record systems.
 
-## Идентификация и AI
+## Identity and AI
 
-[LDAP source Authentik](https://docs.goauthentik.io/users-sources/sources/protocols/ldap/) синхронизирует пользователей и группы в Authentik. Изменение состава групп AD требует [делегированного права](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/delegation-control-wizard) и отдельного управляемого коннектора. Для локального профиля достаточно групп Authentik. Entra ID, FreeIPA и Samba AD остаются возможными дальнейшими источниками.
+The [Authentik LDAP source](https://docs.goauthentik.io/users-sources/sources/protocols/ldap/) synchronizes users and groups into Authentik. Changing AD group membership requires [delegated permissions](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/delegation-control-wizard) and a separately managed connector. Local deployments can rely on Authentik groups. Entra ID, FreeIPA and Samba AD remain possible future sources.
 
-| Цель | Вход и делегация |
+| Target | Sign-in and delegation |
 |---|---|
-| GitLab | [OIDC](https://docs.gitlab.com/administration/auth/oidc/), персональный OAuth. [MCP](https://docs.gitlab.com/user/model_context_protocol/mcp_server/) требует совместимой версии |
-| Plane | [OIDC](https://developers.plane.so/self-hosting/govern/oidc-sso) и [штатный GitLab](https://developers.plane.so/self-hosting/govern/integrations/gitlab) зависят от редакции. Для CE предусмотрены webhooks и [MCP с персональным токеном](https://developers.plane.so/dev-tools/mcp-server) |
-| AFFiNE | [OIDC](https://docs.affine.pro/self-host-affine/administer/oauth-2-0) и [BYOK рабочего пространства](https://docs.affine.pro/self-host-affine/administer/ai) не заменяют проверки ACL документа |
-| n8n | [Ограничения SSO](https://n8n.io/pricing/) и [публикация инструментов](https://docs.n8n.io/advanced-ai/accessing-n8n-mcp-server/). Учитывать полномочия сохранённых credentials workflow |
-| Stoat и Stalwart | Поддержку команд и устройств проверять на выбранной версии. [Stalwart OIDC](https://stalw.art/docs/auth/directories/oidc/) и отдельные почтовые протоколы описывать раздельно |
-| Шлюзы | [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) предоставляет API моделей. [ContextForge OAuth](https://ibm.github.io/mcp-context-forge/architecture/oauth-design/) — кандидат для делегации. Условие внедрения — изоляция при смене email и отзыв разрешений. [MCP запрещает небезопасную передачу токенов](https://modelcontextprotocol.io/specification/latest/basic/security_best_practices) |
+| GitLab | [OIDC](https://docs.gitlab.com/administration/auth/oidc/) and personal OAuth grants. [MCP](https://docs.gitlab.com/user/model_context_protocol/mcp_server/) requires a compatible release |
+| Plane | [OIDC](https://developers.plane.so/self-hosting/govern/oidc-sso) and [native GitLab integration](https://developers.plane.so/self-hosting/govern/integrations/gitlab) depend on edition. Use webhooks and [MCP with a personal token](https://developers.plane.so/dev-tools/mcp-server) for CE |
+| AFFiNE | [OIDC](https://docs.affine.pro/self-host-affine/administer/oauth-2-0) and [workspace BYOK](https://docs.affine.pro/self-host-affine/administer/ai) still require document-level ACL checks |
+| n8n | Account for [SSO restrictions](https://n8n.io/pricing/), [tool publication](https://docs.n8n.io/advanced-ai/accessing-n8n-mcp-server/) and the authority of stored workflow credentials |
+| Stoat and Stalwart | Check team and device support for the selected release. Document [Stalwart OIDC](https://stalw.art/docs/auth/directories/oidc/) separately from mail protocols |
+| Gateways | [LiteLLM](https://docs.litellm.ai/docs/simple_proxy) provides the model API. Evaluate [ContextForge OAuth](https://ibm.github.io/mcp-context-forge/architecture/oauth-design/) for delegation. Require isolation across email changes and grant revocation. Follow [MCP restrictions on token passthrough](https://modelcontextprotocol.io/specification/latest/basic/security_best_practices) |
 
-## Пакеты и обновления
+## Packages and updates
 
-Helm [допускает схему значений](https://helm.sh/docs/topics/charts/) и [фиксацию OCI digest](https://helm.sh/docs/topics/registries/). Не принимать недоверенные [шаблоны Helmfile с exec](https://helmfile.readthedocs.io/en/latest/templating/). Учесть [удаление при installed=false](https://helmfile.readthedocs.io/en/latest/configuration/) и отдельную судьбу [ресурсов hooks](https://helm.sh/docs/topics/charts_hooks/). Проверять содержимое пакета до публикации и повторно при смене lock.
+Helm supports [values schemas](https://helm.sh/docs/topics/charts/) and [OCI digest pinning](https://helm.sh/docs/topics/registries/). Reject untrusted [Helmfile templates that execute commands](https://helmfile.readthedocs.io/en/latest/templating/). Account for [uninstallation through installed=false](https://helmfile.readthedocs.io/en/latest/configuration/) and the separate lifecycle of [hook resources](https://helm.sh/docs/topics/charts_hooks/). Inspect packages before publishing and again when the lockfile changes.
 
-[Renovate](https://docs.renovatebot.com/modules/manager/helm-values/) обновляет декларации через MR. [Расписание GitLab CI](https://docs.gitlab.com/ci/pipelines/schedules/) запускает процесс в заданной временной зоне. Обновление графа версий не означает разрешение на deployment.
+[Renovate](https://docs.renovatebot.com/modules/manager/helm-values/) proposes declaration changes in merge requests. [GitLab CI schedules](https://docs.gitlab.com/ci/pipelines/schedules/) trigger the workflow in the configured time zone. Updating the dependency graph does not authorize deployment.

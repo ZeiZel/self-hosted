@@ -1,10 +1,10 @@
-# Реализация 002 · Формат selfhost.yaml и уровни интеграции
+# Tasks 002 · The selfhost.yaml format and integration levels
 
-Единица учёта в Beads — `self-hosted-1h1.2`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.2`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Ввести дескриптор версии, тип источника и таблицу возможностей уровня.
-- **T002 · US1 · FR-02.** Отделить ошибку формата от недоступного локального пути.
-- **T003 · US1.** Сохранить происхождение Basic при выпуске кандидата YAML.
-- **T004 · US1.** Вернуть структурированную диагностику с источником конфликта в CLI и JSON без частичного обновления.
+- **T001 · US1 · FR-01.** Define version and source descriptors and a capability table for each level.
+- **T002 · US1 · FR-02.** Distinguish format errors from unavailable local paths.
+- **T003 · US1.** Preserve the origin of a Basic chart in the generated candidate.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

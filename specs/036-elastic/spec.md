@@ -1,20 +1,20 @@
-# 036 · Автономный ELK и совместная работа с Grafana
+# 036 · Independent ELK deployment and hybrid logging
 
-Beads `self-hosted-1h1.36` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.36` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Организация выбирает Elastic без установки полного Grafana Stack.
+An organization uses Elastic without installing the full Grafana Stack.
 
-## Требования
+## Requirements
 
-- **FR-01.** Снять зависимость logging → monitoring. Выбирать Elasticsearch, Logstash, Kibana и Elastic Agent с явной миграцией Filebeat, retention и учётом лицензии сборки.
-- **FR-02.** Поддержать none, grafana, elastic, hybrid. В hybrid явно маршрутизировать security/audit в Elastic и прикладные логи в Loki, избегать дублирования. Сохранить полнотекстовые сценарии и раздельные права.
+- **FR-01.** Remove the logging dependency on monitoring. Offer Elasticsearch, Logstash, Kibana and Elastic Agent. Define the Filebeat transition, retention and edition licensing.
+- **FR-02.** Support none, grafana, elastic and hybrid modes. In hybrid mode route security and audit events to Elastic and application logs to Loki. Avoid duplication and preserve full-text search and separate access rights.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-ELK-only не требует Loki или Grafana. В hybrid каждое событие попадает только в заданные назначения. Отключение одного стека не останавливает другой.
+Elastic-only mode requires neither Loki nor Grafana. Hybrid events reach only their configured destinations. Disabling either stack leaves the other running.
 
-## Зависимости
+## Dependencies
 
 [010](../010-deploy-plan/spec.md).

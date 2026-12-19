@@ -1,20 +1,20 @@
-# 017 · Autoconfig, размещение и оптимизация
+# 017 · Automatic configuration, placement and optimization
 
-Beads `self-hosted-1h1.17` · P1 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.17` · P1 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Пользователь выбирает автоматическую настройку или закрепляет поля вручную.
+A user chooses automatic settings and pins selected fields manually.
 
-## Требования
+## Requirements
 
-- **FR-01.** Реализовать minimal, balanced, performance, high-availability, custom. Считать storage, число пользователей, affinity, spread, taints, совместимость CPU, N-1 и headroom. Не менять locked поля.
-- **FR-02.** Добавить plan --add/--remove/--upgrade, settings auto, optimize --dry-run. Режимы observe, recommend по умолчанию, auto с границами и cooldown. Рекомендации для stateful учитывать внутренние настройки и пики.
+- **FR-01.** Support minimal, balanced, performance, high-availability and custom strategies. Account for disks, users, affinity, spread, taints, CPU compatibility, N−1 capacity and headroom. Preserve locked fields.
+- **FR-02.** Add plan --add, --remove and --upgrade, settings auto and optimize --dry-run. Support observe, recommend as the default and bounded auto with cooldowns. Include internal tuning and peaks for stateful workloads.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-При нехватке RAM план объясняет, какой узел и ограничение мешают. Заблокированный лимит сохраняется. Без истории auto не уменьшает ресурсы.
+A failed placement identifies the node and limiting constraint. Pinned limits remain unchanged. Without historical measurements automatic tuning never reduces resources.
 
-## Зависимости
+## Dependencies
 
-[016](../016-resources/spec.md), [006](../006-profiles/spec.md).
+[006](../006-profiles/spec.md), [016](../016-resources/spec.md).

@@ -1,10 +1,10 @@
-# Реализация 013 · Генератор приложения из образа и публикация в Harbor
+# Tasks 013 · Generate applications from images and publish to Harbor
 
-Единица учёта в Beads — `self-hosted-1h1.13`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.13`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Сгенерировать portable-зависимость chart-base с фиксированной версией.
-- **T002 · US1 · FR-02.** Связать параметры мастера с workload, route, PVC и probes.
-- **T003 · US1.** Разделить выпуск артефакта и публикацию в индекс.
-- **T004 · US1.** Вернуть структурированную диагностику с источником конфликта в CLI и JSON без частичного обновления.
+- **T001 · US1 · FR-01.** Pin a portable chart-base dependency.
+- **T002 · US1 · FR-02.** Bind wizard inputs to workloads, routes, volumes and probes.
+- **T003 · US1.** Keep packaging separate from index publication.
+- **T004 · US1.** Report the source of each conflict in the CLI and JSON output without applying partial changes.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

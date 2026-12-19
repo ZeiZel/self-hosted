@@ -1,17 +1,17 @@
-# План 025 · Матрица прав, роли и фактический доступ
+# Implementation plan 025 · Roles, permission matrix and effective access
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/access` · `cli/internal/api` · `kubernetes/catalog`. Пути включают новые модули.
+**Affected paths** — `cli/internal/access` · `cli/internal/api` · `kubernetes/catalog`. Some modules may be new.
 
-**Предпосылки** — [021](../021-api/spec.md), [024](../024-directory/spec.md).
+**Prerequisites** — [021](../021-api/spec.md), [024](../024-directory/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Сформировать модель гранта с ограничением ресурса и действия.
-2. Сравнить вычисленные назначения с подтверждёнными правами провайдера.
-3. Показать все независимые источники доступа и просроченные назначения.
+1. Model each grant with a resource and action scope.
+2. Compare computed assignments with provider-confirmed rights.
+3. Display all independent grant paths and expired assignments.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Внедрять по отдельным зонам. Сохранить аварийный административный доступ с аудитом. При отказе провайдера запретить новые привилегии, вернуть последнюю согласованную политику без восстановления отозванных ключей.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

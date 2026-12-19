@@ -1,10 +1,10 @@
-# Реализация 052 · Перевод оставшегося реестра на общий формат
+# Tasks 052 · Migrate the remaining registry to the shared catalog format
 
-Единица учёта в Beads — `self-hosted-1h1.52`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.52`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Подготовить соответствие старых идентификаторов и новых пакетов.
-- **T002 · US1 · FR-02.** Сверить полный граф зависимостей со ссылками приложений и журналом миграции.
-- **T003 · US1.** Сохранить явные исключения и перечень не перенесённых экземпляров.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Map old identifiers to packages.
+- **T002 · US1 · FR-02.** Reconcile the dependency graph with application references and the migration log.
+- **T003 · US1.** Retain explicit exceptions and a list of instances still awaiting migration.
+- **T004 · US1.** Include affected instances and retained data in the diff. Record why execution stopped and where it can resume.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

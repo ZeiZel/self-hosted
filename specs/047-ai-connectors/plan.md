@@ -1,17 +1,17 @@
-# План 047 · Подключение GitLab, Plane, AFFiNE и n8n к MCP и AI
+# Implementation plan 047 · Connect GitLab, Plane, AFFiNE and n8n to MCP and AI
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/integrations` · `kubernetes/catalog` · `plugins/headlamp`. Пути включают новые модули.
+**Affected paths** — `cli/internal/integrations` · `kubernetes/catalog` · `plugins/headlamp`. Some modules may be new.
 
-**Предпосылки** — [040](../040-plane/spec.md), [044](../044-automation/spec.md), [045](../045-models/spec.md), [046](../046-mcp/spec.md).
+**Prerequisites** — [040](../040-plane/spec.md), [044](../044-automation/spec.md), [045](../045-models/spec.md), [046](../046-mcp/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Составить матрицу версий, протоколов и редакций четырёх сервисов.
-2. Применять персональный разрешённый набор инструментов на каждом шаге.
-3. Показать пропущенный шаг и причину без раскрытия защищённого контекста.
+1. Map versions, protocols and editions for all four services.
+2. Filter tools by the current user's permissions at each step.
+3. Explain skipped steps without disclosing protected content.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Roll out one access boundary at a time. Keep an audited emergency access path. If an identity provider fails, deny new grants and restore the last approved policy without reactivating revoked credentials.

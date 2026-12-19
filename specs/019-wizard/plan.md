@@ -1,17 +1,17 @@
-# План 019 · Пошаговая установка и формы сервиса в TUI
+# Implementation plan 019 · Installation wizard and schema-driven TUI forms
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/tui` · `cli/internal/ui` · `cli/internal/commands`. Пути включают новые модули.
+**Affected paths** — `cli/internal/tui` · `cli/internal/ui` · `cli/internal/commands`. Some modules may be new.
 
-**Предпосылки** — [012](../012-import/spec.md), [017](../017-autoconfig/spec.md).
+**Prerequisites** — [012](../012-import/spec.md), [017](../017-autoconfig/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разделить переходы мастера и состояние незаписанного черновика.
-2. Привязать общие виджеты к типизированным полям и live-бюджету.
-3. При возврате на шаг сбрасывать устаревшие подтверждения.
+1. Keep wizard navigation separate from the unsaved draft.
+2. Connect shared widgets to typed fields and live resource estimates.
+3. Invalidate obsolete approvals when an earlier choice changes.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Parse and validate the candidate before writing. Commit changes atomically. On conflict, leave the current catalog, lockfile and user settings intact.

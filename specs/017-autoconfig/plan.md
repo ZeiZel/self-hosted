@@ -1,17 +1,17 @@
-# План 017 · Autoconfig, размещение и оптимизация
+# Implementation plan 017 · Automatic configuration, placement and optimization
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/planner` · `cli/internal/balance` · `cli/internal/settings`. Пути включают новые модули.
+**Affected paths** — `cli/internal/planner` · `cli/internal/balance` · `cli/internal/settings`. Some modules may be new.
 
-**Предпосылки** — [016](../016-resources/spec.md), [006](../006-profiles/spec.md).
+**Prerequisites** — [006](../006-profiles/spec.md), [016](../016-resources/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Реализовать детерминированную оценку допустимого размещения.
-2. Добавить сценарии отказа узла и блокировки полей.
-3. Показывать обоснование рекомендации и ожидаемую разницу.
+1. Rank feasible placements deterministically.
+2. Model node failure and explicit field locks.
+3. Explain each recommendation and quantify its expected impact.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.

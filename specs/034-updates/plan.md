@@ -1,17 +1,17 @@
-# План 034 · Renovate, окна обновлений и откат
+# Implementation plan 034 · Renovate, maintenance windows and rollback
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `cli/internal/commands` · `kubernetes/catalog` · `.gitlab-ci.yml` · `ansible/roles`. Пути включают новые модули.
+**Affected paths** — `cli/internal/commands` · `kubernetes/catalog` · `.gitlab-ci.yml` · `ansible/roles`. Some modules may be new.
 
-**Предпосылки** — [011](../011-sources/spec.md), [014](../014-lifecycle/spec.md), [033](../033-backup/spec.md), [039](../039-runners/spec.md).
+**Prerequisites** — [011](../011-sources/spec.md), [014](../014-lifecycle/spec.md), [033](../033-backup/spec.md), [039](../039-runners/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Разделить обнаружение версий, MR, автоматическое слияние и окно применения.
-2. Сформировать политику на класс сервиса с переопределением экземпляра.
-3. Показывать причину отсрочки, ссылку на backup и результат health.
+1. Separate detection, MR creation, automatic merge and deployment scheduling.
+2. Set service-class policies with per-instance overrides.
+3. Show deferral reasons, backup references and health results.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Bind the plan to an environment and Git revision. Record the last completed step so a retry cannot repeat irreversible work. Restore the previous lockfile only when the data format remains compatible.

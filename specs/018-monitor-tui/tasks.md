@@ -1,10 +1,10 @@
-# Реализация 018 · Ремонт мониторинга Bubble Tea и сценарии навигации
+# Tasks 018 · Bubble Tea monitoring and navigation
 
-Единица учёта в Beads — `self-hosted-1h1.18`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.18`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Объединить отображение и навигацию в список строк с UID.
-- **T002 · US1 · FR-02.** Привязать ответы логов и событий к generation текущей выборки.
-- **T003 · US1.** Сохранить фокус при resize и выводить явное состояние исчезновения pod.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Unify the displayed and selectable rows around stable UIDs.
+- **T002 · US1 · FR-02.** Associate log and event responses with the active selection generation.
+- **T003 · US1.** Preserve focus on resize and show when the selected pod disappears.
+- **T004 · US1.** Document feature availability and edition limits in the profile settings and deployment guide.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

@@ -1,10 +1,10 @@
-# Реализация 032 · Remnawave Node и маршрутизация VLESS
+# Tasks 032 · Remnawave Node and VLESS routing
 
-Единица учёта в Beads — `self-hosted-1h1.32`. [Спецификация](spec.md) · [План](plan.md)
+Track this work in Beads under `self-hosted-1h1.32`. [Specification](spec.md) · [Plan](plan.md)
 
-- **T001 · US1 · FR-01.** Разделить управление профилями и обработку трафика нодой Xray.
-- **T002 · US1 · FR-02.** Добавить политики доменов, DNS и исключений внутренних маршрутов.
-- **T003 · US1.** Показать режим при отказе и последнее наблюдение внешнего IP.
-- **T004 · US1.** Отразить доступность функции и ограничения в настройках профиля и описании развёртывания.
+- **T001 · US1 · FR-01.** Separate profile management from Xray traffic handling.
+- **T002 · US1 · FR-02.** Add domain, DNS and internal routing exclusions.
+- **T003 · US1.** Show failure behavior and the most recent exit IP observation.
+- **T004 · US1.** Include affected instances and retained data in the diff. Record why execution stopped and where it can resume.
 
-Критерии готовности определены в spec.md. Статус и блокировки меняются через bd.
+See [the acceptance criteria](spec.md#acceptance-criteria-and-edge-cases) before closing the issue. Use `bd` to update status and blockers.

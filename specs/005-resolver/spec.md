@@ -1,20 +1,20 @@
-# 005 · Граф зависимостей и БД по запросу
+# 005 · Dependency resolution and on-demand databases
 
-Beads `self-hosted-1h1.5` · P0 · [Общий контекст](../000-selfhost/spec.md) · [План](plan.md) · [Шаги](tasks.md)
+Beads `self-hosted-1h1.5` · P0 · [Overview](../000-selfhost/spec.md) · [Plan](plan.md) · [Tasks](tasks.md)
 
-## Сценарий US1
+## User story US1
 
-Оператор устанавливает только зависимости выбранных приложений.
+An operator installs only the dependencies of selected applications.
 
-## Требования
+## Requirements
 
-- **FR-01.** Отделить Chart.yaml dependencies от needs и возможностей postgresql, redis, s3, smtp, oidc, secrets, metrics, tracing, vpn, mcp и openai-compatible. Разрешать optional и enabledWhen без исполнения кода.
-- **FR-02.** Строить детерминированный DAG с проверкой namespace, версий, режимов auto/shared/dedicated/external и явным отключением bundled БД. Генерировать отдельные базы, роли и grants. Показывать цепочку циклов и конфликтов.
+- **FR-01.** Distinguish Chart.yaml dependencies, release needs and capabilities such as postgresql, redis, s3, smtp, oidc, secrets, metrics, tracing, vpn, mcp and openai-compatible. Evaluate optional dependencies and enabledWhen without executing code.
+- **FR-02.** Build a deterministic DAG. Validate namespaces, versions and auto, shared, dedicated or external modes. Disable bundled databases explicitly. Report full cycle and conflict paths. Provision separate databases, roles and grants.
 
-## Приёмка и граничные условия
+## Acceptance criteria and edge cases
 
-Для Nextcloud без других потребителей не планируются MongoDB, RabbitMQ и ClickHouse. Внешняя БД не расходует RAM кластера. Последний удалённый потребитель оставляет БД в списке unused.
+Selecting Nextcloud alone does not pull in MongoDB, RabbitMQ or ClickHouse. External databases consume no local RAM budget. Removing the last consumer marks the database unused and preserves it.
 
-## Зависимости
+## Dependencies
 
 [002](../002-manifest/spec.md), [003](../003-instances/spec.md).

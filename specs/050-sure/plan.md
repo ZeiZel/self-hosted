@@ -1,17 +1,17 @@
-# План 050 · Sure для личного бюджета
+# Implementation plan 050 · Sure for personal budgeting
 
-[Требования](spec.md) · [Принципы](../../.specify/memory/constitution.md) · [Общие контракты](../000-selfhost/data-model.md)
+[Requirements](spec.md) · [Constitution](../../.specify/memory/constitution.md) · [Shared data model](../000-selfhost/data-model.md)
 
-**Область изменений** — `kubernetes/catalog/sure` · `kubernetes/charts/sure` · `kubernetes/apps`. Пути включают новые модули.
+**Affected paths** — `kubernetes/catalog/sure` · `kubernetes/charts/sure` · `kubernetes/apps`. Some modules may be new.
 
-**Предпосылки** — [049](../049-home/spec.md).
+**Prerequisites** — [049](../049-home/spec.md).
 
-## Последовательность
+## Implementation sequence
 
-1. Настроить регистрацию домохозяйства и разрешённые OIDC-группы.
-2. Разделить фоновые задания, данные и ключи банковских соединений.
-3. Исключить финансовые поля из телеметрии и уведомлений.
+1. Configure household enrollment and eligible OIDC groups.
+2. Isolate background jobs, data and banking credentials.
+3. Exclude financial fields from telemetry and notifications.
 
-## Совместимость и выпуск
+## Compatibility and rollout
 
-Включать модуль по выбору профиля. При несовместимой редакции показать отсутствующую возможность до изменения инфраструктуры. Откат конфигурации не должен автоматически удалять данные.
+Enable the feature through the selected profile. Report unsupported capabilities before changing infrastructure. Preserve data when reverting configuration.
