@@ -118,7 +118,7 @@ def main():
         os.close(fd)
         try:
             command([sys.executable, str(Path(__file__).with_name("catalog_adapter.py")),
-                     "--root", str(root), "--output", scratch], root, env)
+                     "--root", str(root), "--plan", str(plan_path), "--output", scratch], root, env)
             if Path(scratch).read_bytes() != current.read_bytes():
                 raise ValueError("Catalog adapter output differs from committed sources")
         finally:
