@@ -80,6 +80,33 @@ func nativeSettings(root, id string) (*Package, error) {
 		}
 	}
 
+	// Plane declares these workloads in its release values rather than the
+	// empty terra-app defaults. The beat scheduler must remain a singleton.
+	if ok && id == "plane" && entry.Repo == "charts" && entry.Chart == "terra-app" && entry.Version == "0.1.0" {
+		fields := map[string]any{}
+		p := &Package{Schema: Schema{"type": "object", "properties": fields}, Bindings: map[string]string{}, Native: true}
+		for _, component := range []string{"api", "worker", "beat", "web", "admin", "space", "live"} {
+			base := "/chart-base/selfhostOverrides/" + component
+			if component != "beat" {
+				field := component + "Replicas"
+				fields[field] = map[string]any{"type": "integer", "minimum": float64(1), "maximum": float64(10000)}
+				p.Bindings[field] = base + "/replicas"
+			}
+			for _, metric := range []string{"cpu", "memory"} {
+				pattern := "^[1-9][0-9]*(m)?$"
+				if metric == "memory" {
+					pattern = "^[1-9][0-9]*(Ki|Mi|Gi|Ti)$"
+				}
+				for _, suffix := range []string{"Request", "Limit"} {
+					field := component + "-" + metric + suffix
+					fields[field] = map[string]any{"type": "string", "pattern": pattern, "x-selfhost": map[string]any{"widget": metric}}
+					p.Bindings[field] = base + "/containers/" + component + "/resources/" + strings.ToLower(suffix) + "s/" + metric
+				}
+			}
+		}
+		return p, nil
+	}
+
 	if !ok || entry.Repo != "charts" || filepath.Base(entry.Chart) != entry.Chart || strings.HasPrefix(entry.Chart, ".") {
 		return nil, fmt.Errorf("%s has no local settings descriptor", id)
 	}
