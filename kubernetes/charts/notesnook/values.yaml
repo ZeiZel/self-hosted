@@ -1,9 +1,14 @@
 chart-base:
   podSecurityContext: {runAsNonRoot: true, runAsUser: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
-  serviceAccount: {create: true, automount: true}
+  serviceAccount: {create: true, automount: false}
+  serviceAccounts:
+    - {name: identity, automount: true}
+    - {name: sync, automount: true}
+    - {name: sse, automount: true}
   rbac: {create: true, rules: []}
   workloads:
     - name: identity
+      serviceAccountName: notesnook-identity
       kind: Deployment
       replicas: 1
       strategy: {type: Recreate}
@@ -42,6 +47,7 @@ chart-base:
         - {name: keys, persistentVolumeClaim: {claimName: notesnook-identity-keys}}
         - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
     - name: sync
+      serviceAccountName: notesnook-sync
       kind: Deployment
       replicas: 1
       podAnnotations:
@@ -84,6 +90,7 @@ chart-base:
           livenessProbe: {httpGet: {path: /health, port: http}}
       volumes: [{name: tmp, emptyDir: {sizeLimit: 256Mi}}]
     - name: sse
+      serviceAccountName: notesnook-sse
       kind: Deployment
       replicas: 1
       podAnnotations:
