@@ -53,6 +53,18 @@ vaultMigration:
   role: ""
   path: ""
   smtpEnabled: false
+s3Migration:
+  enabled: false
+  role: ""
+  path: ""
+  workload: main
+  container: ""
+  accessKeyEnv: AWS_ACCESS_KEY_ID
+  secretKeyEnv: AWS_SECRET_ACCESS_KEY
+  command: []
+  namespace: storage
+  release: seaweedfs
+  port: 8333
 logging:
   mode: elastic
   filebeatNonRoot: false

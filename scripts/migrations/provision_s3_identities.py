@@ -17,11 +17,14 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--credentials", required=True)
     p.add_argument("--vault-target", required=True)
+    p.add_argument("--consumer-vault-prefix", default="")
     args = p.parse_args()
     if not os.environ.get("BAO_ADDR", "").startswith("https://") or not os.environ.get("BAO_TOKEN"):
         raise ValueError("An authenticated HTTPS OpenBao endpoint is required")
     if not PATH.fullmatch(args.vault_target) or ".." in args.vault_target:
         raise ValueError("Invalid OpenBao target path")
+    if args.consumer_vault_prefix and (not PATH.fullmatch(args.consumer_vault_prefix) or ".." in args.consumer_vault_prefix):
+        raise ValueError("Invalid consumer OpenBao prefix")
     fd = os.open(args.credentials, os.O_RDONLY | os.O_NOFOLLOW)
     info = os.fstat(fd)
     if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
@@ -49,6 +52,18 @@ def main():
         access_keys.add(key)
         identities.append({"name": name, "credentials": [{"accessKey": key, "secretKey": secret}],
                            "actions": [action + ":" + bucket for action in ("Read", "Write", "List", "Tagging")]})
+    if args.consumer_vault_prefix:
+        for item in consumers:
+            target = args.consumer_vault_prefix.rstrip("/") + "/" + item["name"]
+            if target == args.vault_target:
+                raise ValueError("Provider and consumer secret paths must be distinct")
+        for item in consumers:
+            target = args.consumer_vault_prefix.rstrip("/") + "/" + item["name"]
+            secret_data = json.dumps({"access_key": item["accessKey"], "secret_key": item["secretKey"]})
+            result = subprocess.run(["bao", "kv", "put", "-cas=0", target, "-"], input=secret_data,
+                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            if result.returncode:
+                raise RuntimeError("OpenBao refused a consumer path; earlier consumer paths may already exist and require operator reconciliation")
     data = json.dumps({"config": json.dumps({"identities": identities}, separators=(",", ":"))})
     result = subprocess.run(["bao", "kv", "put", "-cas=0", args.vault_target, "-"], input=data,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)

@@ -5,6 +5,12 @@
 # Override credentials per-environment in releases/affine.yaml.gotmpl.
 chart-base:
   legacySecretsAllowed: true
+  s3Migration:
+    enabled: false
+    workload: main
+    container: affine
+    accessKeyEnv: AFFINE_S3_ACCESS_KEY
+    secretKeyEnv: AFFINE_S3_SECRET_KEY
   # affine keeps a writable root filesystem (original readOnlyRootFilesystem: false).
   securityContext:
     readOnlyRootFilesystem: false

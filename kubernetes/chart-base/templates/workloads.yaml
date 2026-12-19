@@ -1,3 +1,9 @@
+{{- if .Values.s3Migration.enabled }}
+{{- $foundWorkload := false }}
+{{- range .Values.workloads }}{{- if eq (.name | default "main") ($.Values.s3Migration.workload | default "main") }}{{- $foundWorkload = true }}{{- end }}{{- end }}
+{{- if not $foundWorkload }}{{ fail "S3 migration workload does not exist" }}{{ end }}
+{{- if not .Values.serviceAccount.create }}{{ fail "S3 migration requires an application-specific service account" }}{{ end }}
+{{- end }}
 {{- range $w := .Values.workloads }}
 {{- $top := $ }}
 {{- $w = deepCopy $w }}
@@ -16,6 +22,28 @@
 {{- $kind := $w.kind | default "Deployment" }}
 {{- $annotations := mergeOverwrite (deepCopy ($w.podAnnotations | default dict)) ($top.Values.workloadPodAnnotations | default dict) }}
 {{- $migration := $top.Values.vaultMigration | default dict }}
+{{- $s3 := $top.Values.s3Migration | default dict }}
+{{- if and $s3.enabled (eq ($w.name | default "main") ($s3.workload | default "main")) }}
+{{- if $migration.enabled }}{{ fail "S3 migration and Vault migration cannot share a pod identity" }}{{ end }}
+{{- if $w.serviceAccountName }}{{ fail "S3 migration requires the chart's application-specific service account" }}{{ end }}
+{{- $role := required "S3 migration Vault role is required" $s3.role }}
+{{- $path := required "S3 migration Vault path is required" $s3.path }}
+{{- if or (not (regexMatch "^[a-zA-Z0-9_/-]+$" $path)) (contains ".." $path) }}{{ fail "Invalid S3 migration Vault path" }}{{ end }}
+{{- $container := required "S3 migration container is required" $s3.container }}
+{{- $found := false }}
+{{- range $w.containers }}{{- if eq .name $container }}{{- $found = true }}{{- end }}{{- end }}
+{{- if not $found }}{{ fail "S3 migration container does not exist in the selected workload" }}{{ end }}
+{{- if not $s3.command }}{{ fail "S3 migration requires the application's explicit entrypoint command" }}{{ end }}
+{{- range $key := list $s3.accessKeyEnv $s3.secretKeyEnv }}{{- if not (regexMatch "^[A-Za-z_][A-Za-z0-9_]*$" $key) }}{{ fail "Invalid S3 credential environment variable name" }}{{ end }}{{- end }}
+{{- if eq $s3.accessKeyEnv $s3.secretKeyEnv }}{{ fail "S3 credential environment variable names must differ" }}{{ end }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject" "true" }}
+{{- $_ := set $annotations "vault.hashicorp.com/role" $role }}
+{{- range $key := list "access_key" "secret_key" }}
+{{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-secret-s3_%s" $key) $path }}
+{{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-template-s3_%s" $key) (printf "{{ with secret %q }}{{ .Data.data.%s }}{{ end }}" $path $key) }}
+{{- $_ := set $annotations (printf "vault.hashicorp.com/error-on-missing-key-s3_%s" $key) "true" }}
+{{- end }}
+{{- end }}
 {{- if $migration.enabled }}
 {{- if not (has $top.Release.Name (list "ghost" "vaultwarden")) }}{{ fail "Vault migration is not supported for this release" }}{{ end }}
 {{- $role := required "Vault migration role is required" $migration.role }}
