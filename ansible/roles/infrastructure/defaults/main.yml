@@ -201,3 +201,7 @@ security_gate_issuer: ""
 
 openbao_snapshot_enabled: false
 openbao_snapshot_path: ""
+
+s3_provider_vault_path: ""
+s3_provider_vault_role: ""
+s3_provider_service_account: ""
