@@ -1,0 +1,10 @@
+{{- $applications := .Values | getOrNil "terraApplications" | default dict -}}
+{{- $app := index $applications .Release.Name | default dict -}}
+{{- $entry := index .Values.apps .Release.Name | default dict -}}
+{{- if $entry.installed -}}
+{{- $base := required (printf "terraApplications.%s must contain chart-base values" .Release.Name) $app.chartBase }}
+chart-base:
+{{ toYaml $base | indent 2 }}
+{{- else }}
+chart-base: {}
+{{- end }}

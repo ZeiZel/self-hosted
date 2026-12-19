@@ -1,0 +1,39 @@
+{{- $base := index .Values "chart-base" -}}
+{{- if not $base.workloads -}}{{ fail "chart-base.workloads must be explicitly configured" }}{{- end -}}
+{{- if not $base.networkPolicy.enabled -}}{{ fail "network policy is required" }}{{- end -}}
+{{- if not $base.serviceMonitor.enabled -}}{{ fail "service monitor is required" }}{{- end -}}
+{{- if $base.extraManifests -}}{{ fail "raw manifests are forbidden" }}{{- end -}}
+{{- if or (not $base.serviceAccount.create) $base.serviceAccount.automount -}}{{ fail "a dedicated service account without token automount is required" }}{{- end -}}
+{{- if or (not $base.podSecurityContext.runAsNonRoot) (le (int $base.podSecurityContext.runAsUser) 0) -}}{{ fail "non-root pod identity is required" }}{{- end -}}
+{{- if or (not $base.securityContext.readOnlyRootFilesystem) $base.securityContext.allowPrivilegeEscalation (not (has "ALL" $base.securityContext.capabilities.drop)) -}}{{ fail "restricted container security is required" }}{{- end -}}
+{{- $rbac := $base.rbac | default dict -}}
+{{- if or $rbac.rules $rbac.clusterRules $rbac.extra -}}{{ fail "extra RBAC grants are forbidden" }}{{- end -}}
+{{- if $base.secrets -}}{{ fail "inline Kubernetes secrets are forbidden; configure Vault injection" }}{{- end -}}
+{{- range $workload := $base.workloads -}}
+{{- if or $workload.podSecurityContext $workload.serviceAccountName -}}{{ fail "pod identity and security overrides are forbidden" }}{{- end -}}
+{{- if not $workload.containers -}}{{ fail "each workload requires containers" }}{{- end -}}
+{{- if ne (toString (index ($workload.podAnnotations | default dict) "vault.hashicorp.com/agent-inject")) "true" -}}{{ fail "Vault injection must be enabled for each workload" }}{{- end -}}
+{{- range $volume := $workload.volumes -}}
+{{- if $volume.secret -}}{{ fail "Kubernetes Secret volumes are forbidden" }}{{- end -}}
+{{- range $source := (index ($volume.projected | default dict) "sources") -}}
+{{- if $source.secret -}}{{ fail "Kubernetes Secret volumes are forbidden" }}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- range $container := concat $workload.containers ($workload.initContainers | default list) -}}
+{{- if or (not $container.image) (not (regexMatch "(@sha256:[a-f0-9]{64}|:[^/:@]+)$" $container.image)) (hasSuffix ":latest" (lower $container.image)) -}}{{ fail "a pinned container image is required" }}{{- end -}}
+{{- if or (not $container.resources.requests.cpu) (not $container.resources.requests.memory) (not $container.resources.limits.cpu) (not $container.resources.limits.memory) -}}{{ fail "container requests and limits are required" }}{{- end -}}
+{{- if $container.securityContext -}}{{ fail "container security overrides are forbidden" }}{{- end -}}
+{{- range $source := $container.envFrom -}}
+{{- if $source.secretRef -}}{{ fail "Kubernetes Secret environment sources are forbidden" }}{{- end -}}
+{{- end -}}
+{{- range $env := $container.env -}}
+{{- if and $env.valueFrom $env.valueFrom.secretKeyRef -}}{{ fail "Kubernetes Secret environment sources are forbidden" }}{{- end -}}
+{{- if and (regexMatch "(?i)(password|secret|token|api_?key)" $env.name) (hasKey $env "value") -}}{{ fail "literal secret environment values are forbidden" }}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- if not (has ($workload.kind | default "Deployment") (list "Job" "CronJob")) -}}
+{{- range $container := $workload.containers -}}
+{{- if or (not $container.livenessProbe) (not $container.readinessProbe) (not $container.startupProbe) -}}{{ fail "container startup, liveness and readiness probes are required" }}{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

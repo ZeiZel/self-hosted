@@ -1,0 +1,8 @@
+apps:
+  backstage:
+    repo: charts
+    chart: backstage
+    namespace: code
+    version: 1.0.0
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres]

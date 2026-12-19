@@ -1,0 +1,51 @@
+chart-base:
+  serviceAccount: {create: true, automount: true}
+  rbac: {create: true, rules: []}
+  configMaps:
+    - name: config
+      data:
+        app-config.yaml: |
+          app:
+            title: Selfhost
+            baseUrl: ${BACKSTAGE_BASE_URL}
+          organization:
+            name: Selfhost
+          backend:
+            baseUrl: ${BACKSTAGE_BASE_URL}
+            listen: {port: 7007, host: 0.0.0.0}
+            database:
+              client: pg
+              connection:
+                host: postgresql.db.svc.cluster.local
+                port: 5432
+                user: backstage
+                password: ${BACKSTAGE_POSTGRES_PASSWORD}
+          auth:
+            environment: production
+            providers:
+              oidc:
+                production:
+                  metadataUrl: ${BACKSTAGE_OIDC_METADATA_URL}
+                  clientId: ${BACKSTAGE_OIDC_CLIENT_ID}
+                  clientSecret: ${BACKSTAGE_OIDC_CLIENT_SECRET}
+          integrations:
+            gitlab:
+              - host: ${BACKSTAGE_GITLAB_HOST}
+                apiBaseUrl: ${BACKSTAGE_GITLAB_API_URL}
+          catalog:
+            locations:
+              - type: url
+                target: ${BACKSTAGE_PUBLIC_CATALOG_URL}
+                rules:
+                  - allow: [Component, API, Resource, System, Domain]
+  services:
+    - ports: [{name: http, port: 7007, targetPort: http}]
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}}]
+        ports: [{protocol: TCP, port: 443}]
