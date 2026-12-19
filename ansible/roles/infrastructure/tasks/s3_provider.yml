@@ -6,6 +6,22 @@
       - s3_provider_mode == 'external' or (s3_provider_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$') and s3_provider_values_file | length > 0 and s3_provider_vault_path | length > 0 and s3_provider_vault_role | length > 0 and s3_provider_service_account | length > 0)
     fail_msg: "Choose external or provide a pinned SeaweedFS chart and reviewed values file."
 
+- name: Require scoped SeaweedFS identities and hardened workloads
+  ansible.builtin.command:
+    argv: [python3, "{{ role_path }}/files/seaweed_preflight.py"]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_S3_HELMFILE: "{{ kubernetes_path }}/providers/seaweedfs-helmfile.yaml.gotmpl"
+    SELFHOST_S3_CHART_VERSION: "{{ s3_provider_chart_version }}"
+    SELFHOST_S3_VALUES_FILE: "{{ s3_provider_values_file }}"
+    SELFHOST_S3_VAULT_PATH: "{{ s3_provider_vault_path }}"
+    SELFHOST_S3_VAULT_ROLE: "{{ s3_provider_vault_role }}"
+    SELFHOST_S3_SERVICE_ACCOUNT: "{{ s3_provider_service_account }}"
+  when: s3_provider_mode != 'external'
+  check_mode: false
+  changed_when: false
+  no_log: true
+
 - name: Deploy optional SeaweedFS provider
   ansible.builtin.command:
     argv:
