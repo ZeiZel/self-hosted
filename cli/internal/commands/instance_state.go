@@ -3,9 +3,11 @@ package commands
 import (
 	"fmt"
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/chartimport"
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/spf13/cobra"
 	"os"
+	"path/filepath"
 )
 
 func desired(g *Global) (*instances.State, bool, error) {
@@ -184,6 +186,15 @@ func instancesCmd(g *Global) *cobra.Command {
 				found = true
 				if version == "" {
 					version = pkg.Version
+				}
+				if pkg.Source.Type == "local" {
+					_, versioned, err := chartimport.ResolveVersion(filepath.Join(p.Root, "kubernetes", "catalog", pkg.ID), version)
+					if err != nil {
+						return err
+					}
+					if !versioned && version != pkg.Version {
+						return fmt.Errorf("package %s version %s is unavailable", pkg.ID, version)
+					}
 				}
 				break
 			}

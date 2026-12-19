@@ -234,8 +234,12 @@ func Register(repository, source string, report Report, reviewed bool) (string, 
 		if err != nil {
 			return err
 		}
-		if rel == "selfhost.yaml" || rel == ".selfhost-review.json" {
-			return fmt.Errorf("chart already contains a descriptor")
+		if rel == "selfhost.yaml" {
+			// Imported charts receive a separate locally generated descriptor.
+			return nil
+		}
+		if rel == ".selfhost-review.json" {
+			return fmt.Errorf("chart already contains a review record")
 		}
 		target := filepath.Join(tmp, rel)
 		if d.IsDir() {

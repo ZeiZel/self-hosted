@@ -70,7 +70,7 @@ func reposCmd(g *Global) *cobra.Command {
 		return fmt.Errorf("unknown source %q", args[0])
 	}}
 	var approve bool
-	var reference, artifact, fetchImage, subdir string
+	var reference, artifact, fetchImage, subdir, trustKey string
 	update := &cobra.Command{Use: "update <id>", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		p, e := repoRoot()
 		if e != nil {
@@ -85,6 +85,8 @@ func reposCmd(g *Global) *cobra.Command {
 				var idx sources.Index
 				if s.Type == "local" {
 					idx, e = sources.UpdateLocal(p.Root, s, approve)
+				} else if trustKey != "" {
+					idx, e = sources.FetchSignedIndex(cmd.Context(), p.Root, s, reference, fetchImage, trustKey, approve)
 				} else {
 					idx, e = sources.Fetch(cmd.Context(), p.Root, s, reference, artifact, fetchImage, subdir, approve)
 				}
@@ -100,6 +102,7 @@ func reposCmd(g *Global) *cobra.Command {
 	update.Flags().StringVar(&reference, "ref", "", "Pinned Git commit, chart version, or OCI digest")
 	update.Flags().StringVar(&artifact, "artifact", "", "Chart name for Helm repositories")
 	update.Flags().StringVar(&fetchImage, "fetch-image", "", "Preloaded digest-pinned isolated fetch image")
+	update.Flags().StringVar(&trustKey, "trust-key", "", "Trusted cosign public key for a signed OCI index digest")
 	update.Flags().BoolVar(&approve, "approve-change", false, "Approve changed source contents")
 	root.AddCommand(list, add, validate, update)
 	return root

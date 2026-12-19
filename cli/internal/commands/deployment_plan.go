@@ -26,10 +26,13 @@ type planFile struct {
 	Checksum string `json:"checksum"`
 }
 type planRelease struct {
-	Name      string     `json:"name"`
-	Namespace string     `json:"namespace"`
-	Needs     []string   `json:"needs"`
-	Values    []planFile `json:"valueFiles"`
+	Name        string     `json:"name"`
+	Namespace   string     `json:"namespace"`
+	Needs       []string   `json:"needs"`
+	Values      []planFile `json:"valueFiles"`
+	Chart       string     `json:"chart,omitempty"`
+	ChartDigest string     `json:"chartDigest,omitempty"`
+	ChartOrigin *planFile  `json:"chartOrigin,omitempty"`
 }
 type deploymentInput struct {
 	Options     *instances.ClusterOptions `json:"options,omitempty"`
@@ -139,6 +142,8 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				return fmt.Errorf("review the license and version of %s in the installation wizard before exporting", release.ID)
 			}
 			descriptor := filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")
+			var selectedChart, selectedDigest string
+			var chartOrigin *planFile
 			if data, err := os.ReadFile(descriptor); err == nil {
 				var manifest struct {
 					Spec struct {
@@ -162,7 +167,36 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 					if manifest.Spec.Source.Type != "local" {
 						return fmt.Errorf("%s: source type %q cannot be deployed; import a reviewed local chart first", release.ID, manifest.Spec.Source.Type)
 					}
-					if i.Version != manifest.Metadata.Version {
+					versionPath, versioned, err := chartimport.ResolveVersion(filepath.Dir(descriptor), i.Version)
+					if err != nil {
+						return fmt.Errorf("%s: %w", release.ID, err)
+					}
+					if versioned {
+						selectedChart, err = filepath.Rel(root, versionPath)
+						if err != nil {
+							return err
+						}
+						selectedChart = filepath.ToSlash(selectedChart)
+						selectedDigest = filepath.Base(versionPath)
+						originPath := filepath.Join(filepath.Dir(descriptor), "origins", selectedDigest+".json")
+						if info, statErr := os.Lstat(originPath); statErr == nil && !info.Mode().IsRegular() {
+							return fmt.Errorf("%s: invalid source origin", release.ID)
+						} else if statErr != nil && !os.IsNotExist(statErr) {
+							return statErr
+						}
+						if data, readErr := os.ReadFile(originPath); readErr == nil {
+							if len(data) > 1<<20 {
+								return fmt.Errorf("%s: source origin is too large", release.ID)
+							}
+							rel, relErr := filepath.Rel(root, originPath)
+							if relErr != nil {
+								return relErr
+							}
+							chartOrigin = &planFile{Path: filepath.ToSlash(rel), Checksum: fmt.Sprintf("%x", sha256.Sum256(data))}
+						} else if !os.IsNotExist(readErr) {
+							return readErr
+						}
+					} else if i.Version != manifest.Metadata.Version {
 						return fmt.Errorf("%s: selected version %s is not available in the catalog", release.ID, i.Version)
 					}
 					catalogRequired = true
@@ -180,7 +214,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			} else if i.PackageRef != i.Release {
 				return fmt.Errorf("no catalog chart for %s", release.ID)
 			}
-			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
+			item := planRelease{Name: i.Release, Namespace: i.Namespace, Needs: append([]string{}, release.Needs...), Values: []planFile{}, Chart: selectedChart, ChartDigest: selectedDigest, ChartOrigin: chartOrigin}
 			overrides, err := settings.ProfileValues(p.Root, i.Profile, i.PackageRef)
 			if err != nil {
 				return err
@@ -280,6 +314,12 @@ func deploymentValues(root string, i instances.Instance, disabled []string) (map
 		return pkg.NativeValues(fields)
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
+	if versionPath, versioned, err := chartimport.ResolveVersion(base, i.Version); versioned || err != nil {
+		if err != nil {
+			return nil, err
+		}
+		base = versionPath
+	}
 	manifest, e := os.ReadFile(filepath.Join(base, "selfhost.yaml"))
 	if e != nil && !os.IsNotExist(e) {
 		return nil, e
