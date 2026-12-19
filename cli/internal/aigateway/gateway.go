@@ -26,6 +26,8 @@ type Identity struct {
 	Subject string `json:"subject"`
 }
 type Route struct {
+	Endpoint string   `json:"endpoint"`
+	Proxy    string   `json:"remnawaveProxy"`
 	Model    string   `json:"model"`
 	URL      string   `json:"url"`
 	Internal bool     `json:"internal"`
@@ -97,7 +99,17 @@ func Open(c Config) (*Gateway, error) {
 		if route.Internal && len(cidrs) == 0 {
 			return nil, fmt.Errorf("internal routes require approved CIDRs")
 		}
+		if route.Endpoint != "" && route.Endpoint != "chat" && route.Endpoint != "embeddings" {
+			return nil, errors.New("unsupported model endpoint")
+		}
 		transport := &http.Transport{}
+		if route.Proxy != "" {
+			proxy, e := url.Parse(route.Proxy)
+			if e != nil || route.Internal || proxy.Hostname() == "" || proxy.User != nil || proxy.Path != "" || proxy.RawQuery != "" || proxy.Fragment != "" || (proxy.Scheme != "socks5" && proxy.Scheme != "https" && proxy.Scheme != "http") {
+				return nil, errors.New("invalid egress proxy")
+			}
+			transport.Proxy = http.ProxyURL(proxy)
+		}
 		if route.Internal {
 			transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
 				host, port, err := net.SplitHostPort(address)
@@ -206,7 +218,9 @@ func (g *Gateway) reserve(ctx context.Context, grant Grant, tokens int) error {
 	return tx.Commit()
 }
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
+	embeddings := r.URL.Path == "/v1/embeddings"
+	models := r.URL.Path == "/v1/models" && r.Method == "GET"
+	if !models && (r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" && !embeddings) {
 		http.NotFound(w, r)
 		return
 	}
@@ -219,21 +233,6 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
-	if err != nil {
-		http.Error(w, "invalid request", 400)
-		return
-	}
-	var request struct {
-		Model               string `json:"model"`
-		Stream              bool   `json:"stream"`
-		MaxTokens           int    `json:"max_tokens"`
-		MaxCompletionTokens int    `json:"max_completion_tokens"`
-	}
-	if json.Unmarshal(body, &request) != nil || request.Model == "" || request.Stream || (request.MaxTokens > 0) == (request.MaxCompletionTokens > 0) {
-		http.Error(w, "invalid or streaming request", 400)
-		return
-	}
 	var grant *Grant
 	for i := range g.config.Grants {
 		item := &g.config.Grants[i]
@@ -241,6 +240,43 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			grant = item
 			break
 		}
+	}
+	if grant == nil || requestedClass != "" && requestedClass != grant.Classification {
+		http.Error(w, "forbidden", 403)
+		return
+	}
+	if models {
+		visible := []map[string]string{}
+		for _, route := range g.config.Routes {
+			if contains(grant.Models, route.Model) && contains(route.Classes, grant.Classification) {
+				kind := route.Endpoint
+				if kind == "" {
+					kind = "chat"
+				}
+				visible = append(visible, map[string]string{"id": route.Model, "object": "model", "endpoint": kind})
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_ = json.NewEncoder(w).Encode(map[string]any{"object": "list", "data": visible})
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
+	if err != nil {
+		http.Error(w, "invalid request", 400)
+		return
+	}
+	var request struct {
+		Input               json.RawMessage `json:"input"`
+		Count               int             `json:"n"`
+		Model               string          `json:"model"`
+		Stream              bool            `json:"stream"`
+		MaxTokens           int             `json:"max_tokens"`
+		MaxCompletionTokens int             `json:"max_completion_tokens"`
+	}
+	if json.Unmarshal(body, &request) != nil || request.Model == "" || request.Stream || request.Count < 0 || request.Count > 1 || request.MaxTokens < 0 || request.MaxCompletionTokens < 0 || (!embeddings && (request.MaxTokens > 0) == (request.MaxCompletionTokens > 0)) || (embeddings && (len(request.Input) == 0 || request.MaxTokens != 0 || request.MaxCompletionTokens != 0)) {
+		http.Error(w, "invalid or streaming request", 400)
+		return
 	}
 	if grant == nil || !contains(grant.Models, request.Model) {
 		http.Error(w, "forbidden", 403)
@@ -262,8 +298,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
-	if route == nil || !contains(route.Classes, class) || (!route.Internal && class != "public") {
+	if route == nil || (route.Endpoint == "embeddings") != embeddings || !contains(route.Classes, class) || (!route.Internal && class != "public") {
 		http.Error(w, "model unavailable for classification", 403)
+		return
+	}
+	if embeddings {
+		tokens = 1
+	}
+	if tokens > grant.DailyOutputTokens {
+		http.Error(w, "budget exceeded", 429)
 		return
 	}
 	if err = g.reserve(r.Context(), *grant, tokens); err != nil {
@@ -292,7 +335,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer response.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(response.Body, (16<<20)+1))
-	if err != nil || len(data) > 16<<20 {
+	if err != nil || len(data) > 16<<20 || response.StatusCode/100 != 2 || !json.Valid(data) || route.TokenEnv != "" && bytes.Contains(data, []byte(os.Getenv(route.TokenEnv))) {
 		http.Error(w, "endpoint unavailable", 502)
 		return
 	}
