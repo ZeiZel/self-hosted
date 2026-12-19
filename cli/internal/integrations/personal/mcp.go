@@ -91,7 +91,13 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, id mcpbroker.I
 		}
 		tools := make([]any, 0, len(entries))
 		for _, entry := range entries {
-			tools = append(tools, map[string]any{"name": entry.Name, "description": "Read an explicitly authorized " + entry.Service + " resource", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"resource": map[string]string{"type": "string"}, "item": map[string]string{"type": "string"}, "payload": map[string]string{"type": "object"}}, "required": []string{"resource"}, "additionalProperties": false}})
+			description := "Read an explicitly authorized " + entry.Service + " resource"
+			required := []string{"resource"}
+			if entry.Name == "n8n.run" {
+				description = "Run an approved n8n workflow; exact arguments require separate one-use human confirmation and may change external systems"
+				required = append(required, "payload")
+			}
+			tools = append(tools, map[string]any{"name": entry.Name, "description": description, "annotations": map[string]any{"readOnlyHint": entry.Name != "n8n.run", "destructiveHint": entry.Name == "n8n.run"}, "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"resource": map[string]string{"type": "string"}, "item": map[string]string{"type": "string"}, "payload": map[string]string{"type": "object"}}, "required": required, "additionalProperties": false}})
 		}
 		send(map[string]any{"tools": tools})
 		return
