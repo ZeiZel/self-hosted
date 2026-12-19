@@ -121,6 +121,9 @@ def main():
         elif (name, repo, chart, version.lstrip("v")) in {("traefik", "traefik", "traefik", "41.6.1"), ("cert-manager", "jetstack", "cert-manager", "1.19.1"), ("gitlab", "gitlab", "gitlab", "8.8.2"), ("authentik", "authentik", "authentik", "2024.12.3"), ("harbor", "harbor", "harbor", "1.16.2")}:
             settings_status = "vendor-scoped-resources"
             settings_reason = "Only reviewed containers are configurable; sidecars and other chart workloads are excluded"
+        elif (name, repo, chart, version) == ("plane", "charts", "terra-app", "0.1.0"):
+            settings_status = "native-release-workloads"
+            settings_reason = "Controls the seven Plane release-defined workloads; beat replicas remain fixed at one"
         elif repo == "charts" and (root / "charts" / chart / "values.yaml").is_file():
             chart_values = yaml.safe_load((root / "charts" / chart / "values.yaml").read_text(encoding="utf-8-sig")) or {}
             workloads = (chart_values.get("chart-base") or {}).get("workloads") or []
