@@ -80,7 +80,11 @@ func fetch(ctx context.Context, root string, s Source, reference, artifact, imag
 	if strings.ContainsAny(exportDir, ",\r\n") {
 		return Index{}, fmt.Errorf("cache path cannot contain commas or newlines")
 	}
-	vars := map[string]any{"selfhost_fetch_credential": credential, "selfhost_fetch_type": s.Type, "selfhost_fetch_url": s.Location, "selfhost_fetch_ref": reference, "selfhost_fetch_artifact": artifact, "selfhost_fetch_image": image, "selfhost_fetch_output": exportDir, "selfhost_fetch_volume": "selfhost-fetch-" + strings.ToLower(filepath.Base(stage))}
+	authLocation := s.Location
+	if expected != nil {
+		authLocation = expected.source.Location
+	}
+	vars := map[string]any{"selfhost_fetch_credential": credential, "selfhost_fetch_type": s.Type, "selfhost_fetch_url": s.Location, "selfhost_fetch_auth_location": authLocation, "selfhost_fetch_ref": reference, "selfhost_fetch_artifact": artifact, "selfhost_fetch_image": image, "selfhost_fetch_output": exportDir, "selfhost_fetch_volume": "selfhost-fetch-" + strings.ToLower(filepath.Base(stage))}
 	data, err := json.Marshal(vars)
 	if err != nil {
 		return Index{}, err

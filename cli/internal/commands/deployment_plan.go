@@ -136,6 +136,13 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
 			}
 			info, known := approvals[i.PackageRef]
+			_, versioned, versionErr := chartimport.ResolveVersion(filepath.Join(root, "catalog", i.PackageRef), i.Version)
+			if versionErr != nil {
+				return fmt.Errorf("%s: %w", release.ID, versionErr)
+			}
+			if versioned {
+				info.Version = i.Version
+			}
 			legacy, linked := c.Legacy[i.PackageRef]
 			unchanged := linked && i.Profile == "" && i.LicenseApproval == "" && i.Release == i.PackageRef && i.Namespace == legacy.Namespace && i.Version == legacy.Version && (legacy.Installed == nil || *legacy.Installed)
 			if !unchanged && (!known || !profiles.Approved(info, i.LicenseApproval) || (info.LicenseClass != profiles.LicenseOpen && i.Version != info.Version)) {

@@ -43,7 +43,7 @@
           changed_when: false
         - name: Fetch from a private source using a read-only Vault Agent credential
           ansible.builtin.command:
-            argv: "{{ fetch_sandbox + ['--network=bridge', '--mount=type=bind,source=/run/vault-agent/catalog/' ~ selfhost_fetch_credential ~ '.json,target=/run/source.json,readonly', '--mount=type=bind,source=' ~ playbook_dir ~ '/roles/infrastructure/files/private_catalog.py,target=/private_catalog.py,readonly', '--entrypoint=python3', selfhost_fetch_image, '-I', '/private_catalog.py', selfhost_fetch_type, selfhost_fetch_url, selfhost_fetch_ref, selfhost_fetch_artifact, selfhost_fetch_image] }}"
+            argv: "{{ fetch_sandbox + ['--network=bridge', '--mount=type=bind,source=/run/vault-agent/catalog/' ~ selfhost_fetch_credential ~ '.json,target=/run/source.json,readonly', '--mount=type=bind,source=' ~ playbook_dir ~ '/roles/infrastructure/files/private_catalog.py,target=/private_catalog.py,readonly', '--entrypoint=python3', selfhost_fetch_image, '-I', '/private_catalog.py', selfhost_fetch_type, selfhost_fetch_url, selfhost_fetch_ref, selfhost_fetch_artifact, selfhost_fetch_image, selfhost_fetch_auth_location | default(selfhost_fetch_url)] }}"
           async: 180
           poll: 2
           when: private_source | bool

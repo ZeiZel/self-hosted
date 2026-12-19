@@ -5,7 +5,7 @@ metadata:
   version: "1.0.0"
   license: noncommercial
 spec:
-  level: Managed
+  level: Basic
   source:
     type: local
     path: .

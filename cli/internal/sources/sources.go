@@ -209,6 +209,7 @@ type Index struct {
 	Subdir         string      `json:"subdir,omitempty"`
 	SignedIndex    string      `json:"signedIndex,omitempty"`
 	TrustKeyDigest string      `json:"trustKeyDigest,omitempty"`
+	Authentication string      `json:"authentication,omitempty"`
 }
 
 // UpdateLocal indexes a bounded directory, refusing symlinks and unapproved changes.
@@ -225,7 +226,10 @@ func UpdateFetched(root string, origin Source, archive, reference, subdir string
 	return updateLocal(root, local, approve, origin.Type, reference, subdir, nil)
 }
 
-type signedExpectation struct{ name, version, indexDigest, keyDigest string }
+type signedExpectation struct {
+	name, version, indexDigest, keyDigest string
+	source                                Source
+}
 
 func updateLocal(root string, s Source, approve bool, sourceType, reference, subdir string, expected *signedExpectation) (Index, error) {
 	if err := ValidateLocal(root, s); err != nil {
@@ -424,6 +428,12 @@ func updateLocal(root string, s Source, approve bool, sourceType, reference, sub
 		}
 	}
 	index.Cache = filepath.ToSlash(filepath.Join(".selfhost-cache", "objects", index.Digest))
+	if expected != nil {
+		index.Authentication, err = cacheAuthentication(index, expected.source)
+		if err != nil {
+			return Index{}, err
+		}
+	}
 	if err = os.MkdirAll(dir, 0700); err != nil {
 		return Index{}, err
 	}
@@ -476,6 +486,16 @@ func VerifyIndex(root string, s Source) (Index, error) {
 	}
 	if index.Source != s.ID || index.SourceType != s.Type || !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(index.Digest) {
 		return Index{}, fmt.Errorf("source index identity mismatch")
+	}
+	if index.SignedIndex != "" {
+		if !ociDigest.MatchString(index.SignedIndex) || !regexp.MustCompile(`^[a-f0-9]{64}$`).MatchString(index.TrustKeyDigest) {
+			return Index{}, fmt.Errorf("invalid signed catalog identity")
+		}
+		if err := verifyCacheAuthentication(index, s); err != nil {
+			return Index{}, err
+		}
+	} else if index.Authentication != "" || index.TrustKeyDigest != "" {
+		return Index{}, fmt.Errorf("incomplete signed catalog identity")
 	}
 	expected := filepath.ToSlash(filepath.Join(".selfhost-cache", "objects", index.Digest))
 	if index.Cache != expected {
