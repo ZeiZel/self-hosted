@@ -35,7 +35,7 @@
 {{- if not (regexMatch "^[a-z0-9][a-z0-9-]+$" $migration.role) }}{{ fail "Invalid scoped OpenBao role" }}{{ end }}
 {{- if not (regexMatch "^[a-z0-9-]+/data/[a-zA-Z0-9/_-]+$" $migration.path) }}{{ fail "Use a KV v2 path" }}{{ end }}
 {{- $base := index $app "chart-base" | default dict }}
-{{- $_ := set $base "vaultMigration" (pick $migration "enabled" "role" "path" "databaseUser") }}
+{{- $_ := set $base "vaultMigration" (pick $migration "enabled" "role" "path" "databaseUser" "smtpEnabled") }}
 {{- $_ := set $app "chart-base" $base }}
 {{- end }}
 {{- if $app }}
