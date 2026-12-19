@@ -1,0 +1,6 @@
+﻿releases:
+  - name: sure
+    namespace: productivity
+    chart: ../charts/sure
+    values:
+      - {{ requiredEnv "SELFHOST_SURE_VALUES" | quote }}

@@ -1,0 +1,9 @@
+﻿apiVersion: v2
+name: sure
+type: application
+version: 1.0.0
+appVersion: "0.7.7"
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base

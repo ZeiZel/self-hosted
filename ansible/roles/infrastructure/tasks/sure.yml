@@ -1,0 +1,10 @@
+﻿---
+- name: Deploy optional Sure household finance service
+  ansible.builtin.command:
+    argv: [helmfile, --file, "{{ kubernetes_path }}/providers/sure-helmfile.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_SURE_VALUES: "{{ sure_values_file }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode
