@@ -1,0 +1,83 @@
+﻿apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .Release.Name }}-migration
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-10"
+    helm.sh/hook-delete-policy: before-hook-creation
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ .Release.Name }}-migration
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "0"
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: {selfhost.io/migration: {{ .Release.Name }}-migration}
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/agent-pre-populate-only: "true"
+        vault.hashicorp.com/role: defectdojo-migration
+        vault.hashicorp.com/agent-inject-secret-database_url: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-database_url: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ .Data.data.database_url }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-broker_url: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-broker_url: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ .Data.data.broker_url }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-secret_key: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-secret_key: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ .Data.data.secret_key }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-credential_key: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-credential_key: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ .Data.data.credential_key }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-admin_password: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-admin_password: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ .Data.data.admin_password }}{{ end }}`}}'
+    spec:
+      serviceAccountName: {{ .Release.Name }}-migration
+      restartPolicy: Never
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: initializer
+          image: {{ .Values.defectdojo.djangoImage | quote }}
+          command: [/bin/sh, -ec]
+          args:
+            - |
+              DD_DATABASE_URL="$(cat /vault/secrets/database_url)"; DD_CELERY_BROKER_URL="$(cat /vault/secrets/broker_url)"; DD_SECRET_KEY="$(cat /vault/secrets/secret_key)"; DD_CREDENTIAL_AES_256_KEY="$(cat /vault/secrets/credential_key)"; DD_ADMIN_PASSWORD="$(cat /vault/secrets/admin_password)"
+              test -n "$DD_DATABASE_URL" && test -n "$DD_CELERY_BROKER_URL" && test -n "$DD_SECRET_KEY" && test -n "$DD_CREDENTIAL_AES_256_KEY" && test -n "$DD_ADMIN_PASSWORD"
+              export DD_DATABASE_URL DD_CELERY_BROKER_URL DD_SECRET_KEY DD_CREDENTIAL_AES_256_KEY DD_ADMIN_PASSWORD
+              exec /entrypoint-initializer.sh
+          env:
+            - {name: DD_ADMIN_USER, value: {{ .Values.defectdojo.bootstrapAdminUser | quote }}}
+            - {name: DD_ADMIN_MAIL, value: {{ .Values.defectdojo.bootstrapAdminEmail | quote }}}
+            - {name: DD_INITIALIZE, value: "true"}
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 256Mi}}]
+
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-migration
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-weight: "-5"
+    helm.sh/hook-delete-policy: before-hook-creation
+spec:
+  podSelector:
+    matchLabels: {selfhost.io/migration: {{ .Release.Name }}-migration}
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}, podSelector: {matchLabels: {k8s-app: kube-dns}}}]
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+      ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 6379}]
+    - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+      ports: [{protocol: TCP, port: 8200}]
