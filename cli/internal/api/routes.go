@@ -64,7 +64,11 @@ func (c ServerConfig) openControl() (*control, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
+	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS suspensions(actor TEXT PRIMARY KEY,created INTEGER);
+ CREATE TABLE IF NOT EXISTS session_activity(actor TEXT PRIMARY KEY,environment TEXT,namespace TEXT,last_seen INTEGER);
+ CREATE TABLE IF NOT EXISTS revocations(id TEXT PRIMARY KEY,provider TEXT,issuer TEXT,subject TEXT,environment TEXT,namespace TEXT,status TEXT,attempts INTEGER,next INTEGER,UNIQUE(provider,issuer,subject));
+ CREATE TABLE IF NOT EXISTS local_rules(environment TEXT,namespace TEXT,version INTEGER,body BLOB,PRIMARY KEY(environment,namespace));
+ CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
  CREATE TABLE IF NOT EXISTS audit (event BLOB NOT NULL, environment TEXT, namespace TEXT);
  CREATE TABLE IF NOT EXISTS locks (instance TEXT PRIMARY KEY, operation TEXT UNIQUE);`)
 	if err != nil {
@@ -76,14 +80,8 @@ func (c ServerConfig) openControl() (*control, error) {
 
 type route func(http.ResponseWriter, *http.Request, SessionGrant)
 
-func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
-	if c.Database == "" {
-		return func() {}, nil
-	}
-	a, err := c.openControl()
-	if err != nil {
-		return nil, err
-	}
+func (a *control) mount(m *http.ServeMux) error {
+	c := a.ServerConfig
 	handle := func(path, permission string, fn route) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			g, ok := c.authorized(w, r, permission)
@@ -97,12 +95,29 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 	}
 	handle("GET /api/v1/operations", "operations:read", a.history)
 	handle("GET /api/v1/operations/{id}", "operations:read", a.history)
+	handle("GET /api/v1/observed", "observed:read", a.observed)
+	m.HandleFunc("GET /api/v1/panels/{feature}", func(w http.ResponseWriter, r *http.Request) {
+		if g, ok := a.authorized(w, r, r.PathValue("feature")+":read"); ok {
+			a.panel(w, r, g)
+		}
+	})
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
+	if err := a.mountTemporary(handle); err != nil {
+		return err
+	}
+	handle("POST /api/v1/access/matrix", "access:manage", a.editMatrix)
+	for op, permission := range map[string]string{"search": "directory:read", "sync": "directory:sync", "test": "directory:sync", "membership": "directory:membership:write", "create": "directory:create", "edit": "directory:profile:write"} {
+		handle("POST /api/v1/access/ad/"+op, permission, a.directoryOperation)
+	}
 	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
 	handle("POST /api/v1/operations", "operations:submit", a.submit)
-	return func() { _ = a.Close() }, nil
+	handle("GET /api/v1/access/sessions", "access:read", a.sessions)
+	handle("POST /api/v1/access/onboard", "access:onboard", a.onboard)
+	handle("POST /api/v1/access/offboard", "access:suspend", a.offboard)
+	handle("GET /api/v1/access/offboard", "access:read", a.offboard)
+	return nil
 }
 func (c ServerConfig) revision(ctx context.Context) (string, error) {
 	b, err := exec.CommandContext(ctx, "git", "-C", c.Repository, "rev-parse", "HEAD").Output()
@@ -154,7 +169,12 @@ func (a *control) inventory(w http.ResponseWriter, r *http.Request, g SessionGra
 				problem(w, 422, "No supported settings schema")
 				return
 			}
-			respond(w, 200, map[string]any{"revision": rev, "fields": settings.Names(p.Schema), "values": settings.Redact(p.Schema, i.Settings)})
+			resolved, err := a.resolved(i, p)
+			if err != nil {
+				problem(w, 422, "Profile settings unavailable")
+				return
+			}
+			respond(w, 200, map[string]any{"revision": rev, "fields": a.fields(resolved, p), "values": settings.Redact(p.Schema, resolved.Settings)})
 			return
 		}
 		i.Settings = nil
@@ -242,16 +262,32 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
+	if a.blocked(ctx, actor) {
+		return ErrDenied
+	}
 	for _, g := range a.Grants {
-		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || !slices.Contains(g.Permissions, "instances:"+s.Action) {
+		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || (!slices.Contains(g.Permissions, "instances:"+s.Action) && !a.activeGrant(ctx, actor, s)) {
 			continue
+		}
+		if g.DirectoryID != "" {
+			policy, e := a.policy(ctx, g)
+			if e != nil {
+				return ErrUnavailable
+			}
+			if policy.Identities[g.DirectoryID].ID == "" {
+				return ErrDenied
+			}
+			rights := policy.rights(g.DirectoryID, s.Instance, s.Action, time.Now().UTC())
+			if rights.Denied || !rights.Allowed && !a.activeGrant(ctx, actor, s) {
+				return ErrDenied
+			}
 		}
 		list, err := a.scoped(g)
 		if err != nil {
 			return ErrUnavailable
 		}
 		for _, i := range list {
-			if i.Enabled && instanceID(i) == s.Instance && s.Action == "restart" {
+			if i.Enabled && instanceID(i) == s.Instance && slices.Contains([]string{"restart", "configure", "update", "rollback", "backup"}, s.Action) {
 				return nil
 			}
 		}
@@ -259,7 +295,10 @@ func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 	return ErrDenied
 }
 func (a *control) plan(w http.ResponseWriter, r *http.Request, g SessionGrant) {
-	var in struct{ Target, Action, BaseRevision string }
+	var in struct {
+		Target, Action, BaseRevision string
+		Changes                      map[string]any
+	}
 	if !decode(w, r, &in) {
 		return
 	}
@@ -270,11 +309,30 @@ func (a *control) plan(w http.ResponseWriter, r *http.Request, g SessionGrant) {
 	}
 	actor := Actor{g.Issuer, g.Subject}
 	scope := Scope{g.Environment, g.Namespace, in.Target, in.Action}
-	if a.Authorize(r.Context(), actor, scope) != nil {
+	if authErr := a.Authorize(r.Context(), actor, scope); authErr != nil {
+		_ = a.Record(r.Context(), AuditEvent{actor, scope, "deny", "plan", time.Now().UTC()})
+		if errors.Is(authErr, ErrUnavailable) {
+			problem(w, 503, "Authorization unavailable")
+			return
+		}
 		problem(w, 403, "Instance or action denied")
 		return
 	}
 	p := Plan{Revision: rev, ExpiresAt: time.Now().UTC().Add(10 * time.Minute), Scope: scope, AffectedInstances: []string{in.Target}, RetainedData: []string{"Persistent volumes", "Desired state"}}
+	p.Actor = actor
+	if scope.Action == "configure" || scope.Action == "update" || scope.Action == "rollback" {
+		p.Changes = in.Changes
+		_, diff, e := a.prepare(r.Context(), p)
+		if e != nil {
+			problem(w, 422, "Change rejected by schema, locks or capacity policy")
+			return
+		}
+		p.Diff = diff
+		p.RetainedData = []string{"Persistent volumes", "Previous Git revision"}
+	} else if len(in.Changes) > 0 {
+		problem(w, 422, "Unexpected changes")
+		return
+	}
 	b, _ := json.Marshal(p)
 	sum := sha256.Sum256(b)
 	p.Digest = hex.EncodeToString(sum[:])
@@ -308,6 +366,20 @@ func (a *control) submit(w http.ResponseWriter, r *http.Request, g SessionGrant)
 	rev, err := a.revision(r.Context())
 	if err != nil {
 		problem(w, 503, "Revision unavailable")
+		return
+	}
+	var previous []byte
+	if err := a.db.QueryRowContext(r.Context(), "SELECT body FROM operations WHERE issuer=? AND subject=? AND key=?", actor.Issuer, actor.Subject, key).Scan(&previous); err == nil {
+		var op Operation
+		if json.Unmarshal(previous, &op) != nil || op.PlanDigest != in.Digest {
+			problem(w, 409, "Idempotency key conflict")
+			return
+		}
+		if op.Scope.Environment != g.Environment || op.Scope.Namespace != g.Namespace {
+			problem(w, 403, "Operation unavailable")
+			return
+		}
+		respond(w, 200, op)
 		return
 	}
 	svc := Service{Authorizer: a, Operations: a, Audit: a, Now: time.Now}
