@@ -488,32 +488,40 @@ chart-base:
     - name: filebeat-config
       data:
         filebeat.yml: |
-          filebeat.inputs:
-            - type: container
-              paths:
-                - /var/lib/docker/containers/*/*.log
-              processors:
-                - add_kubernetes_metadata:
-                    host: ${NODE_NAME}
-                    matchers:
-                      - logs_path:
-                          logs_path: "/var/lib/docker/containers/"
-
           filebeat.autodiscover:
             providers:
               - type: kubernetes
                 node: ${NODE_NAME}
                 hints.enabled: true
                 hints.default_config:
-                  type: container
+                  type: filestream
+                  id: container-${data.kubernetes.container.id}
+                  prospector.scanner.symlinks: true
+                  parsers:
+                    - container: ~
                   paths:
-                    - /var/lib/docker/containers/${data.kubernetes.container.id}/*.log
+                    - /var/log/containers/*-${data.kubernetes.container.id}.log
 
           processors:
             - add_cloud_metadata: ~
             - add_host_metadata: ~
             - add_kubernetes_metadata:
                 host: ${NODE_NAME}
+            - add_fields:
+                target: selfhost
+                fields:
+                  log_mode: ${SELFHOST_LOG_MODE:elastic}
+            - drop_event:
+                when:
+                  and:
+                    - equals:
+                        selfhost.log_mode: hybrid
+                    - not:
+                        or:
+                          - equals:
+                              kubernetes.labels.selfhost_io/log-class: security
+                          - equals:
+                              kubernetes.labels.selfhost_io/log-class: audit
           output.logstash:
             hosts: ["logging-logstash:5044"]
 
@@ -651,8 +659,16 @@ chart-base:
               co.elastic.logs.json.keys_under_root: "true"
           spec:
             serviceAccountName: filebeat
-            hostNetwork: true
+            hostNetwork: {{ if .Values.logging.filebeatNonRoot }}false{{ else }}true{{ end }}
             dnsPolicy: ClusterFirst
+            {{- if .Values.logging.filebeatNonRoot }}
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: {{ .Values.logging.filebeatUid }}
+              runAsGroup: {{ .Values.logging.filebeatGid }}
+              fsGroup: {{ .Values.logging.filebeatGid }}
+              seccompProfile: {type: RuntimeDefault}
+            {{- end }}
             containers:
               - name: filebeat
                 image: docker.elastic.co/beats/filebeat:9.4.3
@@ -666,13 +682,21 @@ chart-base:
                     valueFrom:
                       fieldRef:
                         fieldPath: spec.nodeName
+                  - name: SELFHOST_LOG_MODE
+                    value: '{{ .Values.logging.mode | default "elastic" }}'
                 securityContext:
+                  {{- if .Values.logging.filebeatNonRoot }}
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities: {drop: [ALL]}
+                  {{- else }}
                   runAsUser: 0
+                  {{- end }}
                 volumeMounts:
                   - { name: config, mountPath: /etc/filebeat }
                   - { name: data, mountPath: /usr/share/filebeat/data }
-                  - { name: varlibdockercontainers, mountPath: /var/lib/docker/containers, readOnly: true }
                   - { name: varlog, mountPath: /var/log, readOnly: true }
+                  - { name: tmp, mountPath: /tmp }
                 resources:
                   limits: { cpu: 200m, memory: 256Mi }
                   requests: { cpu: 100m, memory: 128Mi }
@@ -684,12 +708,11 @@ chart-base:
                 hostPath:
                   path: /var/lib/filebeat-data
                   type: DirectoryOrCreate
-              - name: varlibdockercontainers
-                hostPath:
-                  path: /var/lib/docker/containers
               - name: varlog
                 hostPath:
                   path: /var/log
+              - name: tmp
+                emptyDir: {}
             tolerations:
               - { effect: NoSchedule, operator: Exists }
               - { effect: NoExecute, operator: Exists }

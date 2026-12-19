@@ -48,6 +48,28 @@ securityContext:
 workloads: []
 workloadPodAnnotations: {}
 kubernetesDiscoveryOnly: false
+vaultMigration:
+  enabled: false
+  role: ""
+  path: ""
+  smtpEnabled: false
+s3Migration:
+  enabled: false
+  role: ""
+  path: ""
+  workload: main
+  container: ""
+  accessKeyEnv: AWS_ACCESS_KEY_ID
+  secretKeyEnv: AWS_SECRET_ACCESS_KEY
+  command: []
+  namespace: storage
+  release: seaweedfs
+  port: 8333
+logging:
+  mode: elastic
+  filebeatNonRoot: false
+  filebeatUid: 20002
+  filebeatGid: 20002
 
 # Standalone Services (each may select a workload component via `component`).
 # - name: ""                 # suffix (omit for the main service)

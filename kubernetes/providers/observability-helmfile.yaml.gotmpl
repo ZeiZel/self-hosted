@@ -1,4 +1,4 @@
-﻿repositories:
+repositories:
   - name: grafana
     url: https://grafana.github.io/helm-charts
   - name: prometheus-community
@@ -44,7 +44,17 @@ releases:
     createNamespace: true
     chart: grafana/grafana
     version: {{ requiredEnv "SELFHOST_GRAFANA_VERSION" | quote }}
-    values: [{{ requiredEnv "SELFHOST_GRAFANA_VALUES" | quote }}]
+    values:
+      - {{ requiredEnv "SELFHOST_GRAFANA_VALUES" | quote }}
+      - sidecar:
+          dashboards:
+            enabled: true
+            searchNamespace: monitoring
+            label: grafana_dashboard
+  - name: selfhost-dashboards
+    namespace: monitoring
+    chart: ./observability-dashboards
+    needs: [monitoring/selfhost-grafana]
 {{- end }}
 {{- if eq (env "SELFHOST_LOKI_ENABLED") "true" }}
   - name: selfhost-loki
@@ -60,7 +70,57 @@ releases:
     createNamespace: true
     chart: grafana/alloy
     version: {{ requiredEnv "SELFHOST_ALLOY_VERSION" | quote }}
-    values: [{{ requiredEnv "SELFHOST_ALLOY_VALUES" | quote }}]
+    values:
+      - {{ requiredEnv "SELFHOST_ALLOY_VALUES" | quote }}
+      {{- if eq (env "SELFHOST_LOG_MODE") "hybrid" }}
+      {{- $loki := requiredEnv "SELFHOST_LOKI_PUSH_URL" }}
+      {{- if not (hasPrefix "https://" $loki) }}{{ fail "Hybrid Loki push URL must use HTTPS" }}{{ end }}
+      - controller:
+          type: deployment
+          replicas: 1
+        rbac:
+          create: true
+          rules:
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces"]
+              verbs: ["get", "list", "watch"]
+        alloy:
+          configMap:
+            create: true
+            content: |
+              discovery.kubernetes "pods" {
+                role = "pod"
+              }
+              discovery.relabel "application" {
+                targets = discovery.kubernetes.pods.targets
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_selfhost_io_log_class"]
+                  regex = "security|audit"
+                  action = "drop"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label = "container"
+                }
+              }
+              loki.source.kubernetes "application" {
+                targets = discovery.relabel.application.output
+                forward_to = [loki.write.application.receiver]
+              }
+              loki.write "application" {
+                endpoint {
+                  url = {{ $loki | quote }}
+                }
+              }
+      {{- end }}
 {{- end }}
 {{- if eq (env "SELFHOST_PYROSCOPE_ENABLED") "true" }}
   - name: selfhost-pyroscope
