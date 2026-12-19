@@ -47,7 +47,7 @@ def copy_one(source, target, source_bucket, target_bucket, key):
     try:
         first = body.read(CHUNK)
         if not first:
-            target.put_object(Bucket=target_bucket, Key=key, Body=b"", **attrs)
+            target.put_object(Bucket=target_bucket, Key=key, Body=b"", IfNoneMatch="*", **attrs)
             return
         upload = target.create_multipart_upload(Bucket=target_bucket, Key=key, **attrs)
         upload_id = upload["UploadId"]
@@ -59,7 +59,7 @@ def copy_one(source, target, source_bucket, target_bucket, key):
                 response = target.upload_part(Bucket=target_bucket, Key=key, UploadId=upload_id, PartNumber=number, Body=chunk)
                 parts.append({"PartNumber": number, "ETag": response["ETag"]})
                 chunk = body.read(CHUNK)
-            target.complete_multipart_upload(Bucket=target_bucket, Key=key, UploadId=upload_id, MultipartUpload={"Parts": parts})
+            target.complete_multipart_upload(Bucket=target_bucket, Key=key, UploadId=upload_id, MultipartUpload={"Parts": parts}, IfNoneMatch="*")
         except Exception:
             target.abort_multipart_upload(Bucket=target_bucket, Key=key, UploadId=upload_id)
             raise
@@ -115,7 +115,13 @@ def main():
             else:
                 report["matched"] += 1
             save()
-        report["status"] = "reconciled" if not report["missing"] and not report["mismatched"] and not report["extra"] else "differences"
+        after = inventory(source, args.source_bucket)
+        final = inventory(target, args.target_bucket)
+        report["sourceChanged"] = after != original
+        report["targetCountAfter"] = len(final)
+        report["extra"] = [hashlib.sha256(key.encode()).hexdigest() for key in sorted(set(final) - set(original))]
+        report["missing"] = [hashlib.sha256(key.encode()).hexdigest() for key in sorted(set(original) - set(final))]
+        report["status"] = "reconciled" if args.writes_paused and not report["sourceChanged"] and not report["missing"] and not report["mismatched"] and not report["extra"] else "differences"
         save()
     except Exception:
         report["status"] = "failed"
