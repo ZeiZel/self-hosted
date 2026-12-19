@@ -62,6 +62,16 @@ spec:
         - protocol: TCP
           port: {{ .Values.serviceMonitor.port }}
     {{- end }}
+    {{- with .Values.networkPolicy.internalReleasePorts }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "chart-base.selectorLabels" $ | nindent 14 }}
+      ports:
+        {{- range . }}
+        - {protocol: TCP, port: {{ int . }}}
+        {{- end }}
+    {{- end }}
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

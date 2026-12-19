@@ -128,9 +128,7 @@ chart-base:
   pvcs: [{name: identity-keys, accessModes: [ReadWriteOnce], size: 1Gi}]
   networkPolicy:
     enabled: true
-    extraIngress:
-      - from: [{podSelector: {matchLabels: {app.kubernetes.io/instance: notesnook}}}]
-        ports: [{protocol: TCP, port: 5264}, {protocol: TCP, port: 8264}, {protocol: TCP, port: 7264}]
+    internalReleasePorts: [5264, 8264, 7264]
     extraEgress:
       - to: [{podSelector: {matchLabels: {app.kubernetes.io/instance: notesnook}}}]
         ports: [{protocol: TCP, port: 5264}, {protocol: TCP, port: 8264}, {protocol: TCP, port: 7264}]

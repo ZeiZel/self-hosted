@@ -27,6 +27,9 @@ chart-base:
       MONOGRAPH_PUBLIC_URL: {{ $monograph | quote }}
     {{- end }}
   routing:
+    identity:
+      enabled: true
+      address: {{ required "Set notesnook.authentikAddress for the protected sync gateway" $cfg.authentikAddress | quote }}
     httpRoutes:
       - {name: api, host: {{ trimPrefix "https://" $api | quote }}, service: notesnook-sync, port: 5264}
       - {name: identity, host: {{ trimPrefix "https://" $identity | quote }}, service: notesnook-identity, port: 8264}
