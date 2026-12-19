@@ -59,6 +59,7 @@ func NewRoot() *cobra.Command {
 		newServicesCmd(g),
 		instancesCmd(g),
 		settingsCmd(g),
+		dependenciesCmd(g),
 		newAppsCmd(),
 		newPlanCmd(g),
 		newDeployCmd(g),
