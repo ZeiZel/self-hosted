@@ -64,6 +64,15 @@ func Open(v *delegation.Vault, database string, providers []Provider) (*Manager,
 				return nil, errors.New("invalid OAuth scope")
 			}
 		}
+		hasOpenID := false
+		for _, scope := range provider.Scopes {
+			if scope == "openid" {
+				hasOpenID = true
+			}
+		}
+		if !hasOpenID {
+			return nil, errors.New("OpenID scope required to verify delegated subject")
+		}
 		if _, ok := p[key(provider.Target, provider.Audience)]; ok {
 			return nil, errors.New("duplicate OAuth provider")
 		}
@@ -74,7 +83,7 @@ func Open(v *delegation.Vault, database string, providers []Provider) (*Manager,
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,audience TEXT NOT NULL,target TEXT NOT NULL,session_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0)`)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS oauth_states (state_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,audience TEXT NOT NULL,session_audience TEXT NOT NULL,target TEXT NOT NULL,session_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0); CREATE TABLE IF NOT EXISTS oauth_refresh_locks (issuer TEXT NOT NULL,subject TEXT NOT NULL,target TEXT NOT NULL,owner TEXT NOT NULL,expires INTEGER NOT NULL,PRIMARY KEY(issuer,subject,target))`)
 	if e != nil {
 		db.Close()
 		return nil, e
@@ -88,9 +97,9 @@ func randomString() (string, error) {
 	return base64.RawURLEncoding.EncodeToString(b), e
 }
 func hash(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-func (m *Manager) Start(ctx context.Context, issuer, subject, audience, target, providerSubject, session string) (string, error) {
+func (m *Manager) Start(ctx context.Context, issuer, subject, sessionAudience, audience, target, providerSubject, session string) (string, error) {
 	p, ok := m.providers[key(target, audience)]
-	if !ok || issuer == "" || subject == "" || providerSubject == "" || session == "" {
+	if !ok || issuer == "" || subject == "" || providerSubject == "" || session == "" || sessionAudience == "" {
 		return "", errors.New("delegation denied")
 	}
 	state, e := randomString()
@@ -114,7 +123,7 @@ func (m *Manager) Start(ctx context.Context, issuer, subject, audience, target, 
 	if e = m.vault.WritePending(ctx, issuer, subject, target, pending); e != nil {
 		return "", e
 	}
-	_, e = m.db.ExecContext(ctx, `INSERT INTO oauth_states(state_hash,issuer,subject,audience,target,session_hash,expires) VALUES(?,?,?,?,?,?,?)`, hash(state), issuer, subject, audience, target, hash(session), expiry.Unix())
+	_, e = m.db.ExecContext(ctx, `INSERT INTO oauth_states(state_hash,issuer,subject,audience,session_audience,target,session_hash,expires) VALUES(?,?,?,?,?,?,?,?)`, hash(state), issuer, subject, audience, sessionAudience, target, hash(session), expiry.Unix())
 	if e != nil {
 		return "", e
 	}
@@ -196,12 +205,12 @@ func (m *Manager) exchange(ctx context.Context, p Provider, form url.Values, exp
 	}
 	return out, nil
 }
-func (m *Manager) Complete(ctx context.Context, issuer, subject, audience, target, providerSubject, session, state, code string) error {
+func (m *Manager) Complete(ctx context.Context, issuer, subject, sessionAudience, audience, target, providerSubject, session, state, code string) error {
 	p, ok := m.providers[key(target, audience)]
 	if !ok || state == "" || code == "" || session == "" || providerSubject == "" {
 		return errors.New("delegation denied")
 	}
-	res, e := m.db.ExecContext(ctx, `UPDATE oauth_states SET used=1 WHERE state_hash=? AND issuer=? AND subject=? AND audience=? AND target=? AND session_hash=? AND expires>? AND used=0`, hash(state), issuer, subject, audience, target, hash(session), time.Now().Unix())
+	res, e := m.db.ExecContext(ctx, `UPDATE oauth_states SET used=1 WHERE state_hash=? AND issuer=? AND subject=? AND audience=? AND session_audience=? AND target=? AND session_hash=? AND expires>? AND used=0`, hash(state), issuer, subject, audience, sessionAudience, target, hash(session), time.Now().Unix())
 	if e != nil {
 		return e
 	}
@@ -236,6 +245,24 @@ func (m *Manager) Token(ctx context.Context, issuer, subject, audience, target, 
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	owner, e := randomString()
+	if e != nil {
+		return "", e
+	}
+	now := time.Now().Unix()
+	result, e := m.db.ExecContext(ctx, `INSERT INTO oauth_refresh_locks(issuer,subject,target,owner,expires) VALUES(?,?,?,?,?) ON CONFLICT(issuer,subject,target) DO UPDATE SET owner=excluded.owner,expires=excluded.expires WHERE expires<?`, issuer, subject, target, owner, now+120, now)
+	if e != nil {
+		return "", errors.New("delegation temporarily unavailable")
+	}
+	count, e := result.RowsAffected()
+	if e != nil || count != 1 {
+		return "", errors.New("delegation temporarily unavailable")
+	}
+	defer func() {
+		releaseCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_, _ = m.db.ExecContext(releaseCtx, `DELETE FROM oauth_refresh_locks WHERE issuer=? AND subject=? AND target=? AND owner=?`, issuer, subject, target, owner)
+	}()
 	record, version, e := m.vault.Read(ctx, issuer, subject, target)
 	if e != nil {
 		return "", e
@@ -264,14 +291,14 @@ func (m *Manager) Token(ctx context.Context, issuer, subject, audience, target, 
 	}
 	return record.AccessToken, nil
 }
-func (m *Manager) Lookup(ctx context.Context, issuer, subject, session, state string) (string, string, error) {
+func (m *Manager) Lookup(ctx context.Context, issuer, subject, session, state string) (string, string, string, error) {
 	if issuer == "" || subject == "" || session == "" || state == "" {
-		return "", "", errors.New("authorization state invalid")
+		return "", "", "", errors.New("authorization state invalid")
 	}
-	var audience, target string
-	err := m.db.QueryRowContext(ctx, `SELECT audience,target FROM oauth_states WHERE state_hash=? AND issuer=? AND subject=? AND session_hash=? AND expires>? AND used=0`, hash(state), issuer, subject, hash(session), time.Now().Unix()).Scan(&audience, &target)
+	var audience, sessionAudience, target string
+	err := m.db.QueryRowContext(ctx, `SELECT audience,session_audience,target FROM oauth_states WHERE state_hash=? AND issuer=? AND subject=? AND session_hash=? AND expires>? AND used=0`, hash(state), issuer, subject, hash(session), time.Now().Unix()).Scan(&audience, &sessionAudience, &target)
 	if err != nil {
-		return "", "", errors.New("authorization state invalid")
+		return "", "", "", errors.New("authorization state invalid")
 	}
-	return audience, target, nil
+	return sessionAudience, audience, target, nil
 }

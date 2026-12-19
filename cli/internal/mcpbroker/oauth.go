@@ -38,7 +38,7 @@ func (s *Server) oauthStart(w http.ResponseWriter, r *http.Request, id Identity,
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	authorizationURL, err := s.oauth.Start(r.Context(), id.Issuer, id.Subject, input.Audience, connection.CredentialTarget, connection.ProviderSubject, session)
+	authorizationURL, err := s.oauth.Start(r.Context(), id.Issuer, id.Subject, input.Audience, connection.ProviderAudience, connection.CredentialTarget, connection.ProviderSubject, session)
 	if err != nil {
 		http.Error(w, "delegation unavailable", 503)
 		return
@@ -69,13 +69,13 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request, id Identi
 		return
 	}
 	session := cookie.Value
-	audience, target, err := s.oauth.Lookup(r.Context(), id.Issuer, id.Subject, session, q.Get("state"))
+	audience, providerAudience, target, err := s.oauth.Lookup(r.Context(), id.Issuer, id.Subject, session, q.Get("state"))
 	if err != nil {
 		http.Error(w, "invalid callback", 403)
 		return
 	}
 	connection := s.connection(id, audience, target)
-	if connection == nil {
+	if connection == nil || connection.ProviderAudience != providerAudience {
 		http.Error(w, "forbidden", 403)
 		return
 	}
@@ -83,7 +83,7 @@ func (s *Server) oauthCallback(w http.ResponseWriter, r *http.Request, id Identi
 		http.Error(w, "forbidden", 403)
 		return
 	}
-	if err = s.oauth.Complete(r.Context(), id.Issuer, id.Subject, audience, target, connection.ProviderSubject, session, q.Get("state"), q.Get("code")); err != nil {
+	if err = s.oauth.Complete(r.Context(), id.Issuer, id.Subject, audience, providerAudience, target, connection.ProviderSubject, session, q.Get("state"), q.Get("code")); err != nil {
 		http.Error(w, "delegation failed", 502)
 		return
 	}
