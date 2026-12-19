@@ -88,6 +88,11 @@
   when: security_admission_enabled | bool
   tags: [infrastructure, security]
 
+- name: Include reviewed maintenance schedule
+  ansible.builtin.include_tasks: scheduled_plan.yml
+  when: scheduled_plan_enabled | bool
+  tags: [infrastructure, scheduled_plan]
+
 # Verification: all pods Running, helm tests pass
 - name: Include verification tasks
   ansible.builtin.include_tasks: verify.yml

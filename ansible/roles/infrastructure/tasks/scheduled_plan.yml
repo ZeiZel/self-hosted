@@ -1,0 +1,13 @@
+﻿---
+- name: Validate scheduled plan settings
+  ansible.builtin.assert:
+    that:
+      - scheduled_plan_config | length > 0
+    fail_msg: "Provide a reviewed scheduled plan configuration."
+
+- name: Schedule reviewed plan runner
+  ansible.builtin.cron:
+    name: selfhost-reviewed-plan
+    minute: "*/15"
+    job: "{{ 'python3' | quote }} {{ (role_path ~ '/files/scheduled_plan.py') | quote }} {{ scheduled_plan_config | quote }}"
+  no_log: true

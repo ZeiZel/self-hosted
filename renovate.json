@@ -1,0 +1,35 @@
+﻿{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "timezone": "UTC",
+  "schedule": ["before 6am on monday"],
+  "minimumReleaseAge": "7 days",
+  "automerge": false,
+  "enabledManagers": ["helm-values", "helmv3", "regex"],
+  "helmv3": {
+    "managerFilePatterns": ["/(^|/)Chart\\.yaml$/"]
+  },
+  "helm-values": {
+    "managerFilePatterns": ["/(^|/)values[^/]*\\.ya?ml(?:\\.gotmpl)?$/"]
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.ya?ml(?:\\.gotmpl)?$/"],
+      "matchStrings": ["image:\\s*[\\\"']?(?<depName>[a-zA-Z0-9._/-]+):(?<currentValue>[a-zA-Z0-9._-]+)"],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchUpdateTypes": ["major"],
+      "automerge": false,
+      "labels": ["update", "manual-review"]
+    },
+    {
+      "matchPackageNames": ["/gitlab/", "/postgres/", "/redis/", "/authentik/", "/openbao/"],
+      "automerge": false,
+      "labels": ["update", "backup-required"]
+    }
+  ]
+}
