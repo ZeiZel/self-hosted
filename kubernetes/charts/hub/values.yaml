@@ -101,7 +101,16 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    baselineEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: p}}
+        ports: [{protocol: TCP, port: o}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: 5432}}
+        ports: [{protocol: TCP, port: }]
 
   serviceMonitor:
     enabled: true

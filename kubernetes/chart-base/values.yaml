@@ -89,6 +89,7 @@ rbac:
 networkPolicy:
   enabled: false
   allowDB: false
+  baselineEgress: []
   connectionEgress: []
   extraIngress: []
   extraEgress: []
