@@ -88,6 +88,12 @@ releases:
     chart: ../chart-base
     values:
       - fullnameOverride: cloudbeaver
+        podSecurityContext:
+          runAsNonRoot: true
+          runAsUser: 8978
+          runAsGroup: 8978
+          fsGroup: 8978
+          seccompProfile: {type: RuntimeDefault}
         networkPolicy:
           enabled: true
           allowDB: false
@@ -117,15 +123,38 @@ releases:
         workloads:
           - kind: Deployment
             replicas: 1
+            initContainers:
+              - name: configure-auth
+                image: python:3.13.5-alpine3.21
+                command: ["python3", "-c"]
+                args:
+                  - |
+                    import json, os, pathlib, tempfile
+                    path = pathlib.Path('/workspace/.data/.cloudbeaver.runtime.conf')
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    data = json.loads(path.read_text()) if path.exists() else {}
+                    app = data.setdefault('app', {})
+                    app['anonymousAccessEnabled'] = False
+                    app['enableReverseProxyAuth'] = True
+                    app['enabledAuthProviders'] = ['reverseProxy']
+                    configs = [v for v in app.get('authConfigurations', []) if v.get('id') != 'authentik']
+                    configs.append({'id': 'authentik', 'provider': 'reverseProxy', 'displayName': 'Authentik', 'disabled': False, 'parameters': {'user-header': 'X-Authentik-Uid', 'team-header': 'X-Authentik-Groups', 'team-delimiter': '|', 'auto-user-provisioning': True}})
+                    app['authConfigurations'] = configs
+                    fd, temp = tempfile.mkstemp(dir=path.parent, prefix='.auth-')
+                    with os.fdopen(fd, 'w') as stream:
+                        json.dump(data, stream)
+                    os.replace(temp, path)
+                resources:
+                  requests: {memory: 32Mi, cpu: 20m}
+                  limits: {memory: 128Mi, cpu: 200m}
+                volumeMounts:
+                  - {name: workspace, mountPath: /workspace}
             containers:
               - name: cloudbeaver
                 image: {{ $image | quote }}
                 ports: [{name: http, containerPort: 8978}]
                 env:
-                  - {name: CB_ANONYMOUS_ACCESS_ENABLED, value: "false"}
-                  - {name: CB_REVERSE_PROXY_AUTH_ENABLED, value: "true"}
-                  - {name: CB_REVERSE_PROXY_AUTH_USER_HEADER, value: X-Authentik-Uid}
-                  - {name: CB_REVERSE_PROXY_AUTH_TEAM_HEADER, value: X-Authentik-Groups}
+                  - {name: CLOUDBEAVER_APP_ANONYMOUS_ACCESS_ENABLED, value: "false"}
                 resources:
                   requests: {memory: 512Mi, cpu: 100m}
                   limits: {memory: 2Gi, cpu: "1"}
