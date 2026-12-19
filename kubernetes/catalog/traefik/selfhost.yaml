@@ -17,7 +17,9 @@
     },
     "migration": {
       "status": "legacy-authoritative",
-      "legacyNeeds": [],
+      "legacyNeeds": [
+        "default/namespaces"
+      ],
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []

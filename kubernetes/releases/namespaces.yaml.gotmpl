@@ -1,0 +1,17 @@
+{{- $domain := required "Set infra.host to your deployment domain" .Values.infra.host }}
+{{- $selection := env "SELFHOST_PLAN_SELECTION" | default "{}" | mustFromJson }}
+gateway:
+  domain: {{ $domain | quote }}
+  tls:
+    extraListeners:
+      {{- if hasKey $selection "gitlab-ingress" }}
+      - name: gitlab-registry
+        hostname: {{ printf "registry.gitlab.%s" $domain | quote }}
+        secretName: gitlab-registry-tls
+      {{- end }}
+      {{- if hasKey $selection "coder" }}
+      - name: coder-workspaces
+        hostname: {{ printf "*.workspace.coder.%s" $domain | quote }}
+        secretName: coder-workspaces-tls
+      {{- end }}
+

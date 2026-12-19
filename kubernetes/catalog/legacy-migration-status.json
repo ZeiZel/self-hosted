@@ -1018,11 +1018,7 @@
         "service/vault",
         "social/stalwart"
       ],
-      "endpoints": [
-        "minio.db.svc.cluster.local",
-        "rabbitmq.db.svc.cluster.local",
-        "valkey-primary.db.svc.cluster.local"
-      ],
+      "endpoints": [],
       "reviewReferences": [],
       "license": "unknown",
       "authentication": "not-confirmed",
@@ -1109,7 +1105,9 @@
       "package": "traefik",
       "instance": "ingress/traefik",
       "version": "v37.2.0",
-      "needs": [],
+      "needs": [
+        "default/namespaces"
+      ],
       "endpoints": [
         "pangolin-client.infrastructure.svc.cluster.local"
       ],
@@ -1177,8 +1175,7 @@
         "service/vault"
       ],
       "endpoints": [
-        "postgresql.db.svc.cluster.local",
-        "stalwart.social.svc.cluster.local"
+        "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
       "license": "unknown",

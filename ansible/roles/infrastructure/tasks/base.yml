@@ -170,6 +170,15 @@
   changed_when: false
   tags: [infrastructure, base, cert-manager]
 
+- name: Complete certificate resources on the existing namespace release
+  ansible.builtin.command:
+    argv: [helmfile, -e, "{{ helmfile_environment }}", --selector, name=namespaces, "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+    chdir: "{{ kubernetes_path }}"
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_CERTIFICATES_READY: "true"
+  tags: [infrastructure, base, cert-manager]
+
 # 7. Authentik (SSO & identity provider)
 - name: Deploy Authentik
   ansible.builtin.command: >

@@ -5,6 +5,14 @@ releases:
 - name: {{ $release }}
   labels:
     app: {{ $release }}
+  {{- if eq $release "namespaces" }}
+  apiVersions:
+    - gateway.networking.k8s.io/v1/Gateway
+    {{- if eq (env "SELFHOST_CERTIFICATES_READY") "true" }}
+    - cert-manager.io/v1/Certificate
+    - cert-manager.io/v1/ClusterIssuer
+    {{- end }}
+  {{- end }}
   {{- if eq $v.repo "charts" }}
   chart: ./charts/{{ $v.chart }}
   {{- else if eq $v.repo "catalog" }}

@@ -1,4 +1,4 @@
-{{- if .Values.certManager.enabled }}
+{{- if and .Values.certManager.enabled (.Capabilities.APIVersions.Has "cert-manager.io/v1/ClusterIssuer") }}
 ---
 # Self-Signed ClusterIssuer for development/testing
 apiVersion: cert-manager.io/v1

@@ -1,0 +1,47 @@
+---
+# The Gateway API project publishes raw CRDs, separate from the Traefik release.
+- name: Inspect installed Gateway APIs without taking over an existing bundle
+  ansible.builtin.command:
+    argv: [kubectl, get, crd, gatewayclasses.gateway.networking.k8s.io, gateways.gateway.networking.k8s.io, httproutes.gateway.networking.k8s.io, --ignore-not-found, -o, name]
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+  register: gateway_existing
+  changed_when: false
+  check_mode: false
+
+- name: Require a complete existing Gateway API bundle
+  ansible.builtin.assert:
+    that:
+      - gateway_existing.stdout_lines | length in [0, 3]
+    fail_msg: "A partial Gateway API installation exists. Reconcile its owner before bootstrapping."
+
+- name: Install missing standard Gateway CRDs for a new cluster
+  when: gateway_existing.stdout_lines | length == 0 and not ansible_check_mode
+  block:
+    - name: Allocate a temporary file for the pinned standard CRDs
+      ansible.builtin.tempfile:
+        state: file
+      register: gateway_bundle
+    - name: Fetch the approved standard channel release
+      ansible.builtin.get_url:
+        url: "{{ gateway_crds_url }}"
+        dest: "{{ gateway_bundle.path }}"
+        checksum: "sha256:{{ gateway_crds_sha256 }}"
+        mode: "0600"
+    - name: Apply Gateway API definitions
+      ansible.builtin.command:
+        argv: [kubectl, apply, --server-side, --field-manager=selfhost-bootstrap, -f, "{{ gateway_bundle.path }}"]
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+    - name: Wait for the API resources to become established
+      ansible.builtin.command:
+        argv: [kubectl, wait, --for=condition=Established, --timeout=120s, crd/gatewayclasses.gateway.networking.k8s.io, crd/gateways.gateway.networking.k8s.io, crd/httproutes.gateway.networking.k8s.io]
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+      changed_when: false
+  always:
+    - name: Remove controller staging file
+      ansible.builtin.file:
+        path: "{{ gateway_bundle.path }}"
+        state: absent
+      when: gateway_bundle.path is defined

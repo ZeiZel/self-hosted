@@ -10,7 +10,7 @@ rbac:
 
 ingressRoute:
   dashboard:
-    enabled: true
+    enabled: false
     matchRule: Host(`traefik.localhost`)
     entryPoints:
       - web
@@ -40,7 +40,10 @@ providers:
   #     pollInterval: "5s"
   # See: ansible/pangolin/roles/pangolin_server/templates/traefik_config.yml.j2 for reference
 
+gatewayClass:
+  enabled: false
 gateway:
+  enabled: false
   listeners:
     web:
       namespacePolicy:

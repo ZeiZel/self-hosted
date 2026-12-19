@@ -47,6 +47,11 @@
       loop: "{{ approved_options.stdout | from_json | dict2items }}"
       no_log: true
 
+- name: Bootstrap Gateway API before installing the routing controller
+  ansible.builtin.include_tasks: gateway_crds.yml
+  when: selfhost_plan_routes | default(false) | bool or legacy_deployment_enabled | default(false) | bool
+  tags: [infrastructure, base, plan]
+
 - name: Include staged OpenBao installation
   ansible.builtin.include_tasks: openbao.yml
   when: openbao_enabled | bool

@@ -15,6 +15,7 @@ apps:
     namespace: ingress
     version: v37.2.0
     createNamespace: true
+    needs: [default/namespaces]
 
   cert-manager:
     repo: jetstack

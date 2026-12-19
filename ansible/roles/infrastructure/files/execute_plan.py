@@ -72,7 +72,8 @@ def main():
     keys = set()
     ordered = []
     for item in releases:
-        if set(item) != {"name", "namespace", "needs", "valueFiles"}:
+        if set(item) not in ({"name", "namespace", "needs", "valueFiles"},
+                             {"name", "namespace", "needs", "valueFiles", "chart", "chartDigest"}):
             raise ValueError("Invalid release fields")
         name, namespace = item["name"], item["namespace"]
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
@@ -206,6 +207,11 @@ def main():
         if not args.check:
             consumer_databases.provision(consumers.get(key, []))
             command(base + ["apply", "--suppress-secrets"] + flags, root, env)
+            if key == "service/cert-manager" and "default/namespaces" in keys:
+                env["SELFHOST_CERTIFICATES_READY"] = "true"
+                namespace_flags = next(r[3] for r in ordered if r[2] == "default/namespaces")
+                command(["helmfile", "-e", environment, "--selector", "name=namespaces,namespace=default",
+                         "apply", "--suppress-secrets"] + namespace_flags, root, env)
             completed.append(key)
             state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             fd, tmp = tempfile.mkstemp(dir=state_path.parent, prefix=".plan-")

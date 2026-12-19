@@ -96,7 +96,9 @@ def read_plan(root, path, digest, kubeconfig):
     current = subprocess.check_output(["kubectl", "--kubeconfig", kubeconfig, "config", "current-context"], text=True).strip()
     if current != plan["context"]:
         raise ValueError("stale context")
-    return project(plan.get("options", {}))
+    options = project(plan.get("options", {}))
+    options["selfhost_plan_routes"] = any(r.get("name") == "traefik" and r.get("namespace") == "ingress" for r in plan["releases"])
+    return options
 
 
 if __name__ == "__main__":

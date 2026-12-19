@@ -224,3 +224,6 @@ keda_operator_service_account: keda-operator
 security_components: {}
 security_component_capacity_mib: 0
 security_component_capacity_millicores: 0
+
+gateway_crds_url: "https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.3.0/standard-install.yaml"
+gateway_crds_sha256: "78796d5c51450fc55d8dc8092ba8137f8c807982d7508d7875d5c537a24082b9"
