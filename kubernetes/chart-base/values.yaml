@@ -89,6 +89,12 @@ rbac:
 networkPolicy:
   enabled: false
   gatewayIngress: true
+  protectedProxy:
+    enabled: false
+    namespace: egress
+    release: xray-egress
+    port: 1080
+    internalEgress: []
   allowDB: false
   baselineEgress: []
   connectionEgress: []
