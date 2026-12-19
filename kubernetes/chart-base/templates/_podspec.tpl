@@ -20,7 +20,11 @@ startupProbe, lifecycle, workingDir.
   args: ['export database__connection__password="$(cat /vault/secrets/mysql_password)"; case "$database__connection__password" in ""|"<no value>") exit 1;; esac; exec docker-entrypoint.sh node current/index.js']
   {{- else if $migrateVaultwarden }}
   command: ["/bin/sh", "-ec"]
-  args: ['export DATABASE_URL="$(cat /vault/secrets/database_url)" ADMIN_TOKEN="$(cat /vault/secrets/admin_token)"; case "$DATABASE_URL:$ADMIN_TOKEN" in :*|*:|*"<no value>"*) exit 1;; esac; exec /start.sh']
+  {{- if $migration.smtpEnabled }}
+  args: ['export DATABASE_URL="$(cat /vault/secrets/database_url)" ADMIN_TOKEN="$(cat /vault/secrets/admin_token)" SMTP_PASSWORD="$(cat /vault/secrets/smtp_password)"; for secret in "$DATABASE_URL" "$ADMIN_TOKEN" "$SMTP_PASSWORD"; do case "$secret" in ""|"<no value>") exit 1;; esac; done; exec /start.sh']
+  {{- else }}
+  args: ['export DATABASE_URL="$(cat /vault/secrets/database_url)" ADMIN_TOKEN="$(cat /vault/secrets/admin_token)"; for secret in "$DATABASE_URL" "$ADMIN_TOKEN"; do case "$secret" in ""|"<no value>") exit 1;; esac; done; exec /start.sh']
+  {{- end }}
   {{- else if $migrateWait }}
   command: ["/bin/sh", "-ec"]
   args: ['until pg_isready -h postgresql.db.svc.cluster.local -p 5432 -q; do sleep 5; done']

@@ -31,6 +31,10 @@
 {{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-secret-%s" $file) $path }}
 {{- $_ := set $annotations (printf "vault.hashicorp.com/agent-inject-template-%s" $file) (printf "{{ with secret %q }}{{ .Data.data.%s }}{{ end }}" $path $key) }}
 {{- end }}
+{{- if $migration.smtpEnabled }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject-secret-smtp_password" $path }}
+{{- $_ := set $annotations "vault.hashicorp.com/agent-inject-template-smtp_password" (printf "{{ with secret %q }}{{ .Data.data.smtp_password }}{{ end }}" $path) }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- if $top.Values.kubernetesDiscoveryOnly }}

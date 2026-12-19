@@ -52,6 +52,7 @@ vaultMigration:
   enabled: false
   role: ""
   path: ""
+  smtpEnabled: false
 logging:
   mode: elastic
 
