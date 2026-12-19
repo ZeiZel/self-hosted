@@ -45,6 +45,11 @@
   when: security_profile_enabled | bool
   tags: [infrastructure, security]
 
+- name: Include optional delivery security gate
+  ansible.builtin.include_tasks: security_gate.yml
+  when: security_gate_enabled | bool
+  tags: [infrastructure, security]
+
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
   when: selfhost_plan_path | default('') | length > 0
