@@ -1,0 +1,76 @@
+{{- $cfg := .Values.defectdojo | default dict -}}
+{{- $host := required "Set defectdojo.host" $cfg.host -}}
+{{- $auth := required "Set defectdojo.authentikAddress" $cfg.authentikAddress -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "defectdojo.host must be a DNS name" }}{{- end -}}
+{{- $apiHost := required "Set defectdojo.apiHost" $cfg.apiHost -}}
+{{- $apiMiddleware := required "Set defectdojo.apiMiddleware to a machine-authentication middleware" $cfg.apiMiddleware -}}
+{{- $storage := required "Set defectdojo.mediaStorageClass to a ReadWriteMany storage class" $cfg.mediaStorageClass -}}
+{{- $adminUser := required "Set defectdojo.bootstrapAdminUser" $cfg.bootstrapAdminUser -}}
+{{- $adminEmail := required "Set defectdojo.bootstrapAdminEmail" $cfg.bootstrapAdminEmail -}}
+{{- if or (eq $host $apiHost) (not (regexMatch "^[a-zA-Z0-9.-]+$" $apiHost)) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" $apiMiddleware)) -}}{{ fail "DefectDojo machine API needs a distinct DNS host and named middleware" }}{{- end -}}
+{{- $django := required "Set defectdojo.djangoImage" $cfg.djangoImage -}}
+{{- $nginx := required "Set defectdojo.nginxImage" $cfg.nginxImage -}}
+{{- range $image := list $django $nginx -}}{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "DefectDojo images must be pinned by digest" }}{{- end -}}{{- end }}
+defectdojo:
+  host: {{ $host | quote }}
+  apiHost: {{ $apiHost | quote }}
+  apiMiddleware: {{ $apiMiddleware | quote }}
+  djangoImage: {{ $django | quote }}
+  bootstrapAdminUser: {{ $adminUser | quote }}
+  bootstrapAdminEmail: {{ $adminEmail | quote }}
+chart-base:
+  pvcs: [{name: media, accessModes: [ReadWriteMany], storageClass: {{ $storage | quote }}, size: {{ $cfg.mediaSize | default "20Gi" | quote }}}]
+  workloads:
+{{- range $component := list "web" "worker" "beat" }}
+    - name: {{ $component }}
+      kind: Deployment
+      replicas: 1
+      strategy: {type: Recreate}
+      serviceAccountName: defectdojo-{{ $component }}
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: defectdojo-{{ $component }}
+        vault.hashicorp.com/agent-inject-containers: django
+{{- range $field := list "database_url" "broker_url" "secret_key" "credential_key" }}
+        vault.hashicorp.com/agent-inject-secret-{{ $field }}: secret/data/defectdojo/runtime
+        vault.hashicorp.com/agent-inject-template-{{ $field }}: '{{`{{ with secret "secret/data/defectdojo/runtime" }}{{ index .Data.data "`}}{{ $field }}{{`" }}{{ end }}`}}'
+{{- end }}
+      containers:
+        - name: django
+          image: {{ $django | quote }}
+          command: [/bin/sh, -ec]
+          args:
+            - 'export DD_DATABASE_URL="$(cat /vault/secrets/database_url)" DD_CELERY_BROKER_URL="$(cat /vault/secrets/broker_url)" DD_SECRET_KEY="$(cat /vault/secrets/secret_key)" DD_CREDENTIAL_AES_256_KEY="$(cat /vault/secrets/credential_key)"; exec {{ if eq $component "web" }}/entrypoint-uwsgi.sh{{ else if eq $component "worker" }}/entrypoint-celery-worker.sh{{ else }}/entrypoint-celery-beat.sh{{ end }}'
+          env:
+            - {name: DD_DEBUG, value: "False"}
+            - {name: DD_ALLOWED_HOSTS, value: {{ printf "%s,%s" $host $apiHost | quote }}}
+            - {name: DD_SITE_URL, value: {{ printf "https://%s" $host | quote }}}
+          resources: {requests: {cpu: 100m, memory: 512Mi}, limits: {cpu: "2", memory: 2Gi}}
+          volumeMounts: [{name: media, mountPath: /app/media}, {name: tmp, mountPath: /tmp}]
+{{- if eq $component "web" }}
+          startupProbe: {tcpSocket: {port: 3031}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: 3031}}
+          livenessProbe: {tcpSocket: {port: 3031}}
+        - name: nginx
+          image: {{ $nginx | quote }}
+          env:
+            - {name: DD_UWSGI_HOST, value: "127.0.0.1"}
+            - {name: DD_UWSGI_PORT, value: "3031"}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          volumeMounts: [{name: media, mountPath: /usr/share/nginx/html/media}, {name: nginx-tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+{{- end }}
+      volumes:
+        - {name: media, persistentVolumeClaim: {claimName: defectdojo-media}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+{{- if eq $component "web" }}
+        - {name: nginx-tmp, emptyDir: {sizeLimit: 128Mi}}
+{{- end }}
+{{- end }}
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}

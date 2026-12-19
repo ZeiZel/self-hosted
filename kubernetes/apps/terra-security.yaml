@@ -1,0 +1,22 @@
+apps:
+  sonarqube:
+    repo: charts
+    chart: sonarqube
+    namespace: code
+    version: 1.0.0
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres]
+  dependency-track:
+    repo: charts
+    chart: dependency-track
+    namespace: code
+    version: 1.0.0
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres]
+  defectdojo:
+    repo: charts
+    chart: defectdojo
+    namespace: code
+    version: 1.0.0
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres, db/valkey]

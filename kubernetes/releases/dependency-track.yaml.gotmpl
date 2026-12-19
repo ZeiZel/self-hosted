@@ -1,0 +1,83 @@
+{{- $cfg := index .Values "dependency-track" | default dict -}}
+{{- if ne ($cfg.major | default "") "4" -}}{{ fail "Dependency-Track integration supports v4 only; select and verify a v4 image" }}{{- end -}}
+{{- $apiImage := required "Set dependency-track.apiImage" $cfg.apiImage -}}
+{{- $webImage := required "Set dependency-track.frontendImage" $cfg.frontendImage -}}
+{{- range $image := list $apiImage $webImage -}}{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "Dependency-Track images must be pinned by digest" }}{{- end -}}{{- end -}}
+{{- $argv := required "Set dependency-track.apiArgv to the API image entrypoint and arguments" $cfg.apiArgv -}}
+{{- $host := required "Set dependency-track.host" $cfg.host -}}
+{{- $apiHost := required "Set dependency-track.apiHost" $cfg.apiHost -}}
+{{- $auth := required "Set dependency-track.authentikAddress" $cfg.authentikAddress -}}
+{{- $issuer := required "Set dependency-track.oidcIssuer" $cfg.oidcIssuer -}}
+{{- $client := required "Set dependency-track.oidcClientID" $cfg.oidcClientID -}}
+{{- if or (not (regexMatch "^[a-zA-Z0-9.-]+$" $host)) (not (regexMatch "^[a-zA-Z0-9.-]+$" $apiHost)) (not (hasPrefix "https://" $issuer)) -}}{{ fail "Dependency-Track requires DNS hostnames and an HTTPS OIDC issuer" }}{{- end }}
+dependencyTrack:
+  host: {{ $host | quote }}
+  apiHost: {{ $apiHost | quote }}
+  apiMiddleware: {{ $cfg.apiMiddleware | default "" | quote }}
+chart-base:
+  workloads:
+    - name: api
+      kind: Deployment
+      replicas: 1
+      strategy: {type: Recreate}
+      serviceAccountName: dependency-track-api
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: dependency-track
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/dependency-track/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/dependency-track/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
+      containers:
+        - name: api
+          image: {{ $apiImage | quote }}
+          command: [/bin/sh, -ec]
+          args:
+            - 'export ALPINE_DATABASE_PASSWORD="$(cat /vault/secrets/db_password)"; exec "$@"'
+            - selfhost
+            {{- range $arg := $argv }}
+            - {{ $arg | quote }}
+            {{- end }}
+          env:
+            - {name: HOME, value: /data}
+            - {name: ALPINE_DATABASE_MODE, value: external}
+            - {name: ALPINE_DATABASE_DRIVER, value: org.postgresql.Driver}
+            - {name: ALPINE_DATABASE_URL, value: "jdbc:postgresql://postgresql.db.svc.cluster.local:5432/dependencytrack"}
+            - {name: ALPINE_DATABASE_USERNAME, value: dependencytrack}
+            - {name: ALPINE_OIDC_ENABLED, value: "true"}
+            - {name: ALPINE_OIDC_ISSUER, value: {{ $issuer | quote }}}
+            - {name: ALPINE_OIDC_CLIENT_ID, value: {{ $client | quote }}}
+            - {name: ALPINE_OIDC_USERNAME_CLAIM, value: sub}
+            - {name: ALPINE_OIDC_USER_PROVISIONING, value: "false"}
+            - {name: ALPINE_OIDC_TEAM_SYNCHRONIZATION, value: "true"}
+            - {name: ALPINE_CORS_ENABLED, value: "true"}
+            - {name: ALPINE_CORS_ALLOW_ORIGIN, value: {{ printf "https://%s" $host | quote }}}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 250m, memory: 2Gi}, limits: {cpu: "2", memory: 4Gi}}
+          volumeMounts: [{name: data, mountPath: /data}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 80, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: dependency-track-data}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+    - name: frontend
+      kind: Deployment
+      replicas: 1
+      serviceAccountName: dependency-track-frontend
+      containers:
+        - name: frontend
+          image: {{ $webImage | quote }}
+          env:
+            - {name: API_BASE_URL, value: {{ printf "https://%s" $apiHost | quote }}}
+            - {name: OIDC_ISSUER, value: {{ $issuer | quote }}}
+            - {name: OIDC_CLIENT_ID, value: {{ $client | quote }}}
+          ports: [{name: http, containerPort: 8080}]
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {cpu: 500m, memory: 256Mi}}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+          startupProbe: {tcpSocket: {port: http}, failureThreshold: 30, periodSeconds: 5}
+          readinessProbe: {tcpSocket: {port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 128Mi}}]
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}

@@ -1,0 +1,88 @@
+# Include explicitly from a protected project. Scanner images and endpoints are
+# supplied through protected project variables; images must be pinned.
+selfhost:sast:
+  stage: test
+  image: $SELFHOST_SEMGREP_IMAGE
+  rules:
+    - if: '$SELFHOST_SAST_ENABLED == "true" && $SELFHOST_SEMGREP_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  script:
+    - test -f "$SELFHOST_SEMGREP_RULES" -o -d "$SELFHOST_SEMGREP_RULES"
+    - semgrep scan --config "$SELFHOST_SEMGREP_RULES" --metrics off --gitlab-sast --output gl-sast-report.json .
+    - semgrep scan --config "$SELFHOST_SEMGREP_RULES" --metrics off --json --output semgrep-report.json .
+  artifacts:
+    when: always
+    expire_in: 7 days
+    reports:
+      sast: gl-sast-report.json
+    paths:
+      - semgrep-report.json
+
+selfhost:sbom:
+  stage: test
+  image: $SELFHOST_TRIVY_IMAGE
+  rules:
+    - if: '$SELFHOST_SBOM_ENABLED == "true" && $SELFHOST_TRIVY_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  script:
+    - trivy fs --scanners vuln --format cyclonedx --output sbom.cdx.json .
+  artifacts:
+    expire_in: 7 days
+    paths:
+      - sbom.cdx.json
+
+selfhost:dependency-track:
+  stage: deploy
+  image: $SELFHOST_CURL_IMAGE
+  needs: ["selfhost:sbom"]
+  rules:
+    - if: '$SELFHOST_DEPENDENCY_TRACK_ENABLED == "true" && $SELFHOST_SBOM_ENABLED == "true" && $SELFHOST_TRIVY_IMAGE =~ /@sha256:[0-9a-f]{64}$/ && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_CURL_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  id_tokens:
+    SELFHOST_VAULT_TOKEN:
+      aud: $SELFHOST_VAULT_AUDIENCE
+  secrets:
+    SELFHOST_DTRACK_TOKEN:
+      vault: $SELFHOST_DTRACK_VAULT_PATH
+      token: $SELFHOST_VAULT_TOKEN
+      file: false
+  script:
+    - 'case "$SELFHOST_DTRACK_URL" in https://*) ;; *) exit 1 ;; esac'
+    - 'curl --fail --silent --show-error --request POST "$SELFHOST_DTRACK_URL/api/v1/bom" --header "X-Api-Key: $SELFHOST_DTRACK_TOKEN" --form "autoCreate=false" --form "project=$SELFHOST_DTRACK_PROJECT_ID" --form "bom=@sbom.cdx.json"'
+
+selfhost:defectdojo:
+  stage: deploy
+  image: $SELFHOST_CURL_IMAGE
+  needs: ["selfhost:sast"]
+  rules:
+    - if: '$SELFHOST_DEFECTDOJO_ENABLED == "true" && $SELFHOST_SAST_ENABLED == "true" && $SELFHOST_SEMGREP_IMAGE =~ /@sha256:[0-9a-f]{64}$/ && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_CURL_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  id_tokens:
+    SELFHOST_VAULT_TOKEN:
+      aud: $SELFHOST_VAULT_AUDIENCE
+  secrets:
+    SELFHOST_DOJO_TOKEN:
+      vault: $SELFHOST_DOJO_VAULT_PATH
+      token: $SELFHOST_VAULT_TOKEN
+      file: false
+  script:
+    - 'case "$SELFHOST_DOJO_URL" in https://*) ;; *) exit 1 ;; esac'
+    - 'curl --fail --silent --show-error --request POST "$SELFHOST_DOJO_URL/api/v2/reimport-scan/" --header "Authorization: Token $SELFHOST_DOJO_TOKEN" --form "test=$SELFHOST_DOJO_TEST_ID" --form "scan_type=Semgrep JSON Report" --form "commit_hash=$CI_COMMIT_SHA" --form "build_id=$CI_PIPELINE_ID" --form "file=@semgrep-report.json"'
+
+selfhost:sonarqube:
+  stage: test
+  image: $SELFHOST_SONAR_IMAGE
+  rules:
+    - if: '$SELFHOST_SONAR_ENABLED == "true" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_SONAR_IMAGE =~ /@sha256:[0-9a-f]{64}$/'
+    - when: never
+  id_tokens:
+    SELFHOST_VAULT_TOKEN:
+      aud: $SELFHOST_VAULT_AUDIENCE
+  secrets:
+    SONAR_TOKEN:
+      vault: $SELFHOST_SONAR_VAULT_PATH
+      token: $SELFHOST_VAULT_TOKEN
+      file: false
+  script:
+    - 'case "$SONAR_HOST_URL" in https://*) ;; *) exit 1 ;; esac'
+    - sonar-scanner -Dsonar.projectKey="$SELFHOST_SONAR_PROJECT_KEY" -Dsonar.scm.revision="$CI_COMMIT_SHA" -Dsonar.sources=.

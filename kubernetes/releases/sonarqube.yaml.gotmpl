@@ -1,0 +1,49 @@
+{{- $cfg := .Values.sonarqube | default dict -}}
+{{- $image := required "Set sonarqube.image to a Community Build digest" $cfg.image -}}
+{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "SonarQube image must be pinned by digest" }}{{- end -}}
+{{- $host := required "Set sonarqube.host" $cfg.host -}}
+{{- $auth := required "Set sonarqube.authentikAddress" $cfg.authentikAddress -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $host) -}}{{ fail "sonarqube.host must be a DNS name" }}{{- end }}
+sonarqube:
+  host: {{ $host | quote }}
+  apiMiddleware: {{ $cfg.apiMiddleware | default "" | quote }}
+chart-base:
+  workloads:
+    - kind: Deployment
+      replicas: 1
+      strategy: {type: Recreate}
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: sonarqube
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/sonarqube/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/sonarqube/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
+      initContainers:
+        - name: check-kernel
+          image: busybox:1.36.1
+          command: [/bin/sh, -ec]
+          args: ['test "$(cat /proc/sys/vm/max_map_count)" -ge 262144']
+          resources: {requests: {cpu: 10m, memory: 16Mi}, limits: {cpu: 100m, memory: 64Mi}}
+      containers:
+        - name: sonarqube
+          image: {{ $image | quote }}
+          command: [/bin/sh, -ec]
+          args: ['export SONAR_JDBC_PASSWORD="$(cat /vault/secrets/db_password)"; exec /opt/sonarqube/docker/entrypoint.sh']
+          env:
+            - {name: SONAR_JDBC_URL, value: "jdbc:postgresql://postgresql.db.svc.cluster.local:5432/sonarqube"}
+            - {name: SONAR_JDBC_USERNAME, value: sonarqube}
+          ports: [{name: http, containerPort: 9000}]
+          resources: {requests: {cpu: 500m, memory: 2Gi}, limits: {cpu: "2", memory: 4Gi}}
+          volumeMounts: [{name: data, mountPath: /opt/sonarqube/data}, {name: extensions, mountPath: /opt/sonarqube/extensions}, {name: logs, mountPath: /opt/sonarqube/logs}, {name: tmp, mountPath: /opt/sonarqube/temp}, {name: system-tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /api/system/status, port: http}, failureThreshold: 80, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /api/system/status, port: http}}
+          livenessProbe: {tcpSocket: {port: http}}
+      volumes:
+        - {name: data, persistentVolumeClaim: {claimName: sonarqube-data}}
+        - {name: extensions, persistentVolumeClaim: {claimName: sonarqube-extensions}}
+        - {name: logs, emptyDir: {sizeLimit: 256Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 1Gi}}
+        - {name: system-tmp, emptyDir: {sizeLimit: 256Mi}}
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}
