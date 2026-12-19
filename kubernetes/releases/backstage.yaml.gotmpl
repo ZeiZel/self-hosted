@@ -1,0 +1,51 @@
+{{- $cfg := .Values.backstage | default dict -}}
+{{- $image := required "Set backstage.image to a site-built image digest" $cfg.image -}}
+{{- if not (regexMatch "^[a-zA-Z0-9._:/-]+@sha256:[a-f0-9]{64}$" $image) -}}{{ fail "Backstage image must be pinned by digest" }}{{- end -}}
+{{- $host := required "Set backstage.host" $cfg.host -}}
+{{- $auth := required "Set backstage.authentikAddress" $cfg.authentikAddress -}}
+{{- $metadata := required "Set backstage.oidcMetadataURL" $cfg.oidcMetadataURL -}}
+{{- $client := required "Set backstage.oidcClientID" $cfg.oidcClientID -}}
+{{- $gitlabHost := required "Set backstage.gitlabHost" $cfg.gitlabHost -}}
+{{- $gitlabURL := required "Set backstage.gitlabAPIURL" $cfg.gitlabAPIURL -}}
+{{- $catalog := required "Set backstage.publicCatalogURL" $cfg.publicCatalogURL -}}
+{{- range $u := list $auth $metadata $gitlabURL $catalog -}}{{- if not (hasPrefix "https://" $u) -}}{{ fail "Backstage service URLs must use HTTPS" }}{{- end -}}{{- end }}
+chart-base:
+  workloads:
+    - kind: Deployment
+      replicas: 1
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: backstage
+        vault.hashicorp.com/agent-inject-secret-db_password: secret/data/backstage/runtime
+        vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-oidc_secret: secret/data/backstage/runtime
+        vault.hashicorp.com/agent-inject-template-oidc_secret: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.oidc_secret }}{{ end }}`}}'
+        vault.hashicorp.com/agent-inject-secret-gitlab_token: secret/data/backstage/runtime
+        vault.hashicorp.com/agent-inject-template-gitlab_token: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.gitlab_token }}{{ end }}`}}'
+      containers:
+        - name: backstage
+          image: {{ $image | quote }}
+          command: [/bin/sh, -ec]
+          args: ['export BACKSTAGE_POSTGRES_PASSWORD="$(cat /vault/secrets/db_password)" BACKSTAGE_OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_secret)" BACKSTAGE_GITLAB_TOKEN="$(cat /vault/secrets/gitlab_token)"; exec node packages/backend --config /etc/backstage/app-config.yaml']
+          env:
+            - {name: BACKSTAGE_BASE_URL, value: {{ printf "https://%s" $host | quote }}}
+            - {name: BACKSTAGE_OIDC_METADATA_URL, value: {{ $metadata | quote }}}
+            - {name: BACKSTAGE_OIDC_CLIENT_ID, value: {{ $client | quote }}}
+            - {name: BACKSTAGE_GITLAB_HOST, value: {{ $gitlabHost | quote }}}
+            - {name: BACKSTAGE_GITLAB_API_URL, value: {{ $gitlabURL | quote }}}
+            - {name: BACKSTAGE_PUBLIC_CATALOG_URL, value: {{ $catalog | quote }}}
+          ports: [{name: http, containerPort: 7007}]
+          resources: {requests: {cpu: 100m, memory: 256Mi}, limits: {cpu: "1", memory: 1Gi}}
+          volumeMounts: [{name: config, mountPath: /etc/backstage, readOnly: true}, {name: tmp, mountPath: /tmp}]
+          startupProbe: {httpGet: {path: /.backstage/health/v1/readiness, port: http}, failureThreshold: 40, periodSeconds: 5}
+          readinessProbe: {httpGet: {path: /.backstage/health/v1/readiness, port: http}}
+          livenessProbe: {httpGet: {path: /.backstage/health/v1/liveness, port: http}}
+      volumes:
+        - {name: config, configMap: {name: backstage-config}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+  routing:
+    identity:
+      enabled: true
+      address: {{ $auth | quote }}
+    httpRoutes:
+      - {host: {{ $host | quote }}, port: 7007}
