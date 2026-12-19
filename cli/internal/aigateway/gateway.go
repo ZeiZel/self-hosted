@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	_ "modernc.org/sqlite"
 )
 
@@ -39,11 +40,12 @@ type Grant struct {
 	DailyRequests int      `json:"dailyRequests"`
 }
 type Config struct {
-	Socket        string   `json:"socket"`
-	Database      string   `json:"database"`
-	Routes        []Route  `json:"routes"`
-	Grants        []Grant  `json:"grants"`
-	InternalCIDRs []string `json:"internalCIDRs"`
+	Authentication identityverify.Config `json:"authentication"`
+	Socket         string                `json:"socket"`
+	Database       string                `json:"database"`
+	Routes         []Route               `json:"routes"`
+	Grants         []Grant               `json:"grants"`
+	InternalCIDRs  []string              `json:"internalCIDRs"`
 }
 type Gateway struct {
 	config  Config
