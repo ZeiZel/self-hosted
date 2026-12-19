@@ -139,7 +139,7 @@ def main():
     # Activate just the selected, locked releases for this subprocess. Never
     # express unselected releases as installed=false, which would delete them.
     env["SELFHOST_PLAN_SELECTION"] = json.dumps(
-        {name: {"installed": True} for name, namespace, _, _, _ in ordered},
+        {r["name"]: {"installed": True, "needs": r["needs"]} for r in releases},
         sort_keys=True, separators=(",", ":"))
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):

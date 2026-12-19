@@ -78,6 +78,7 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 	stack := []string{}
 	ordered := []Release{}
 	dedicated := map[string]string{}
+	redisUse := map[string]string{}
 	var visit func(string, string) error
 	visit = func(id, reason string) error {
 		if stateByID[id] == 2 {
@@ -126,7 +127,7 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 		seenRequirements := map[string]bool{}
 		for _, req := range reqs {
 			if req.Capability == "" || seenRequirements[req.Capability] {
-				return nil, fmt.Errorf("%s: duplicate or empty capability requirement", id)
+				return fmt.Errorf("%s: duplicate or empty capability requirement", id)
 			}
 			seenRequirements[req.Capability] = true
 			active, err := enabled(req, fields)
@@ -171,7 +172,41 @@ func resolve(c *catalog.Catalog, state *instances.State, cluster string, provide
 		disabled = unique(disabled)
 		stateByID[id] = 1
 		stack = append(stack, id)
-		needs := append(append([]string{}, e.Needs...), providerNeeds...)
+		needs := append([]string{}, providerNeeds...)
+		for _, previous := range e.Needs {
+			capability := map[string]string{"db/valkey": "redis", "db/minio": "s3"}[previous]
+			selected := i.Providers[capability]
+			if capability == "" || selected == "" {
+				needs = append(needs, previous)
+				continue
+			}
+			provider, found := providers[selected]
+			if !found || provider.Capability != capability || provider.Release == previous {
+				return fmt.Errorf("%s requires a replacement %s provider", id, capability)
+			}
+			_, use, err := CutoverValues(c.Root, i, provider)
+			if err != nil {
+				return err
+			}
+			if capability == "redis" {
+				if prior := redisUse[selected]; prior != "" && prior != use {
+					return fmt.Errorf("%s cannot mix cache and durable consumers", selected)
+				}
+				redisUse[selected] = use
+			}
+			if provider.Mode == "dedicated" {
+				if prior := dedicated[selected]; prior != "" && prior != id {
+					return fmt.Errorf("%s already has a dedicated consumer", selected)
+				}
+				dedicated[selected] = id
+			}
+			if !activeCapabilities[capability] {
+				usage[selected] = append(usage[selected], id)
+			}
+			if provider.Mode != "external" {
+				needs = append(needs, provider.Release)
+			}
+		}
 		sort.Strings(needs)
 		needs = unique(needs)
 		for _, need := range needs {
