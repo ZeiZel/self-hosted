@@ -30,6 +30,7 @@ def main():
         raise ValueError("Legacy registry is empty")
     outputs = {}
     exceptions = []
+    inventory = []
     for name, entry in sorted(legacy.items()):
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(entry, dict):
             raise ValueError("Invalid registry entry")
@@ -64,7 +65,7 @@ def main():
             existing = yaml.safe_load(target.read_text(encoding="utf-8-sig"))
             if not isinstance(existing, dict) or existing.get("metadata", {}).get("legacyOrigin") != name:
                 raise ValueError("Existing metadata is not linked to the expected legacy release")
-            if args.refresh_links:
+            if args.refresh_links or existing.get("spec", {}).get("source", {}).get("type") == "legacy":
                 if existing["metadata"].get("name") != name or existing.get("spec", {}).get("source", {}).get("type") != "legacy":
                     raise ValueError("Only linked legacy descriptors may be refreshed: " + name)
                 existing["metadata"]["version"] = version
@@ -76,10 +77,32 @@ def main():
             for key in ("settings", "bindings"):
                 if key in existing.get("spec", {}):
                     manifest["spec"][key] = existing["spec"][key]
+        # Record public service DNS names only. Do not copy connection strings,
+        # chart literals or credential-bearing values to the migration log.
+        paths = [root / "releases" / v for v in (entry.get("valueFiles") or [name + ".yaml.gotmpl"])]
+        if repo == "charts":
+            paths.append(root / "charts" / chart / "values.yaml")
+        endpoints = set()
+        for path in paths:
+            if not path.resolve().is_relative_to(root) or not path.is_file():
+                continue
+            endpoints.update(re.findall(r"(?<![a-z0-9.-])([a-z0-9-]+[.][a-z0-9-]+[.]svc[.]cluster[.]local)", path.read_text(encoding="utf-8-sig")))
+        bindings = {"postgresql": "postgres", "valkey-primary": "valkey", "valkey-master": "valkey", "valkey-headless": "valkey"}
+        referenced = {"db/" + bindings.get(host.split(".")[0], host.split(".")[0]) for host in endpoints if ".db.svc." in host}
+        spec = manifest["spec"]
+        inventory.append({"legacyID": name, "package": name, "instance": namespace + "/" + name,
+                          "version": version, "needs": needs, "endpoints": sorted(endpoints),
+                          "reviewReferences": sorted(referenced.difference(needs)),
+                          "license": manifest["metadata"].get("license", "unknown"),
+                          "authentication": spec.get("authentication", {}).get("nativeSSO", "unclassified"),
+                          "backup": spec.get("backup", {}).get("assets", []),
+                          "explicitBindings": sorted(spec.get("bindings", {})),
+                          "status": "legacy-authoritative", "replacement": REPLACEMENTS.get(name),
+                          "preserveData": True})
         outputs[target] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
         if reasons:
             exceptions.append({"id": name, "status": "legacy-authoritative", "reasons": reasons})
-    status = {"schemaVersion": 1, "registryEntries": len(legacy), "linked": len(outputs), "exceptions": exceptions}
+    status = {"schemaVersion": 1, "registryEntries": len(legacy), "linked": len(outputs), "instances": inventory, "exceptions": exceptions}
     outputs[root / "catalog" / "legacy-migration-status.json"] = json.dumps(status, indent=2, ensure_ascii=False) + "\n"
     for file, data in outputs.items():
         if not args.refresh_links and file.exists() and file.read_text(encoding="utf-8-sig") != data:
