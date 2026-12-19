@@ -5,8 +5,10 @@
       - selfhost_personal_services_enabled | default(false) | bool
       - selfhost_personal_binary | default('') is match('^/')
       - selfhost_personal_services | default([]) | length > 0
-      - item.name in ['ai-gateway', 'mcp-broker']
+      - item.name in ['ai-gateway', 'mcp-broker', 'api-serve']
       - item.config is mapping
+      - item.name != 'api-serve' or (item.config.enabled | default(false) | bool)
+      - item.name != 'api-serve' or not (item.config.trustedAuthProxy | default(false) | bool) or item.bridge is defined
       - item.config.socket == '/run/selfhost-' ~ item.name ~ '/service.sock'
       - item.config.database == '/var/lib/selfhost-' ~ item.name ~ '/state.db'
     fail_msg: Configure an absolute binary and explicit private service configurations.
