@@ -62,7 +62,8 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		ordered, e := dependencies.Resolve(c, state, g.Cluster, providers)
+		resolution, e := dependencies.ResolveDetailed(c, state, g.Cluster, providers)
+		ordered := resolution.Releases
 		if e != nil {
 			return e
 		}
@@ -151,7 +152,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 			}
 			plan.Releases = append(plan.Releases, item)
 		}
-		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "releases": plan.Releases})
+		lock, e := write("lock", map[string]any{"revision": revision, "context": target, "cluster": g.Cluster, "environment": g.Environment, "packages": ordered, "providers": resolution.Providers, "releases": plan.Releases})
 		if e != nil {
 			return e
 		}
