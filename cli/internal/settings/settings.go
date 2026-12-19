@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net"
+	"net/mail"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,7 +15,9 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/resources"
 	"gopkg.in/yaml.v3"
 )
 
@@ -21,6 +26,7 @@ type Package struct {
 	Native   bool
 	Schema   Schema
 	Bindings map[string]string
+	Defaults map[string]any
 }
 
 func confined(base, name string) (string, error) {
@@ -47,6 +53,9 @@ func Load(root, id string) (*Package, error) {
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", id)
 	if _, err := os.Lstat(filepath.Join(base, "selfhost.yaml")); os.IsNotExist(err) {
+		if _, e := confined(base, "Chart.yaml"); e == nil {
+			return basicSettings(base)
+		}
 		return nativeSettings(root, id)
 	}
 	file, e := confined(base, "selfhost.yaml")
@@ -60,7 +69,8 @@ func Load(root, id string) (*Package, error) {
 	var manifest struct {
 		Spec struct {
 			Settings struct {
-				Schema any `yaml:"schema"`
+				Schema   any            `yaml:"schema"`
+				Defaults map[string]any `yaml:"defaults"`
 			} `yaml:"settings"`
 			Bindings map[string]struct {
 				Target string `yaml:"target"`
@@ -110,6 +120,33 @@ func Load(root, id string) (*Package, error) {
 	if schema == nil {
 		return nil, fmt.Errorf("package has no settings schema; create a draft schema before editing")
 	}
+	normalized, e := json.Marshal(schema)
+	if e != nil {
+		return nil, fmt.Errorf("invalid settings schema")
+	}
+	if e = json.Unmarshal(normalized, &schema); e != nil {
+		return nil, fmt.Errorf("invalid settings schema")
+	}
+	defaults := manifest.Spec.Settings.Defaults
+	if defaults == nil {
+		defaults = map[string]any{}
+	}
+	normalized, e = json.Marshal(defaults)
+	if e != nil {
+		return nil, fmt.Errorf("invalid package defaults")
+	}
+	if e = json.Unmarshal(normalized, &defaults); e != nil {
+		return nil, fmt.Errorf("invalid package defaults")
+	}
+	schema, e = ExpandReferences(schema)
+	if e != nil {
+		return nil, e
+	}
+	if _, ok := schema["type"]; !ok {
+		if _, exists := schema["properties"]; exists {
+			schema["type"] = "object"
+		}
+	}
 	if schema["type"] != "object" {
 		return nil, fmt.Errorf("settings schema must be an object")
 	}
@@ -130,133 +167,472 @@ func Load(root, id string) (*Package, error) {
 		targets[b.Target] = k
 		bindings[k] = b.Target
 	}
-	return &Package{Schema: schema, Bindings: bindings}, nil
+	return &Package{Schema: schema, Bindings: bindings, Defaults: defaults}, nil
 }
 func Field(schema Schema, path string) (Schema, error) {
 	cur := schema
 	for _, p := range strings.Split(path, ".") {
-		props, ok := cur["properties"].(map[string]any)
-		if !ok {
-			return nil, fmt.Errorf("unknown setting %q", path)
-		}
+		props, _ := cur["properties"].(map[string]any)
 		next, ok := props[p].(map[string]any)
 		if !ok {
-			return nil, fmt.Errorf("unknown setting %q", path)
+			next, ok = cur["additionalProperties"].(map[string]any)
+			if !ok {
+				return nil, fmt.Errorf("unknown setting %q", path)
+			}
 		}
 		cur = next
 	}
 	return cur, nil
 }
-func Validate(schema Schema, v any, path string) error {
-	if _, ok := schema["$ref"]; ok {
-		return fmt.Errorf("%s: schema references are unsupported", path)
+
+func checkSchema(schema Schema, depth int) error {
+	if depth > 64 {
+		return fmt.Errorf("schema nesting limit exceeded")
 	}
-	for _, key := range []string{"if", "then", "else", "allOf", "anyOf", "oneOf", "not", "dependentSchemas"} {
-		if _, exists := schema[key]; exists {
-			return fmt.Errorf("%s: unsupported schema condition %s", path, key)
+	for key, value := range schema {
+		switch key {
+		case "type":
+			allowed := map[string]bool{"object": true, "array": true, "string": true, "boolean": true, "integer": true, "number": true, "null": true}
+			switch t := value.(type) {
+			case string:
+				if !allowed[t] {
+					return fmt.Errorf("unsupported schema type")
+				}
+			case []any:
+				if len(t) == 0 {
+					return fmt.Errorf("empty schema type")
+				}
+				for _, raw := range t {
+					x, ok := raw.(string)
+					if !ok || !allowed[x] {
+						return fmt.Errorf("unsupported schema type")
+					}
+				}
+			default:
+				return fmt.Errorf("invalid schema type")
+			}
+		case "properties":
+			props, ok := value.(map[string]any)
+			if !ok {
+				return fmt.Errorf("invalid schema properties")
+			}
+			for _, raw := range props {
+				sub, ok := raw.(map[string]any)
+				if !ok {
+					return fmt.Errorf("invalid schema property")
+				}
+				if e := checkSchema(sub, depth+1); e != nil {
+					return e
+				}
+			}
+		case "items", "if", "then", "else", "not":
+			sub, ok := value.(map[string]any)
+			if !ok {
+				return fmt.Errorf("invalid schema %s", key)
+			}
+			if e := checkSchema(sub, depth+1); e != nil {
+				return e
+			}
+		case "allOf", "anyOf", "oneOf":
+			items, ok := value.([]any)
+			if !ok || len(items) == 0 {
+				return fmt.Errorf("invalid schema %s", key)
+			}
+			for _, raw := range items {
+				sub, ok := raw.(map[string]any)
+				if !ok {
+					return fmt.Errorf("invalid schema %s", key)
+				}
+				if e := checkSchema(sub, depth+1); e != nil {
+					return e
+				}
+			}
+		case "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf", "minLength", "maxLength", "minItems", "maxItems":
+			n, ok := value.(float64)
+			if !ok || math.IsNaN(n) || math.IsInf(n, 0) {
+				return fmt.Errorf("invalid numeric schema keyword %s", key)
+			}
+			if (key == "minLength" || key == "maxLength" || key == "minItems" || key == "maxItems") && (n < 0 || math.Trunc(n) != n) {
+				return fmt.Errorf("invalid schema bound %s", key)
+			}
+			if key == "multipleOf" && n <= 0 {
+				return fmt.Errorf("invalid multipleOf")
+			}
+		case "required":
+			fields, ok := value.([]any)
+			if !ok {
+				return fmt.Errorf("invalid required schema")
+			}
+			for _, field := range fields {
+				if _, ok := field.(string); !ok {
+					return fmt.Errorf("invalid required schema")
+				}
+			}
+		case "pattern":
+			pattern, ok := value.(string)
+			if !ok {
+				return fmt.Errorf("invalid schema pattern")
+			}
+			if _, e := regexp.Compile(pattern); e != nil {
+				return fmt.Errorf("invalid schema pattern")
+			}
+		case "format":
+			format, ok := value.(string)
+			if !ok {
+				return fmt.Errorf("invalid schema format")
+			}
+			switch format {
+			case "uri", "email", "date-time", "hostname", "ipv4", "ipv6", "int32", "int64", "float", "double":
+			default:
+				return fmt.Errorf("unsupported schema format %s", format)
+			}
+		case "additionalProperties":
+			switch x := value.(type) {
+			case bool:
+			case map[string]any:
+				if e := checkSchema(x, depth+1); e != nil {
+					return e
+				}
+			default:
+				return fmt.Errorf("invalid additionalProperties schema")
+			}
+		case "$schema", "$id", "title", "description", "default", "examples", "readOnly", "writeOnly", "deprecated", "x-selfhost", "enum", "const", "uniqueItems":
+		default:
+			if !strings.HasPrefix(key, "x-") {
+				return fmt.Errorf("unsupported schema keyword %s", key)
+			}
+		}
+	}
+	return nil
+}
+
+// Validate checks a complete effective settings object.
+func Validate(schema Schema, v any, path string) error {
+	if e := checkSchema(schema, 0); e != nil {
+		return e
+	}
+	return validate(schema, v, path, 0, true, false)
+}
+
+// ValidatePartial checks edits while allowing required values to be supplied later.
+func ValidatePartial(schema Schema, v any, path string) error {
+	if e := checkSchema(schema, 0); e != nil {
+		return e
+	}
+	return validate(schema, v, path, 0, false, false)
+}
+func validate(schema Schema, v any, path string, depth int, required, allowUnknown bool) error {
+	if depth > 64 {
+		return fmt.Errorf("%s: schema nesting limit exceeded", path)
+	}
+	for _, key := range []string{"$ref", "patternProperties", "dependentSchemas", "dependentRequired", "contains", "unevaluatedProperties"} {
+		if _, ok := schema[key]; ok {
+			return fmt.Errorf("%s: unsupported schema keyword %s", path, key)
 		}
 	}
 	ext, _ := schema["x-selfhost"].(map[string]any)
 	if ext["sensitive"] == true || schema["writeOnly"] == true {
 		ref, ok := v.(string)
-		if !ok || !strings.HasPrefix(ref, "vault://") {
+		if !ok || !strings.HasPrefix(ref, "vault://") || len(ref) <= len("vault://") {
 			return fmt.Errorf("%s: sensitive settings require a vault:// reference", path)
 		}
 	}
-	t, _ := schema["type"].(string)
-	switch t {
-	case "object":
-		m, ok := v.(map[string]any)
-		if !ok {
-			return fmt.Errorf("%s: expected object", path)
+	matches := func(t string) bool {
+		switch t {
+		case "object":
+			_, ok := v.(map[string]any)
+			return ok
+		case "array":
+			_, ok := v.([]any)
+			return ok
+		case "string":
+			_, ok := v.(string)
+			return ok
+		case "boolean":
+			_, ok := v.(bool)
+			return ok
+		case "number":
+			_, ok := v.(float64)
+			return ok
+		case "integer":
+			n, ok := v.(float64)
+			return ok && math.Trunc(n) == n
+		case "null":
+			return v == nil
 		}
-		props, _ := schema["properties"].(map[string]any)
-		for k, x := range m {
-			sub, ok := props[k].(map[string]any)
-			if !ok {
-				return fmt.Errorf("%s.%s: unknown setting", path, k)
-			}
-			if e := Validate(sub, x, path+"."+k); e != nil {
-				return e
-			}
-		}
-	case "array":
-		a, ok := v.([]any)
-		if !ok {
-			return fmt.Errorf("%s: expected array", path)
-		}
-		sub, _ := schema["items"].(map[string]any)
-		if sub == nil {
-			return fmt.Errorf("%s: array schema has no items", path)
-		}
-		for _, x := range a {
-			if e := Validate(sub, x, path); e != nil {
-				return e
-			}
-		}
-	case "string":
-		str, ok := v.(string)
-		if !ok {
-			return fmt.Errorf("%s: expected string", path)
-		}
-		if min, ok := schema["minLength"].(float64); ok && len([]rune(str)) < int(min) {
-			return fmt.Errorf("%s: string too short", path)
-		}
-		if max, ok := schema["maxLength"].(float64); ok && len([]rune(str)) > int(max) {
-			return fmt.Errorf("%s: string too long", path)
-		}
-		if pat, ok := schema["pattern"].(string); ok {
-			re, e := regexp.Compile(pat)
-			if e != nil || !re.MatchString(str) {
-				return fmt.Errorf("%s: invalid string format", path)
+		return false
+	}
+	if t, ok := schema["type"].(string); ok && !matches(t) {
+		return fmt.Errorf("%s: expected %s", path, t)
+	}
+	if types, ok := schema["type"].([]any); ok {
+		valid := false
+		for _, raw := range types {
+			if t, ok := raw.(string); ok && matches(t) {
+				valid = true
 			}
 		}
-	case "number", "integer":
-		n, ok := v.(float64)
-		if !ok || (t == "integer" && math.Trunc(n) != n) {
-			return fmt.Errorf("%s: expected %s", path, t)
+		if !valid {
+			return fmt.Errorf("%s: invalid type", path)
 		}
-		if min, ok := schema["minimum"].(float64); ok && n < min {
-			return fmt.Errorf("%s: below minimum", path)
-		}
-		if max, ok := schema["maximum"].(float64); ok && n > max {
-			return fmt.Errorf("%s: above maximum", path)
-		}
-	case "boolean":
-		if _, ok := v.(bool); !ok {
-			return fmt.Errorf("%s: expected boolean", path)
-		}
-	default:
-		return fmt.Errorf("%s: unsupported schema type", path)
 	}
 	if opts, ok := schema["enum"].([]any); ok {
 		valid := false
-		for _, o := range opts {
-			if reflect.DeepEqual(o, v) {
+		for _, option := range opts {
+			if reflect.DeepEqual(option, v) {
 				valid = true
+				break
 			}
 		}
 		if !valid {
 			return fmt.Errorf("%s: value is not in enum", path)
 		}
 	}
-	if x, ok := schema["x-selfhost"].(map[string]any); ok {
-		widget, _ := x["widget"].(string)
-		if widget == "secretRef" {
-			str, ok := v.(string)
-			if !ok || !strings.HasPrefix(str, "vault://") {
-				return fmt.Errorf("%s: expected vault secret reference", path)
+	if expected, ok := schema["const"]; ok && !reflect.DeepEqual(expected, v) {
+		return fmt.Errorf("%s: value does not match required constant", path)
+	}
+	switch value := v.(type) {
+	case map[string]any:
+		props, _ := schema["properties"].(map[string]any)
+		if required {
+			if fields, ok := schema["required"].([]any); ok {
+				for _, raw := range fields {
+					field, ok := raw.(string)
+					if !ok {
+						return fmt.Errorf("%s: invalid required schema", path)
+					}
+					if _, exists := value[field]; !exists {
+						return fmt.Errorf("%s.%s: required setting is missing", path, field)
+					}
+				}
 			}
 		}
-		if widget == "cpu" || widget == "memory" || widget == "storage" {
-			str, ok := v.(string)
-			if !ok || !regexp.MustCompile(`^[0-9]+(\\.[0-9]+)?(m|Ki|Mi|Gi|Ti)?$`).MatchString(str) {
+		for key, child := range value {
+			sub, ok := props[key].(map[string]any)
+			if !ok {
+				if extra, ok := schema["additionalProperties"].(map[string]any); ok {
+					sub = extra
+				} else if allowUnknown && schema["additionalProperties"] != false {
+					continue
+				} else if _, hasProps := schema["properties"]; !hasProps && schema["additionalProperties"] != false {
+					continue
+				} else {
+					return fmt.Errorf("%s.%s: unknown setting", path, key)
+				}
+			}
+			if e := validate(sub, child, path+"."+key, depth+1, required, false); e != nil {
+				return e
+			}
+		}
+	case []any:
+		if n, ok := schema["minItems"].(float64); ok && len(value) < int(n) {
+			return fmt.Errorf("%s: too few items", path)
+		}
+		if n, ok := schema["maxItems"].(float64); ok && len(value) > int(n) {
+			return fmt.Errorf("%s: too many items", path)
+		}
+		if schema["uniqueItems"] == true {
+			for i := range value {
+				for j := 0; j < i; j++ {
+					if reflect.DeepEqual(value[i], value[j]) {
+						return fmt.Errorf("%s: duplicate array item", path)
+					}
+				}
+			}
+		}
+		if raw, exists := schema["items"]; exists {
+			sub, ok := raw.(map[string]any)
+			if !ok {
+				return fmt.Errorf("%s: unsupported array schema", path)
+			}
+			for i, item := range value {
+				if e := validate(sub, item, fmt.Sprintf("%s[%d]", path, i), depth+1, required, false); e != nil {
+					return e
+				}
+			}
+		}
+	case string:
+		if min, ok := schema["minLength"].(float64); ok && len([]rune(value)) < int(min) {
+			return fmt.Errorf("%s: string too short", path)
+		}
+		if max, ok := schema["maxLength"].(float64); ok && len([]rune(value)) > int(max) {
+			return fmt.Errorf("%s: string too long", path)
+		}
+		if pattern, ok := schema["pattern"].(string); ok {
+			re, e := regexp.Compile(pattern)
+			if e != nil {
+				return fmt.Errorf("%s: invalid schema pattern", path)
+			}
+			if !re.MatchString(value) {
+				return fmt.Errorf("%s: invalid string format", path)
+			}
+		}
+		if format, ok := schema["format"].(string); ok {
+			valid := false
+			switch format {
+			case "uri":
+				u, e := url.Parse(value)
+				valid = e == nil && u.IsAbs()
+			case "email":
+				address, e := mail.ParseAddress(value)
+				valid = e == nil && address.Address == value
+			case "date-time":
+				_, e := time.Parse(time.RFC3339, value)
+				valid = e == nil
+			case "hostname":
+				valid = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`).MatchString(value) && !strings.Contains(value, "..")
+			case "ipv4":
+				ip := net.ParseIP(value)
+				valid = ip != nil && ip.To4() != nil
+			case "ipv6":
+				ip := net.ParseIP(value)
+				valid = ip != nil && ip.To4() == nil
+			}
+			if !valid {
+				return fmt.Errorf("%s: invalid %s format", path, format)
+			}
+		}
+	case float64:
+		if format, ok := schema["format"].(string); ok {
+			if format == "int32" && (math.Trunc(value) != value || value < -2147483648 || value > 2147483647) {
+				return fmt.Errorf("%s: outside int32 range", path)
+			}
+			if format == "int64" && (math.Trunc(value) != value || value < -9223372036854775808.0 || value >= 9223372036854775808.0) {
+				return fmt.Errorf("%s: outside int64 range", path)
+			}
+		}
+		if min, ok := schema["minimum"].(float64); ok && value < min {
+			return fmt.Errorf("%s: below minimum", path)
+		}
+		if max, ok := schema["maximum"].(float64); ok && value > max {
+			return fmt.Errorf("%s: above maximum", path)
+		}
+		if min, ok := schema["exclusiveMinimum"].(float64); ok && value <= min {
+			return fmt.Errorf("%s: below exclusive minimum", path)
+		}
+		if max, ok := schema["exclusiveMaximum"].(float64); ok && value >= max {
+			return fmt.Errorf("%s: above exclusive maximum", path)
+		}
+		if step, ok := schema["multipleOf"].(float64); ok && (step <= 0 || math.Abs(value/step-math.Round(value/step)) > 1e-9) {
+			return fmt.Errorf("%s: invalid numeric increment", path)
+		}
+	}
+	for _, key := range []string{"allOf", "anyOf", "oneOf"} {
+		if raw, exists := schema[key]; exists {
+			options, ok := raw.([]any)
+			if !ok || len(options) == 0 {
+				return fmt.Errorf("%s: invalid %s schema", path, key)
+			}
+			matches := 0
+			for _, option := range options {
+				sub, ok := option.(map[string]any)
+				if !ok {
+					return fmt.Errorf("%s: invalid %s schema", path, key)
+				}
+				if validate(sub, v, path, depth+1, required, true) == nil {
+					matches++
+				}
+			}
+			if key == "allOf" && matches != len(options) || key == "anyOf" && matches == 0 || key == "oneOf" && matches != 1 {
+				return fmt.Errorf("%s: does not satisfy %s", path, key)
+			}
+		}
+	}
+	if raw, exists := schema["not"]; exists {
+		sub, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s: invalid not schema", path)
+		}
+		if validate(sub, v, path, depth+1, true, true) == nil {
+			return fmt.Errorf("%s: excluded value", path)
+		}
+	}
+	if raw, exists := schema["if"]; exists {
+		condition, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("%s: invalid condition", path)
+		}
+		branch := "else"
+		if validate(condition, v, path, depth+1, true, true) == nil {
+			branch = "then"
+		}
+		if b, exists := schema[branch]; exists {
+			sub, ok := b.(map[string]any)
+			if !ok {
+				return fmt.Errorf("%s: invalid condition branch", path)
+			}
+			if e := validate(sub, v, path, depth+1, required, true); e != nil {
+				return e
+			}
+		}
+	}
+	if ext != nil {
+		widget, _ := ext["widget"].(string)
+		switch widget {
+		case "secretRef":
+			ref, ok := v.(string)
+			if !ok || !strings.HasPrefix(ref, "vault://") || len(ref) <= len("vault://") {
+				return fmt.Errorf("%s: expected vault secret reference", path)
+			}
+		case "cpu", "memory", "storage":
+			text, ok := v.(string)
+			if !ok {
+				return fmt.Errorf("%s: expected resource quantity", path)
+			}
+			if _, e := resources.Quantity(text, widget == "cpu"); e != nil {
 				return fmt.Errorf("%s: invalid quantity", path)
+			}
+		case "cron":
+			text, ok := v.(string)
+			if !ok || !validCron(text) {
+				return fmt.Errorf("%s: invalid cron expression", path)
 			}
 		}
 	}
 	return nil
 }
+func validCron(value string) bool {
+	parts := strings.Fields(value)
+	if len(parts) != 5 {
+		return false
+	}
+	for i, part := range parts {
+		max := []int{59, 23, 31, 12, 7}[i]
+		min := 0
+		if i == 2 || i == 3 {
+			min = 1
+		}
+		for _, entry := range strings.Split(part, ",") {
+			bits := strings.Split(entry, "/")
+			if len(bits) > 2 {
+				return false
+			}
+			if len(bits) == 2 {
+				step, e := strconv.Atoi(bits[1])
+				if e != nil || step <= 0 {
+					return false
+				}
+			}
+			if bits[0] == "*" {
+				continue
+			}
+			bounds := strings.Split(bits[0], "-")
+			if len(bounds) > 2 {
+				return false
+			}
+			previous := -1
+			for _, bound := range bounds {
+				n, e := strconv.Atoi(bound)
+				if e != nil || n < min || n > max || n < previous {
+					return false
+				}
+				previous = n
+			}
+		}
+	}
+	return true
+}
+
 func Get(m map[string]any, path string) (any, bool) {
 	var v any = m
 	for _, p := range strings.Split(path, ".") {
@@ -287,30 +663,42 @@ func Set(m map[string]any, path string, value any, remove bool) {
 		m[parts[len(parts)-1]] = value
 	}
 }
-func Redact(schema Schema, m map[string]any) map[string]any {
-	out := map[string]any{}
-	for k, v := range m {
-		sub, e := Field(schema, k)
-		if e != nil {
-			out[k] = "[redacted]"
-			continue
-		}
-		x, _ := sub["x-selfhost"].(map[string]any)
-		if x["sensitive"] == true || x["widget"] == "secretRef" || sub["writeOnly"] == true {
-			out[k] = "[redacted]"
-			continue
-		}
-		if child, ok := v.(map[string]any); ok {
-			out[k] = Redact(sub, child)
-		} else if _, ok := v.([]any); ok {
-			// Array items can contain nested sensitive fields.
-			out[k] = "[redacted]"
-		} else {
-			out[k] = v
-		}
+func redactValue(schema Schema, v any) any {
+	x, _ := schema["x-selfhost"].(map[string]any)
+	if x["sensitive"] == true || x["widget"] == "secretRef" || schema["writeOnly"] == true {
+		return "[redacted]"
 	}
+	switch value := v.(type) {
+	case map[string]any:
+		out := map[string]any{}
+		for k, child := range value {
+			sub, e := Field(schema, k)
+			if e != nil {
+				out[k] = "[redacted]"
+			} else {
+				out[k] = redactValue(sub, child)
+			}
+		}
+		return out
+	case []any:
+		sub, ok := schema["items"].(map[string]any)
+		if !ok {
+			return "[redacted]"
+		}
+		out := make([]any, 0, len(value))
+		for _, child := range value {
+			out = append(out, redactValue(sub, child))
+		}
+		return out
+	default:
+		return value
+	}
+}
+func Redact(schema Schema, m map[string]any) map[string]any {
+	out, _ := redactValue(schema, m).(map[string]any)
 	return out
 }
+
 func Names(s Schema) []string {
 	p, _ := s["properties"].(map[string]any)
 	out := make([]string, 0, len(p))

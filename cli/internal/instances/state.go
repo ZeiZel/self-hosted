@@ -19,6 +19,7 @@ type Instance struct {
 	Environment     string         `yaml:"environment" json:"environment"`
 	Namespace       string         `yaml:"namespace" json:"namespace"`
 	Release         string         `yaml:"release" json:"release"`
+	Profile         string         `yaml:"profile,omitempty" json:"profile,omitempty"`
 	PackageRef      string         `yaml:"packageRef" json:"packageRef"`
 	Version         string         `yaml:"version" json:"version"`
 	Enabled         bool           `yaml:"enabled" json:"enabled"`
@@ -51,6 +52,9 @@ func Validate(s *State, env string) error {
 	for _, i := range s.Instances {
 		if !safe.MatchString(i.Cluster) || i.Environment != env || !safe.MatchString(i.Namespace) || !safe.MatchString(i.Release) || !safe.MatchString(i.PackageRef) || i.Version == "" {
 			return fmt.Errorf("invalid instance %q in environment %q", i.Release, env)
+		}
+		if i.Profile != "" && !safe.MatchString(i.Profile) {
+			return fmt.Errorf("invalid profile for %s", i.Release)
 		}
 		if i.Lockfile != "" {
 			clean := filepath.Clean(i.Lockfile)
