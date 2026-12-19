@@ -1,0 +1,1084 @@
+{
+  "affine": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Workspace and document authorization remains with AFFiNE.",
+      "grants": [
+        "workspace.read",
+        "workspace.edit",
+        "document.share"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "objects"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "authentik": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Identity provider and bootstrap access require an independently reviewed administration path; avoid a circular gateway dependency.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "identity-provider-config",
+        "signing-key-references",
+        "media-and-templates"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "backstage": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "catalog-config",
+        "integration-credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "bytebase": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "bytebase-data",
+        "configuration-and-credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "cert-manager": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "issuer-configuration",
+        "certificate-private-key-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "clickhouse": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "coder": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "workspace-configuration",
+        "workspace-volumes",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "consul": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consul-state",
+        "acl-and-encryption-key-references",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "defectdojo": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "media",
+        "application-secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "dependency-track": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "dependency-track-data",
+        "application-secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "devtron": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "devtron-configuration",
+        "database-and-storage-scope-to-identify",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "excalidraw": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "A browser session does not grant access to another user's room keys.",
+      "grants": [
+        "canvas.use"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "client-export"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "flipt-dev": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-flipt-dev",
+        "environment-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "flipt-prod": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-flipt-prod",
+        "environment-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "flipt-staging": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-flipt-staging",
+        "environment-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "ghost": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "mysql-ghost",
+        "content-volume",
+        "application-secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "gitlab": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-gitlab",
+        "repositories",
+        "uploads",
+        "artifacts",
+        "registry-data",
+        "gitlab-secrets",
+        "permissions"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "gitlab-ingress": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "ingress-configuration",
+        "tls-secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
+    }
+  },
+  "glance": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "dashboard-configuration",
+        "data-volume"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "harbor": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-harbor",
+        "registry-objects",
+        "harbor-configuration",
+        "secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "hoppscotch": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-hoppscotch",
+        "application-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "hub": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "hub-data",
+        "hub-config",
+        "identity-and-grants",
+        "postgres-hub-if-used"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "kestra": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-kestra",
+        "kestra-objects",
+        "flow-config",
+        "encryption-key-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "logging": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "logstash-data",
+        "logging-configuration",
+        "log-retention-data"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "metube": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "download-volume",
+        "application-configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "minio": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-buckets-and-objects",
+        "bucket-policies",
+        "iam-and-key-references",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "mongodb": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "monitoring": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "grafana-data",
+        "prometheus-data",
+        "loki-data",
+        "alert-and-dashboard-configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "mysql": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "n8n": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Community Edition retains its native login. Bind automation credentials to approved workflows.",
+      "grants": [
+        "workflow.read",
+        "workflow.execute"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "encryption-key-ref",
+        "workflow-files"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "namespaces": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "namespace-and-gateway-configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
+    }
+  },
+  "nextcloud": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Use the browser gateway for interactive access. Configure a separate approved DAV client path before enabling synchronization.",
+      "grants": [
+        "files.read",
+        "files.write",
+        "files.share"
+      ],
+      "protocols": [
+        "https",
+        "webdav"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "files",
+        "instance-config"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "notesnook": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Native identity and end-to-end encryption remain required. Retain the client recovery key separately.",
+      "grants": [
+        "notes.sync",
+        "notes.attachments",
+        "notes.publish"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mongodb",
+        "objects",
+        "identity-config"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "openebs": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "storage-configuration",
+        "volume-inventory",
+        "volume-data"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "pangolin": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "configuration-volume",
+        "tunnel-and-identity-key-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "penpot": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Enforce project membership inside Penpot.",
+      "grants": [
+        "design.view",
+        "design.edit"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "design-assets"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "plane": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Community Edition requires a separate application account and personal API credentials.",
+      "grants": [
+        "issues.read",
+        "issues.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "objects"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "postgres": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-databases",
+        "roles-and-grants",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "rabbitmq": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "durable-queues-and-messages",
+        "definitions-and-permissions",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "remnawave": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-remnawave",
+        "configuration",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "rybbit": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-analytics",
+        "clickhouse-analytics",
+        "configuration",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "sonarqube": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-sonarqube",
+        "data-volume",
+        "extensions-volume",
+        "secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "stalwart": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Mail clients require per-user protocol credentials. SMTP submission does not grant IMAP access.",
+      "grants": [
+        "mail.read",
+        "mail.submit",
+        "mail.administration"
+      ],
+      "protocols": [
+        "imaps",
+        "submission",
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mail-store",
+        "directory",
+        "dkim-refs"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "stoat": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Chat uses its native account after browser authentication.",
+      "grants": [
+        "chat.read",
+        "chat.send",
+        "chat.moderate"
+      ],
+      "protocols": [
+        "https",
+        "wss"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "mongodb",
+        "objects",
+        "chat-config"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "supabase": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-supabase",
+        "storage-objects",
+        "identity-config",
+        "jwt-and-credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "syncthing": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Restrict peers using device IDs and approve every folder separately.",
+      "grants": [
+        "devices.pair",
+        "folders.sync"
+      ],
+      "protocols": [
+        "https",
+        "bep"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "device-config",
+        "folders"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "teamcity": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "teamcity-data"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "traefik": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "gateway-configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
+    }
+  },
+  "valkey": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-data",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "vault": {
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "vault-data",
+        "configuration",
+        "unseal-material-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "vaultwarden": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "data",
+        "encryption-key-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "vert": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
+    }
+  },
+  "youtrack": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "data",
+        "backup-volume",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  },
+  "zerobyte": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "backup-configuration",
+        "backup-repositories",
+        "repository-key-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
+    }
+  }
+}
