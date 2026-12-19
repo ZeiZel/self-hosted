@@ -1,0 +1,22 @@
+[Unit]
+Description=Selfhost approved operations worker
+After=network-online.target selfhost-api-serve.service
+Wants=network-online.target
+
+[Service]
+User=selfhost-api-serve
+Group=selfhost-api-serve
+ExecStart={{ selfhost_personal_binary }} api-worker /etc/selfhost-api-serve/config.json
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+{% for path in item.worker_read_write_paths %}
+ReadWritePaths={{ path }}
+{% endfor %}
+RestrictSUIDSGID=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
