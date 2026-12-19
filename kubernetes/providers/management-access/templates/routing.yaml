@@ -1,0 +1,83 @@
+{{- $address := required "Configure a trusted Authentik outpost" .Values.outpost -}}
+{{- if not (hasPrefix "https://" $address) }}{{ fail "Use a TLS outpost" }}{{ end }}
+{{- if not .Values.identityEgress }}{{ fail "Allow only reviewed OIDC, DNS and Kubernetes API endpoints" }}{{ end }}
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: management-strip
+spec:
+  headers:
+    customRequestHeaders:
+      X-Authentik-Issuer: ""
+      X-Authentik-Sub: ""
+      X-Authentik-Uid: ""
+      X-Authentik-Username: ""
+      X-Authentik-Groups: ""
+      X-Forwarded-User: ""
+      X-Forwarded-Groups: ""
+      Remote-User: ""
+---
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: management-sso
+spec:
+  forwardAuth:
+    address: {{ $address | quote }}
+    trustForwardHeader: false
+    authRequestHeaders: [Cookie, User-Agent, Accept]
+    # The outpost must map these headers from immutable issuer and subject claims.
+    authResponseHeaders: [X-Authentik-Issuer, X-Authentik-Sub]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: management
+spec:
+  parentRefs:
+    - name: {{ .Values.gateway.name }}
+      namespace: {{ .Values.gateway.namespace }}
+      sectionName: {{ .Values.gateway.listener }}
+  hostnames: [{{ required "Headlamp host is required" .Values.host | quote }}]
+  rules:
+    - matches:
+        - path: {type: PathPrefix, value: /selfhost/api}
+      filters:
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: management-strip}
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: management-sso}
+        - type: URLRewrite
+          urlRewrite:
+            path: {type: ReplacePrefixMatch, replacePrefixMatch: /api}
+      backendRefs:
+        - name: {{ required "Configure the private Selfhost API bridge" .Values.apiBridge.service }}
+          port: {{ .Values.apiBridge.port }}
+    - matches:
+        - path: {type: PathPrefix, value: /}
+      filters:
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: management-strip}
+        - type: ExtensionRef
+          extensionRef: {group: traefik.io, kind: Middleware, name: management-sso}
+      backendRefs:
+        - name: {{ .Values.headlampService }}
+          port: {{ .Values.headlampPort }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: management-headlamp
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/instance: headlamp}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: {{ .Values.gateway.namespace }}}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: traefik}
+      ports: [{protocol: TCP, port: {{ .Values.headlampPodPort }}}]
+  egress:
+    {{- toYaml .Values.identityEgress | nindent 4 }}

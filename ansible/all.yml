@@ -156,3 +156,6 @@
 
 - name: Approved Selfhost operation
   ansible.builtin.import_playbook: selfhost_restart.yml
+
+- name: Optional management plane
+  ansible.builtin.import_playbook: management.yml
