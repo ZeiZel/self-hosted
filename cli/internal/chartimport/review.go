@@ -37,7 +37,7 @@ func quantity(v any, cpu bool) *int64 {
 }
 
 var sandboxImage = regexp.MustCompile(`^[a-z0-9][a-z0-9._:/-]*@sha256:[a-f0-9]{64}$`)
-var safeImage = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]*(?:@sha256:[a-f0-9]{64})?$`)
+var safeImage = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._:/-]*(@sha256:[a-f0-9]{64})?$`)
 
 // Render executes Helm only inside the opt-in Ansible sandbox and returns a
 // redacted report. It never writes rendered manifests into the catalog.
