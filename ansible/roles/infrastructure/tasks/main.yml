@@ -53,6 +53,11 @@
   when: selfhost_plan_path | default('') | length == 0
   tags: [infrastructure, apps]
 
+- name: Include optional Redis provider
+  ansible.builtin.include_tasks: redis_provider.yml
+  when: redis_provider_enabled | bool
+  tags: [infrastructure, redis_provider]
+
 - name: Include staged OpenBao installation
   ansible.builtin.include_tasks: openbao.yml
   when: openbao_enabled | bool

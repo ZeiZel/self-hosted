@@ -64,6 +64,7 @@ configMaps: []
 
 # Secrets (stringData/data).
 secrets: []
+legacySecretsAllowed: false
 
 # Standalone PVCs.
 # - name: data
@@ -88,8 +89,13 @@ rbac:
 networkPolicy:
   enabled: false
   allowDB: false
+  baselineEgress: []
+  connectionEgress: []
   extraIngress: []
   extraEgress: []
+
+# Existing container environment variables that may be changed per release.
+containerEnvOverrides: {}
 
 serviceMonitor:
   enabled: false

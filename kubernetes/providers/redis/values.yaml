@@ -1,0 +1,8 @@
+﻿image: ""
+aclVaultPath: ""
+vaultRole: ""
+tlsSecret: ""
+size: 8Gi
+storageClass: ""
+ingress: []
+extraEgress: []

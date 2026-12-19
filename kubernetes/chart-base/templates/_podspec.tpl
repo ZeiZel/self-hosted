@@ -22,9 +22,25 @@ startupProbe, lifecycle, workingDir.
   {{- with .workingDir }}
   workingDir: {{ . }}
   {{- end }}
-  {{- with .env }}
+  {{- $overrides := get ($top.Values.containerEnvOverrides | default dict) .name | default dict }}
+  {{- $seen := dict }}
+  {{- if or .env $overrides }}
   env:
-    {{- toYaml . | nindent 4 }}
+    {{- range .env }}
+    {{- $_ := set $seen .name true }}
+    {{- if hasKey $overrides .name }}
+    - name: {{ .name | quote }}
+      value: {{ index $overrides .name | quote }}
+    {{- else }}
+    {{- toYaml (list .) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+    {{- range $name := keys $overrides | sortAlpha }}
+    {{- if not (hasKey $seen $name) }}
+    - name: {{ $name | quote }}
+      value: {{ index $overrides $name | quote }}
+    {{- end }}
+    {{- end }}
   {{- end }}
   {{- with .envFrom }}
   envFrom:

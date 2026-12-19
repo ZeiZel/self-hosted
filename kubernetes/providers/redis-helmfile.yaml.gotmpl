@@ -1,0 +1,10 @@
+releases:
+  - name: {{ requiredEnv "SELFHOST_REDIS_RELEASE" | quote }}
+    namespace: db
+    chart: ./redis
+    values:
+      - image: {{ requiredEnv "SELFHOST_REDIS_IMAGE" | quote }}
+        aclVaultPath: {{ requiredEnv "SELFHOST_REDIS_ACL_PATH" | quote }}
+        vaultRole: {{ requiredEnv "SELFHOST_REDIS_VAULT_ROLE" | quote }}
+        tlsSecret: {{ requiredEnv "SELFHOST_REDIS_TLS_SECRET" | quote }}
+      - {{ requiredEnv "SELFHOST_REDIS_VALUES_FILE" | quote }}
