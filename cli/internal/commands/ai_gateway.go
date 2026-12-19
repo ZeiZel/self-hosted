@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/aigateway"
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	"github.com/spf13/cobra"
 )
 
@@ -37,6 +38,10 @@ func newAIGatewayCmd(_ *Global) *cobra.Command {
 		if !dir.IsDir() || dir.Mode().Perm()&0077 != 0 {
 			return fmt.Errorf("socket directory must be private")
 		}
+		verifier, err := identityverify.New(cfg.Authentication)
+		if err != nil {
+			return err
+		}
 		gateway, err := aigateway.Open(cfg)
 		if err != nil {
 			return err
@@ -50,7 +55,7 @@ func newAIGatewayCmd(_ *Global) *cobra.Command {
 		if err = os.Chmod(cfg.Socket, 0600); err != nil {
 			return err
 		}
-		server := &http.Server{Handler: gateway, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 3 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+		server := &http.Server{Handler: verifier.Wrap(gateway), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 3 * time.Minute, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 		return server.Serve(listener)
 	}}
 }
