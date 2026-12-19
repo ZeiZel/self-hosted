@@ -1,11 +1,5 @@
-# coder release overrides.
-# Base config lives in charts/coder/values.yaml under the "chart-base:" key.
-# Add env-specific overrides here, nested under "chart-base:" (subchart scoping).
-# Example:
-#   chart-base:
-#     workloads:
-#       - containers:
-#           - name: coder
-#             env:
-#               - name: EXAMPLE
-#                 value: "value"
+# Coder and workspace hosts must match Gateway TLS listeners and certificates.
+chart-base:
+  coderRouting:
+    host: coder.{{ .Values.infra.host }}
+    workspaceHost: "*.workspace.coder.{{ .Values.infra.host }}"
