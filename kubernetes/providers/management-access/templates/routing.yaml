@@ -51,8 +51,9 @@ spec:
           urlRewrite:
             path: {type: ReplacePrefixMatch, replacePrefixMatch: /api}
       backendRefs:
-        - name: {{ required "Configure the private Selfhost API bridge" .Values.apiBridge.service }}
-          port: {{ .Values.apiBridge.port }}
+        - group: traefik.io
+          kind: TraefikService
+          name: {{ printf "%s-selfhost-api@kubernetescrd" .Release.Namespace | quote }}
     - matches:
         - path: {type: PathPrefix, value: /}
       filters:
