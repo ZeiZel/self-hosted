@@ -33,8 +33,13 @@ releases:
   {{- else }}
   installed: true
   {{- end }}
-  {{- if ($v | getOrNil "needs") }}
+  {{- $needs := ($v | getOrNil "needs") | default list }}
+  {{- $n8n := ($.Values | getOrNil "n8n") | default dict }}
+  {{- if and (eq $release "n8n") (eq (($n8n | getOrNil "mode") | default "regular") "queue") }}
+  {{- $needs = append $needs "db/valkey" }}
+  {{- end }}
+  {{- if $needs }}
   needs:
-    {{- toYaml $v.needs | trim | nindent 4 }}
+    {{- toYaml $needs | trim | nindent 4 }}
   {{- end }}
 {{- end }}
