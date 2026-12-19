@@ -9,8 +9,9 @@ templates:
       - envs/{{ .Environment.Name }}/*.*
       # Values - get val per env (mid priority)
       - envs/{{ .Environment.Name }}/values/*.*
-      # Plain secrets (temporary - use for initial setup)
-      - envs/{{ .Environment.Name }}/secrets/_all_plain.yaml
+
+    secrets:
+      - envs/{{ .Environment.Name }}/secrets/_all.yaml
 
 environments:
   k8s:

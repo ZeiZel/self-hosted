@@ -18,6 +18,14 @@ helm_version: "v3.17.0"
 helm_diff_version: "3.10.0"
 helmfile_version: "0.169.1"
 
+postgres_provision_enabled: false
+postgres_provision_credentials: ""
+postgres_provision_passfile: ""
+postgres_provision_ca: ""
+postgres_provision_admin: ""
+postgres_provision_host: localhost
+postgres_provision_port: 5432
+
 # SOPS configuration
 sops_version: "3.9.3"
 sops_age_key_file: "{{ lookup('env', 'HOME') }}/.config/sops/age/keys.txt"
@@ -81,3 +89,7 @@ verify_helm_test_timeout: 120
 # Rollback on failure
 rollback_on_failure: true
 skip_on_error: false
+
+openbao_enabled: false
+openbao_chart_version: ""
+openbao_tls_secret: ""

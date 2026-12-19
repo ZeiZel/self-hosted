@@ -11,6 +11,7 @@
 #   only rendered when authentik is enabled (disabled here), matching the original.
 # - The plain Kubernetes Ingress is replaced by a Gateway API HTTPRoute.
 chart-base:
+  legacySecretsAllowed: true
   serviceAccount:
     create: true
     automount: false

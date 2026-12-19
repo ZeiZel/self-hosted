@@ -10,6 +10,7 @@
 # NOTE: the JWT/anon/service-role keys come from an EXTERNAL secret named
 # `supabase-secrets` (jwt.existingSecret in the old chart); it is not created here.
 chart-base:
+  legacySecretsAllowed: true
   serviceAccount:
     create: true
     automount: true

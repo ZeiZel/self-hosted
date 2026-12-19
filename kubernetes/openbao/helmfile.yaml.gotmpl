@@ -1,0 +1,53 @@
+repositories:
+  - name: openbao
+    url: https://openbao.github.io/openbao-helm
+releases:
+  - name: openbao
+    namespace: identity
+    createNamespace: true
+    chart: openbao/openbao
+    version: {{ requiredEnv "SELFHOST_OPENBAO_CHART_VERSION" | quote }}
+    values:
+      - injector:
+          enabled: true
+        server:
+          standalone:
+            enabled: false
+          ha:
+            enabled: true
+            replicas: 3
+            raft:
+              enabled: true
+              setNodeId: true
+              config: |
+                ui = true
+                listener "tcp" {
+                  address = "[::]:8200"
+                  cluster_address = "[::]:8201"
+                  tls_cert_file = "/openbao/tls/tls.crt"
+                  tls_key_file = "/openbao/tls/tls.key"
+                }
+                storage "raft" {
+                  path = "/openbao/data"
+                  retry_join {
+                    leader_api_addr = "https://openbao-0.openbao-internal.identity.svc:8200"
+                    leader_ca_cert_file = "/openbao/tls/ca.crt"
+                  }
+                  retry_join {
+                    leader_api_addr = "https://openbao-1.openbao-internal.identity.svc:8200"
+                    leader_ca_cert_file = "/openbao/tls/ca.crt"
+                  }
+                }
+                service_registration "kubernetes" {}
+          volumes:
+            - name: tls
+              secret:
+                secretName: {{ requiredEnv "SELFHOST_OPENBAO_TLS_SECRET" | quote }}
+          volumeMounts:
+            - name: tls
+              mountPath: /openbao/tls
+              readOnly: true
+          dataStorage:
+            enabled: true
+          auditStorage:
+            enabled: true

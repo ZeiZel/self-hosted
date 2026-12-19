@@ -4,6 +4,7 @@
 # content dir at runtime, so the container filesystem must stay writable
 # (readOnlyRootFilesystem: false override below).
 chart-base:
+  legacySecretsAllowed: true
   # Ghost writes to its working dir; relax the baked-in read-only rootfs.
   securityContext:
     readOnlyRootFilesystem: false
@@ -23,10 +24,6 @@ chart-base:
         prometheus.io/scrape: "true"
         prometheus.io/port: "2368"
         prometheus.io/path: "/metrics"
-        consul.hashicorp.com/connect-inject: "true"
-        consul.hashicorp.com/connect-service: "ghost"
-        consul.hashicorp.com/connect-service-port: "2368"
-        consul.hashicorp.com/service-tags: "ghost,blog,cms,content"
       containers:
         - name: ghost
           image: ghost:6.49.0-alpine
@@ -98,7 +95,20 @@ chart-base:
 
   networkPolicy:
     enabled: true
-    allowDB: true
+    allowDB: false
+    extraEgress:
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: mysql}}
+        ports: [{protocol: TCP, port: 3306}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
+        ports: [{protocol: TCP, port: 8200}]
+      - to:
+          - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}
+            podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
+        ports: [{protocol: TCP, port: 8200}]
 
   serviceMonitor:
     enabled: true

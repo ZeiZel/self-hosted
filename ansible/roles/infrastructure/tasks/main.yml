@@ -25,7 +25,7 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
-# Base infrastructure: namespace → traefik → consul → vault → cert-manager → authentik
+# Base infrastructure services
 - name: Include base infrastructure tasks
   ansible.builtin.include_tasks: base.yml
   tags: [infrastructure, base]
@@ -35,10 +35,20 @@
   ansible.builtin.include_tasks: databases.yml
   tags: [infrastructure, databases]
 
+- name: Include optional PostgreSQL application provisioning
+  ansible.builtin.include_tasks: postgres_provision.yml
+  when: postgres_provision_enabled | bool
+  tags: [infrastructure, postgres_provision]
+
 # Application services: stoat, stalwart, youtrack, hub, teamcity, vaultwarden
 - name: Include application services tasks
   ansible.builtin.include_tasks: apps.yml
   tags: [infrastructure, apps]
+
+- name: Include staged OpenBao installation
+  ansible.builtin.include_tasks: openbao.yml
+  when: openbao_enabled | bool
+  tags: [infrastructure, openbao]
 
 # Verification: all pods Running, helm tests pass
 - name: Include verification tasks

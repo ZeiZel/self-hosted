@@ -47,3 +47,7 @@ ansible/inventory/hosts.ini
 .beads-credential-key
 .beads/proxieddb/
 /.beads.gate.lock
+
+# Local legacy credentials must never be committed.
+/kubernetes/envs/k8s/secrets/_all_plain.yaml
+/ansible/group_vars/all/vault.yml.bak
