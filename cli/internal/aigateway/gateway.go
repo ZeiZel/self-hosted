@@ -33,11 +33,14 @@ type Route struct {
 	Classes  []string `json:"classes"`
 }
 type Grant struct {
-	Identity      Identity `json:"identity"`
-	Application   string   `json:"application"`
-	Project       string   `json:"project"`
-	Models        []string `json:"models"`
-	DailyRequests int      `json:"dailyRequests"`
+	Identity          Identity `json:"identity"`
+	Application       string   `json:"application"`
+	Project           string   `json:"project"`
+	Models            []string `json:"models"`
+	DailyRequests     int      `json:"dailyRequests"`
+	DailyOutputTokens int      `json:"dailyOutputTokens"`
+	RequestsPerMinute int      `json:"requestsPerMinute"`
+	Classification    string   `json:"classification"`
 }
 type Config struct {
 	Authentication identityverify.Config `json:"authentication"`
@@ -119,9 +122,10 @@ func Open(c Config) (*Gateway, error) {
 		models[route.Model] = true
 	}
 	identities := map[string]bool{}
+	subjectLimits := map[Identity][3]int{}
 	for _, g := range c.Grants {
 		key := g.Identity.Issuer + "\x00" + g.Identity.Subject + "\x00" + g.Application + "\x00" + g.Project
-		if g.Identity.Issuer == "" || g.Identity.Subject == "" || g.Application == "" || g.Project == "" || g.DailyRequests <= 0 || len(g.Models) == 0 || identities[key] {
+		if g.Identity.Issuer == "" || g.Identity.Subject == "" || g.Application == "" || g.Project == "" || g.DailyRequests <= 0 || g.DailyOutputTokens <= 0 || g.RequestsPerMinute <= 0 || (g.Classification != "public" && g.Classification != "internal" && g.Classification != "confidential") || len(g.Models) == 0 || identities[key] {
 			return nil, fmt.Errorf("invalid or duplicate grant")
 		}
 		for _, m := range g.Models {
@@ -129,6 +133,11 @@ func Open(c Config) (*Gateway, error) {
 				return nil, fmt.Errorf("grant references unknown model")
 			}
 		}
+		limits := [3]int{g.DailyRequests, g.DailyOutputTokens, g.RequestsPerMinute}
+		if previous, exists := subjectLimits[g.Identity]; exists && previous != limits {
+			return nil, fmt.Errorf("inconsistent subject budgets")
+		}
+		subjectLimits[g.Identity] = limits
 		identities[key] = true
 	}
 	f, e := os.OpenFile(c.Database, os.O_CREATE|os.O_RDWR, 0600)
@@ -147,7 +156,7 @@ func Open(c Config) (*Gateway, error) {
 		return nil, e
 	}
 	db.SetMaxOpenConns(1)
-	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS quota (issuer TEXT NOT NULL, subject TEXT NOT NULL, application TEXT NOT NULL, project TEXT NOT NULL, day TEXT NOT NULL, requests INTEGER NOT NULL, PRIMARY KEY(issuer,subject,application,project,day))`)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS subject_quota (issuer TEXT NOT NULL, subject TEXT NOT NULL, day TEXT NOT NULL, requests INTEGER NOT NULL, output_tokens INTEGER NOT NULL, PRIMARY KEY(issuer,subject,day)); CREATE TABLE IF NOT EXISTS minute_quota (issuer TEXT NOT NULL, subject TEXT NOT NULL, minute TEXT NOT NULL, requests INTEGER NOT NULL, PRIMARY KEY(issuer,subject,minute))`)
 	if e != nil {
 		db.Close()
 		return nil, e
@@ -162,9 +171,17 @@ func single(h http.Header, name string) string {
 	}
 	return strings.TrimSpace(values[0])
 }
-func (g *Gateway) reserve(ctx context.Context, grant Grant) error {
-	day := time.Now().UTC().Format("2006-01-02")
-	res, err := g.db.ExecContext(ctx, `INSERT INTO quota(issuer,subject,application,project,day,requests) VALUES(?,?,?,?,?,1) ON CONFLICT(issuer,subject,application,project,day) DO UPDATE SET requests=requests+1 WHERE requests<?`, grant.Identity.Issuer, grant.Identity.Subject, grant.Application, grant.Project, day, grant.DailyRequests)
+func (g *Gateway) reserve(ctx context.Context, grant Grant, tokens int) error {
+	if tokens <= 0 || tokens > grant.DailyOutputTokens {
+		return errors.New("quota exhausted")
+	}
+	now := time.Now().UTC()
+	tx, err := g.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `INSERT INTO subject_quota(issuer,subject,day,requests,output_tokens) VALUES(?,?,?,1,?) ON CONFLICT(issuer,subject,day) DO UPDATE SET requests=requests+1,output_tokens=output_tokens+excluded.output_tokens WHERE requests<? AND output_tokens<=?-excluded.output_tokens`, grant.Identity.Issuer, grant.Identity.Subject, now.Format("2006-01-02"), tokens, grant.DailyRequests, grant.DailyOutputTokens)
 	if err != nil {
 		return err
 	}
@@ -175,7 +192,18 @@ func (g *Gateway) reserve(ctx context.Context, grant Grant) error {
 	if n != 1 {
 		return errors.New("quota exhausted")
 	}
-	return nil
+	res, err = tx.ExecContext(ctx, `INSERT INTO minute_quota(issuer,subject,minute,requests) VALUES(?,?,?,1) ON CONFLICT(issuer,subject,minute) DO UPDATE SET requests=requests+1 WHERE requests<?`, grant.Identity.Issuer, grant.Identity.Subject, now.Format("2006-01-02T15:04"), grant.RequestsPerMinute)
+	if err != nil {
+		return err
+	}
+	n, err = res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return errors.New("rate exceeded")
+	}
+	return tx.Commit()
 }
 func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost || r.URL.Path != "/v1/chat/completions" {
@@ -185,25 +213,24 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	id := Identity{Issuer: single(r.Header, "X-Authentik-Issuer"), Subject: single(r.Header, "X-Authentik-Sub")}
 	app := single(r.Header, "X-Selfhost-Application")
 	project := single(r.Header, "X-Selfhost-Project")
-	class := single(r.Header, "X-Selfhost-Data-Class")
+	requestedClass := single(r.Header, "X-Selfhost-Data-Class")
 	if id.Issuer == "" || id.Subject == "" || app == "" || project == "" {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	if class != "public" && class != "internal" && class != "confidential" {
-		http.Error(w, "data classification required", http.StatusBadRequest)
-		return
-	}
+
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 2<<20))
 	if err != nil {
 		http.Error(w, "invalid request", 400)
 		return
 	}
 	var request struct {
-		Model  string `json:"model"`
-		Stream bool   `json:"stream"`
+		Model               string `json:"model"`
+		Stream              bool   `json:"stream"`
+		MaxTokens           int    `json:"max_tokens"`
+		MaxCompletionTokens int    `json:"max_completion_tokens"`
 	}
-	if json.Unmarshal(body, &request) != nil || request.Model == "" || request.Stream {
+	if json.Unmarshal(body, &request) != nil || request.Model == "" || request.Stream || (request.MaxTokens > 0) == (request.MaxCompletionTokens > 0) {
 		http.Error(w, "invalid or streaming request", 400)
 		return
 	}
@@ -219,6 +246,15 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	class := grant.Classification
+	if requestedClass != "" && requestedClass != class {
+		http.Error(w, "classification mismatch", 403)
+		return
+	}
+	tokens := request.MaxTokens
+	if request.MaxCompletionTokens > 0 {
+		tokens = request.MaxCompletionTokens
+	}
 	var route *Route
 	for i := range g.config.Routes {
 		if g.config.Routes[i].Model == request.Model {
@@ -230,7 +266,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "model unavailable for classification", 403)
 		return
 	}
-	if err = g.reserve(r.Context(), *grant); err != nil {
+	if err = g.reserve(r.Context(), *grant, tokens); err != nil {
 		http.Error(w, "quota exhausted or unavailable", 429)
 		return
 	}
