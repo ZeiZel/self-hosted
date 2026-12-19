@@ -98,6 +98,10 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 	handle("GET /api/v1/operations", "operations:read", a.history)
 	handle("GET /api/v1/operations/{id}", "operations:read", a.history)
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
+	if err := a.mountTemporary(handle); err != nil {
+		a.Close()
+		return nil, err
+	}
 	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
@@ -243,7 +247,7 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 }
 func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 	for _, g := range a.Grants {
-		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || !slices.Contains(g.Permissions, "instances:"+s.Action) {
+		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || (!slices.Contains(g.Permissions, "instances:"+s.Action) && !a.activeGrant(ctx, actor, s)) {
 			continue
 		}
 		list, err := a.scoped(g)
