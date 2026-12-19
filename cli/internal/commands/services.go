@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/catalog"
+	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/ui"
 	"github.com/spf13/cobra"
 )
@@ -47,6 +48,23 @@ func newServicesCmd(g *Global) *cobra.Command {
 			if err != nil {
 				return err
 			}
+			state, _, err := desired(g)
+			if err != nil {
+				return err
+			}
+			selected := map[string]appEntry{}
+			for _, item := range state.Instances {
+				if item.Cluster != g.Cluster {
+					continue
+				}
+				e := reg[item.PackageRef]
+				enabled := item.Enabled
+				e.Installed = &enabled
+				e.Namespace = item.Namespace
+				e.Version = item.Version
+				selected[item.Release] = e
+			}
+			reg = selected
 			if asJSON {
 				return printJSON(reg)
 			}
@@ -70,20 +88,16 @@ func newServicesCmd(g *Global) *cobra.Command {
 		return &cobra.Command{
 			Use: use + " <name>", Short: short, Args: cobra.ExactArgs(1),
 			RunE: func(c *cobra.Command, args []string) error {
-				reg, err := loadAppRegistry()
+				state, exists, err := desired(g)
 				if err != nil {
 					return err
 				}
-				e, ok := reg[args[0]]
-				if !ok {
-					return fmt.Errorf("unknown service %q", args[0])
-				}
-				d, err := openDB()
+				item, err := instances.Find(state, g.Cluster, args[0])
 				if err != nil {
 					return err
 				}
-				defer d.Close()
-				if err := d.SetServiceEnabled(args[0], e.Namespace, enabled == 1); err != nil {
+				item.Enabled = enabled == 1
+				if err := saveDesired(g, state, exists); err != nil {
 					return err
 				}
 				ui.OK("%s %s", status, args[0])
@@ -95,16 +109,25 @@ func newServicesCmd(g *Global) *cobra.Command {
 	summary := &cobra.Command{
 		Use: "summary", Short: "Summarise enabled/disabled services",
 		RunE: func(c *cobra.Command, _ []string) error {
-			reg, err := loadAppRegistry()
+			state, _, err := desired(g)
 			if err != nil {
 				return err
 			}
 			enabled, disabled := 0, 0
-			for _, e := range reg {
-				if e.Installed != nil && !*e.Installed {
-					disabled++
-				} else {
+			for _, item := range state.Instances {
+				if item.Cluster != g.Cluster {
+					continue
+				}
+				if item.Enabled {
 					enabled++
+				} else {
+					disabled++
+				}
+			}
+			reg := make(map[string]bool)
+			for _, item := range state.Instances {
+				if item.Cluster == g.Cluster {
+					reg[item.Release] = true
 				}
 			}
 			ui.Header("Services Summary")
@@ -116,28 +139,32 @@ func newServicesCmd(g *Global) *cobra.Command {
 	selectCmd := &cobra.Command{
 		Use: "select", Short: "Interactively choose which services to enable",
 		RunE: func(c *cobra.Command, _ []string) error {
-			reg, err := loadAppRegistry()
+			state, exists, err := desired(g)
 			if err != nil {
 				return err
 			}
-			names := sortedKeys(reg)
+			names := []string{}
+			for _, item := range state.Instances {
+				if item.Cluster == g.Cluster {
+					names = append(names, item.Release)
+				}
+			}
+			sort.Strings(names)
 			chosen, err := askMultiSelect("Select services to enable", names)
 			if err != nil {
 				return err
 			}
-			set := map[string]bool{}
-			for _, n := range chosen {
-				set[n] = true
+			selected := map[string]bool{}
+			for _, name := range chosen {
+				selected[name] = true
 			}
-			d, err := openDB()
-			if err != nil {
-				return err
-			}
-			defer d.Close()
-			for _, n := range names {
-				if err := d.SetServiceEnabled(n, reg[n].Namespace, set[n]); err != nil {
-					return err
+			for n := range state.Instances {
+				if state.Instances[n].Cluster == g.Cluster {
+					state.Instances[n].Enabled = selected[state.Instances[n].Release]
 				}
+			}
+			if err := saveDesired(g, state, exists); err != nil {
+				return err
 			}
 			ui.OK("enabled %d service(s)", len(chosen))
 			return nil
@@ -147,31 +174,27 @@ func newServicesCmd(g *Global) *cobra.Command {
 	configure := &cobra.Command{
 		Use: "configure <name>", Aliases: []string{"config"}, Short: "Configure a service", Args: cobra.ExactArgs(1),
 		RunE: func(c *cobra.Command, args []string) error {
-			reg, err := loadAppRegistry()
+			state, exists, err := desired(g)
 			if err != nil {
 				return err
 			}
-			e, ok := reg[args[0]]
-			if !ok {
-				return fmt.Errorf("unknown service %q", args[0])
+			item, err := instances.Find(state, g.Cluster, args[0])
+			if err != nil {
+				return err
 			}
 			enable, err := confirm(fmt.Sprintf("Enable %s?", args[0]))
 			if err != nil {
 				return err
 			}
-			ns, err := askString("Namespace", e.Namespace)
+			ns, err := askString("Namespace", item.Namespace)
 			if err != nil {
 				return err
 			}
 			if ns == "" {
-				ns = e.Namespace
+				ns = item.Namespace
 			}
-			d, err := openDB()
-			if err != nil {
-				return err
-			}
-			defer d.Close()
-			if err := d.SetServiceEnabled(args[0], ns, enable); err != nil {
+			item.Namespace, item.Enabled = ns, enable
+			if err := saveDesired(g, state, exists); err != nil {
 				return err
 			}
 			ui.OK("configured %s (namespace=%s, enabled=%t)", args[0], ns, enable)
@@ -216,6 +239,7 @@ func newServicesCmd(g *Global) *cobra.Command {
 		toggle("enable", "Enable a service", "enabled", 1),
 		toggle("disable", "Disable a service", "disabled", 0),
 		summary,
+		migrateInstancesCmd(g),
 	)
 	return cmd
 }

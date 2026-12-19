@@ -133,7 +133,16 @@ func newPlanCmd(g *Global) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			enabled, _ := d.EnabledServices()
+			state, _, err := desired(g)
+			if err != nil {
+				return err
+			}
+			enabled := []string{}
+			for _, item := range state.Instances {
+				if item.Cluster == g.Cluster && item.Enabled {
+					enabled = append(enabled, item.Release)
+				}
+			}
 			plan := map[string]any{
 				"nodes":    len(machines),
 				"services": len(enabled),

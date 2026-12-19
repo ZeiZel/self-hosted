@@ -11,9 +11,11 @@ import (
 
 // Global flags shared by all commands.
 type Global struct {
-	NoColor bool
-	Verbose bool
-	Config  string
+	NoColor     bool
+	Verbose     bool
+	Config      string
+	Environment string
+	Cluster     string
 }
 
 var extraCommands []func(*Global) *cobra.Command
@@ -39,11 +41,14 @@ func NewRoot() *cobra.Command {
 	root.PersistentFlags().BoolVarP(&g.Verbose, "verbose", "v", false, "Enable verbose output")
 	root.PersistentFlags().StringVar(&g.Config, "config", "", "Path to config file")
 
+	root.PersistentFlags().StringVar(&g.Environment, "environment", "k8s", "Desired-state environment")
+	root.PersistentFlags().StringVar(&g.Cluster, "cluster", "default", "Desired-state cluster")
+
 	// Styled banner on top of cobra's default help (replaces fang's styling).
 	defaultHelp := root.HelpFunc()
 	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
 		if cmd == root && !g.NoColor {
-			fmt.Println(ui.Title.Render("  âŽˆ selfhost") + ui.Muted.Render("  v"+core.Version+" â€” self-hosted infrastructure CLI"))
+			fmt.Println(ui.Title.Render("  ⎈ selfhost") + ui.Muted.Render("  v"+core.Version+" — self-hosted infrastructure CLI"))
 		}
 		defaultHelp(cmd, args)
 	})
@@ -52,6 +57,7 @@ func NewRoot() *cobra.Command {
 		newInitCmd(g),
 		newInventoryCmd(g),
 		newServicesCmd(g),
+		instancesCmd(g),
 		newAppsCmd(),
 		newPlanCmd(g),
 		newDeployCmd(g),
