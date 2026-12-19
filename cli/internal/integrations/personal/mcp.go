@@ -56,15 +56,16 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, id mcpbroker.I
 		var params struct {
 			Name      string `json:"name"`
 			Arguments struct {
-				Resource string `json:"resource"`
-				Item     string `json:"item"`
+				Resource string          `json:"resource"`
+				Item     string          `json:"item"`
+				Payload  json.RawMessage `json:"payload"`
 			} `json:"arguments"`
 		}
 		if json.Unmarshal(message.Params, &params) != nil {
 			fail()
 			return
 		}
-		payload, _ = json.Marshal(map[string]string{"tool": params.Name, "resource": params.Arguments.Resource, "item": params.Arguments.Item})
+		payload, _ = json.Marshal(map[string]any{"tool": params.Name, "resource": params.Arguments.Resource, "item": params.Arguments.Item, "payload": params.Arguments.Payload})
 		endpoint = "/tools/call"
 	default:
 		fail()
@@ -90,7 +91,7 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, id mcpbroker.I
 		}
 		tools := make([]any, 0, len(entries))
 		for _, entry := range entries {
-			tools = append(tools, map[string]any{"name": entry.Name, "description": "Read an explicitly authorized " + entry.Service + " resource", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"resource": map[string]string{"type": "string"}, "item": map[string]string{"type": "string"}}, "required": []string{"resource"}, "additionalProperties": false}})
+			tools = append(tools, map[string]any{"name": entry.Name, "description": "Read an explicitly authorized " + entry.Service + " resource", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{"resource": map[string]string{"type": "string"}, "item": map[string]string{"type": "string"}, "payload": map[string]string{"type": "object"}}, "required": []string{"resource"}, "additionalProperties": false}})
 		}
 		send(map[string]any{"tools": tools})
 		return

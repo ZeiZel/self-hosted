@@ -3,6 +3,7 @@ package personal
 
 import (
 	"bytes"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -19,13 +20,15 @@ import (
 )
 
 type Connection struct {
-	Identity           mcpbroker.Identity `json:"identity"`
-	Service            string             `json:"service"`
-	BaseURL            string             `json:"baseURL"`
-	CredentialTarget   string             `json:"credentialTarget"`
-	CredentialAudience string             `json:"credentialAudience"`
-	Workspace          string             `json:"workspace"`
-	Allowed            []string           `json:"allowed"`
+	Identity               mcpbroker.Identity `json:"identity"`
+	Service                string             `json:"service"`
+	BaseURL                string             `json:"baseURL"`
+	CredentialTarget       string             `json:"credentialTarget"`
+	CredentialAudience     string             `json:"credentialAudience"`
+	Workspace              string             `json:"workspace"`
+	Allowed                []string           `json:"allowed"`
+	Executable             []string           `json:"executable"`
+	AllowWorkflowExecution bool               `json:"allowWorkflowExecution"`
 }
 type Config struct {
 	Authentication identityverify.Config `json:"authentication"`
@@ -37,10 +40,11 @@ type Config struct {
 	Connections    []Connection          `json:"connections"`
 }
 type Server struct {
-	config Config
-	vault  *delegation.Vault
-	broker *mcpbroker.Broker
-	client *http.Client
+	config    Config
+	vault     *delegation.Vault
+	approvals *sql.DB
+	broker    *mcpbroker.Broker
+	client    *http.Client
 }
 
 var segment = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
@@ -85,9 +89,28 @@ func Open(cfg Config) (*Server, error) {
 	if e != nil {
 		return nil, e
 	}
-	return &Server{config: cfg, vault: vault, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
+	db, e := sql.Open("sqlite", cfg.Database)
+	if e != nil {
+		broker.Close()
+		return nil, e
+	}
+	db.SetMaxOpenConns(1)
+	_, e = db.Exec(`CREATE TABLE IF NOT EXISTS approvals (token_hash TEXT PRIMARY KEY,issuer TEXT NOT NULL,subject TEXT NOT NULL,session_hash TEXT NOT NULL,action_hash TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL)`)
+	if e != nil {
+		db.Close()
+		broker.Close()
+		return nil, e
+	}
+	return &Server{config: cfg, vault: vault, approvals: db, broker: broker, client: &http.Client{Timeout: 20 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}, nil
 }
-func (s *Server) Close() error { return s.broker.Close() }
+func (s *Server) Close() error {
+	err := s.approvals.Close()
+	other := s.broker.Close()
+	if err != nil {
+		return err
+	}
+	return other
+}
 func header(h http.Header, name string) string {
 	v := h.Values(name)
 	if len(v) != 1 {
@@ -115,6 +138,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Cache-Control", "no-store")
+	if r.URL.Path == "/confirm-workflow" {
+		s.confirm(w, r, id, token)
+		return
+	}
 	if r.URL.Path == "/mcp" {
 		s.serveMCP(w, r, id, token)
 		return
@@ -145,6 +172,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				list = append(list, entry{"affine.document", c.Service})
 			case "n8n":
 				list = append(list, entry{"n8n.workflow", c.Service})
+				if c.AllowWorkflowExecution && len(c.Executable) > 0 {
+					if _, e := s.broker.Authorize(r.Context(), token, id, s.config.Audience, "n8n:execute"); e == nil {
+						list = append(list, entry{"n8n.run", c.Service})
+					}
+				}
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -156,9 +188,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var request struct {
-		Tool     string `json:"tool"`
-		Resource string `json:"resource"`
-		Item     string `json:"item"`
+		Tool     string          `json:"tool"`
+		Resource string          `json:"resource"`
+		Item     string          `json:"item"`
+		Payload  json.RawMessage `json:"payload"`
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16))
 	decoder.DisallowUnknownFields()
@@ -174,13 +207,17 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		service = "plane"
 	case "affine.document":
 		service = "affine"
-	case "n8n.workflow":
+	case "n8n.workflow", "n8n.run":
 		service = "n8n"
 	default:
 		http.Error(w, "tool unavailable", 403)
 		return
 	}
-	if _, err := s.broker.Authorize(r.Context(), token, id, s.config.Audience, service+":read"); err != nil {
+	scope := service + ":read"
+	if request.Tool == "n8n.run" {
+		scope = "n8n:execute"
+	}
+	if _, err := s.broker.Authorize(r.Context(), token, id, s.config.Audience, scope); err != nil {
 		http.Error(w, "forbidden", 403)
 		return
 	}
@@ -208,6 +245,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "forbidden", 403)
 		return
 	}
+	if request.Tool == "n8n.run" && s.workflowConnection(id, request.Resource) == nil {
+		http.Error(w, "forbidden", 403)
+		return
+	}
 	endpoint := strings.TrimRight(conn.BaseURL, "/")
 	switch request.Tool {
 	case "gitlab.project":
@@ -222,18 +263,35 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		endpoint += "/api/v1/workspaces/" + url.PathEscape(conn.Workspace) + "/work-items/" + url.PathEscape(request.Resource) + "/"
 	case "affine.document":
 		endpoint += "/api/workspaces/" + url.PathEscape(request.Resource) + "/docs/" + url.PathEscape(request.Item)
-	case "n8n.workflow":
+	case "n8n.workflow", "n8n.run":
 		endpoint += "/api/v1/workflows/" + url.PathEscape(request.Resource)
+		if request.Tool == "n8n.run" {
+			endpoint += "/run"
+		}
 	}
 	credential, err := s.vault.Token(r.Context(), id.Issuer, id.Subject, conn.CredentialTarget, conn.CredentialAudience)
 	if err != nil {
 		http.Error(w, "connector unavailable", 503)
 		return
 	}
-	upstream, err := http.NewRequestWithContext(r.Context(), http.MethodGet, endpoint, nil)
+	method := http.MethodGet
+	var payload io.Reader
+	if request.Tool == "n8n.run" {
+		action := workflowAction{Resource: request.Resource, Payload: request.Payload}
+		if err := s.consume(r.Context(), id, token, header(r.Header, "X-Selfhost-Confirmation"), action, conn.BaseURL); err != nil {
+			http.Error(w, "confirmation required", 403)
+			return
+		}
+		method = http.MethodPost
+		payload = bytes.NewReader(request.Payload)
+	}
+	upstream, err := http.NewRequestWithContext(r.Context(), method, endpoint, payload)
 	if err != nil {
 		http.Error(w, "connector unavailable", 502)
 		return
+	}
+	if method == http.MethodPost {
+		upstream.Header.Set("Content-Type", "application/json")
 	}
 	switch service {
 	case "gitlab":
@@ -252,7 +310,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(res.Body, (4<<20)+1))
-	if err != nil || len(data) > 4<<20 || res.StatusCode != 200 {
+	if err != nil || len(data) > 4<<20 || (res.StatusCode < 200 || res.StatusCode >= 300) {
 		http.Error(w, "resource unavailable", 502)
 		return
 	}
@@ -261,6 +319,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if request.Tool == "n8n.run" {
+		_ = json.NewEncoder(w).Encode(map[string]bool{"accepted": true})
+		return
+	}
 	if service == "affine" {
 		_ = json.NewEncoder(w).Encode(map[string]string{"format": "yjs-update-base64", "data": base64.StdEncoding.EncodeToString(data)})
 		return
