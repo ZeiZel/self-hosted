@@ -1,0 +1,17 @@
+chart-base:
+  serviceAccount: {create: true, automount: false}
+  serviceAccounts:
+    - {name: web, automount: true}
+    - {name: worker, automount: true}
+    - {name: beat, automount: true}
+  rbac: {create: true, rules: []}
+  services:
+    - {name: web, component: web, ports: [{name: http, port: 8080, targetPort: http}]}
+  pvcs: [{name: media, accessModes: [ReadWriteOnce], size: 20Gi}]
+  networkPolicy:
+    enabled: true
+    extraEgress:
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
+        ports: [{protocol: TCP, port: 5432}, {protocol: TCP, port: 6379}]
+      - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
+        ports: [{protocol: TCP, port: 8200}]
