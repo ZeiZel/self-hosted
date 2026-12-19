@@ -119,6 +119,9 @@ func Serve(config ServerConfig) error {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
+	if err = a.scheduleDirectory(ctx); err != nil {
+		return err
+	}
 	go a.retry(ctx)
 	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	return server.Serve(listener)

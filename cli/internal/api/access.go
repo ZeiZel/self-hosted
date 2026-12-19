@@ -12,6 +12,7 @@ import (
 )
 
 type DirectoryPolicy struct {
+	AD                     *DirectoryConnection
 	Confirmed              []ConfirmedRight
 	Environment, Namespace string
 	Snapshots              []string
@@ -68,7 +69,18 @@ func (a *control) accessView(w http.ResponseWriter, r *http.Request, g SessionGr
 	case "groups":
 		respond(w, 200, map[string]any{"groups": groups, "memberships": members})
 	case "directory":
-		respond(w, 200, map[string]any{"readOnly": true, "lastSync": snapshots})
+		status := map[string]any{"mode": "local", "readOnly": true, "lastSync": snapshots}
+		if c := policy.AD; c != nil {
+			status["mode"] = "active-directory"
+			if len(policy.Local) > 0 {
+				status["mode"] = "hybrid"
+			}
+			status["readOnly"] = !c.Connector.WritesEnabled
+			status["ous"] = c.Connector.AllowedOUs
+			status["groups"] = c.Connector.AllowedGroups
+			status["intervalSeconds"] = c.IntervalSeconds
+		}
+		respond(w, 200, status)
 	case "roles":
 		respond(w, 200, policy.Capabilities)
 	case "matrix":

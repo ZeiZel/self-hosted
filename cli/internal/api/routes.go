@@ -101,6 +101,9 @@ func (a *control) mount(m *http.ServeMux) error {
 		return err
 	}
 	handle("POST /api/v1/access/matrix", "access:manage", a.editMatrix)
+	for op, permission := range map[string]string{"search": "directory:read", "sync": "directory:sync", "test": "directory:sync", "membership": "directory:membership:write", "create": "directory:create", "edit": "directory:profile:write"} {
+		handle("POST /api/v1/access/ad/"+op, permission, a.directoryOperation)
+	}
 	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)

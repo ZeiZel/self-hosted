@@ -61,6 +61,9 @@ func (a *control) policy(ctx context.Context, g SessionGrant) (policyState, erro
 		s.Identities[u.ID] = u
 	}
 	s.Memberships = slices.Clone(s.Memberships)
+	if s.AD != nil {
+		s.Snapshots = append(slices.Clone(s.Snapshots), s.AD.Snapshot)
+	}
 	for _, file := range s.Snapshots {
 		var snap directorySnapshot
 		f, e := os.Open(file)
@@ -69,6 +72,9 @@ func (a *control) policy(ctx context.Context, g SessionGrant) (policyState, erro
 		}
 		e = json.NewDecoder(io.LimitReader(f, 32<<20)).Decode(&snap)
 		f.Close()
+		if s.AD != nil && file == s.AD.Snapshot && snap.Source != s.AD.Source {
+			return s, ErrUnavailable
+		}
 		age := time.Since(snap.CapturedAt)
 		if e != nil || snap.Source == "" || snap.Source == "local" || age < -time.Minute || age > 24*time.Hour || !s.Sources[snap.Source].IsZero() {
 			return s, ErrUnavailable
