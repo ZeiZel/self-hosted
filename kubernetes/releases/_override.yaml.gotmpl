@@ -1,4 +1,43 @@
-# Environment-specific release values override the shared defaults.
-{{- if (.Values | getOrNil .Release.Name) }}
-{{ .Values | getOrNil .Release.Name | toYaml }}
+# Environment settings and per-service egress policy.
+{{- $app := deepCopy (.Values | getOrNil .Release.Name | default dict) }}
+{{- $clients := .Values | getOrNil "selfhostVPN" | default dict }}
+{{- $client := index $clients .Release.Name }}
+{{- if $client }}
+{{- if ne $client.namespace .Release.Namespace }}{{ fail "Egress policy namespace mismatch" }}{{ end }}
+{{- if not (has $client.mode (list "vpn" "selective" "internal" "blocked")) }}{{ fail "Unsupported egress policy" }}{{ end }}
+{{- $base := index $app "chart-base" | default dict }}
+{{- $network := $base.networkPolicy | default dict }}
+{{- $proxy := $network.protectedProxy | default dict }}
+{{- $_ := set $network "enabled" true }}
+{{- range $key := list "baselineEgress" "extraEgress" "connectionEgress" }}{{- $_ := set $network $key (list) }}{{- end }}
+{{- $_ := set $proxy "enabled" true }}
+{{- $_ := set $proxy "release" $client.gateway }}
+{{- $_ := set $proxy "namespace" "egress" }}
+{{- $_ := set $proxy "port" 8080 }}
+{{- $_ := set $proxy "mode" $client.mode }}
+{{- $_ := set $network "protectedProxy" $proxy }}
+{{- $_ := set $base "networkPolicy" $network }}
+{{- $_ := set $app "chart-base" $base }}
+{{- end }}
+{{- $discovery := .Values | getOrNil "serviceDiscovery" | default dict }}
+{{- $apps := .Values | getOrNil "apps" | default dict }}
+{{- $entry := index $apps .Release.Name | default dict }}
+{{- if and ($discovery.kubernetesOnly | default false) (or (eq $entry.repo "charts") (eq $entry.repo "catalog")) }}
+{{- $base := index $app "chart-base" | default dict }}
+{{- $_ := set $base "kubernetesDiscoveryOnly" true }}
+{{- $_ := set $app "chart-base" $base }}
+{{- end }}
+{{- $migrations := .Values | getOrNil "vaultMigrations" | default dict }}
+{{- $migration := index $migrations .Release.Name }}
+{{- if and $migration ($migration.enabled | default false) }}
+{{- if not (has .Release.Name (list "ghost" "vaultwarden")) }}{{ fail "Unsupported injection migration" }}{{ end }}
+{{- if ne .Release.Namespace $migration.namespace }}{{ fail "Injection scope mismatch" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9][a-z0-9-]+$" $migration.role) }}{{ fail "Invalid scoped OpenBao role" }}{{ end }}
+{{- if not (regexMatch "^[a-z0-9-]+/data/[a-zA-Z0-9/_-]+$" $migration.path) }}{{ fail "Use a KV v2 path" }}{{ end }}
+{{- $base := index $app "chart-base" | default dict }}
+{{- $_ := set $base "vaultMigration" (pick $migration "enabled" "role" "path" "databaseUser" "smtpEnabled") }}
+{{- $_ := set $app "chart-base" $base }}
+{{- end }}
+{{- if $app }}
+{{ toYaml $app }}
 {{- end }}

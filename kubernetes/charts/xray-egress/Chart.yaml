@@ -1,0 +1,9 @@
+﻿apiVersion: v2
+name: xray-egress
+type: application
+version: 1.0.0
+appVersion: "25.3.6"
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base

@@ -46,6 +46,8 @@ securityContext:
 #   volumes: []
 #   volumeClaimTemplates: [] # StatefulSet only
 workloads: []
+workloadPodAnnotations: {}
+kubernetesDiscoveryOnly: false
 
 # Standalone Services (each may select a workload component via `component`).
 # - name: ""                 # suffix (omit for the main service)
@@ -88,6 +90,13 @@ rbac:
 
 networkPolicy:
   enabled: false
+  gatewayIngress: true
+  protectedProxy:
+    enabled: false
+    namespace: egress
+    release: xray-egress
+    port: 1080
+    internalEgress: []
   allowDB: false
   baselineEgress: []
   connectionEgress: []

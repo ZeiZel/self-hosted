@@ -5,6 +5,11 @@
 {{- if .Values.networkPolicy.allowDB }}
 {{- fail "allowDB is no longer supported; define destination-specific baselineEgress rules" }}
 {{- end }}
+{{- $proxy := .Values.networkPolicy.protectedProxy | default dict }}
+{{- if and $proxy.enabled .Values.s3Migration.enabled }}{{ fail "S3 migration cannot bypass protected proxy egress" }}{{ end }}
+{{- if and $proxy.enabled (or .Values.networkPolicy.extraEgress .Values.networkPolicy.baselineEgress .Values.networkPolicy.connectionEgress) }}
+{{- fail "Protected proxy workloads must explicitly clear all other chart-managed egress rules" }}
+{{- end }}
 {{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -21,6 +26,7 @@ spec:
     - Ingress
     - Egress
   ingress:
+    {{- if .Values.networkPolicy.gatewayIngress }}
     - from:
         - namespaceSelector:
             matchLabels:
@@ -37,6 +43,7 @@ spec:
         {{- end }}
         {{- end }}
       {{- end }}
+    {{- end }}
     {{- if .Values.serviceMonitor.enabled }}
     - from:
         - namespaceSelector:
@@ -58,6 +65,9 @@ spec:
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- if and $proxy.enabled (eq $proxy.mode "blocked") }}
+  egress: []
+  {{- else }}
   egress:
     - to:
         - namespaceSelector:
@@ -71,6 +81,38 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
+    {{- if or .Values.vaultMigration.enabled .Values.s3Migration.enabled }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: identity}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: openbao}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}
+          podSelector: {matchLabels: {app.kubernetes.io/name: vault}}
+      ports: [{protocol: TCP, port: 8200}]
+    {{- end }}
+    {{- if .Values.s3Migration.enabled }}
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: {{ .Values.s3Migration.namespace | quote }}}}
+          podSelector: {matchLabels: {app.kubernetes.io/instance: {{ .Values.s3Migration.release | quote }}}}
+      ports: [{protocol: TCP, port: {{ .Values.s3Migration.port }}}]
+    {{- end }}
+    {{- if $proxy.enabled }}
+    {{- if ne $proxy.mode "internal" }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ required "protectedProxy.namespace is required" $proxy.namespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: {{ required "protectedProxy.release is required" $proxy.release | quote }}
+              selfhost.io/egress-mode: {{ $proxy.mode | default "vpn" | quote }}
+      ports:
+        - protocol: TCP
+          port: {{ required "protectedProxy.port is required" $proxy.port }}
+    {{- end }}
+    {{- with $proxy.internalEgress }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+    {{- else }}
     {{- with .Values.networkPolicy.connectionEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -80,4 +122,6 @@ spec:
     {{- with .Values.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+    {{- end }}
+{{- end }}
 {{- end }}
