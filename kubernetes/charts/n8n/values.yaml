@@ -1,5 +1,5 @@
 # n8n — rendered entirely by the chart-base subchart.
-# Workflow automation. Connects to PostgreSQL and Valkey (Redis) in the db namespace.
+# Workflow automation in regular mode with PostgreSQL.
 chart-base:
   workloads:
     - kind: Deployment
@@ -23,9 +23,7 @@ chart-base:
             - { name: DB_POSTGRESDB_USER, value: "n8n" }
             # Password injected via Vault / SOPS override in production
             - { name: DB_POSTGRESDB_PASSWORD, value: "" }
-            - { name: EXECUTIONS_MODE, value: "queue" }
-            - { name: QUEUE_BULL_REDIS_HOST, value: "valkey-primary.db.svc.cluster.local" }
-            - { name: QUEUE_BULL_REDIS_PORT, value: "6379" }
+            - { name: EXECUTIONS_MODE, value: "regular" }
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: 1000m, memory: 1Gi }
