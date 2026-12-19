@@ -37,42 +37,8 @@ valkey:
 minio:
 gitlab:
 coder:
-secrets:
-  # Coder secrets
-  coderPostgresPassword: "coder"
-  coderOidcClientId: "coder-client"
-  coderOidcClientSecret: "changeme-oidc-secret"
-  coderGitlabClientId: "changeme-gitlab-client-id"
-  coderGitlabClientSecret: "changeme-gitlab-client-secret"
-
-  # Monitoring secrets
-  grafanaPassword: "changeme"
-
-  # PostgreSQL passwords
-  postgresPassword: "changeme"
-  bytebasePostgresPassword: "bytebase"
-  harborPostgresPassword: "harbor"
-  harborRedisPassword: ""
-  harborAdminPassword: "Harbor12345"
-  harborSecretKey: "not-a-secure-key"
-
-  # Penpot secrets
-  penpotApiSecretKey: "changeme-penpot-secret-key"
-
-  # RabbitMQ
-  rabbitmqPassword: "changeme"
-
-  # SMTP
-  smtpUsername: "admin"
-  smtpPassword: "changeme"
-
-  # Stoat VAPID keys (need to generate)
-  stoatVapidPrivateKey: ""
-  stoatVapidPublicKey: ""
-  stoatEncryptionKey: ""
-
-  # Backup/Restic
-  resticPassword: "backup-secure-password"
+# Credentials are supplied only by the encrypted environment or scoped injection.
+secrets: {}
 monitoring:
 glance:
 devtron:

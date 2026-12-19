@@ -76,22 +76,5 @@ kubespray_post_install: true
 # SERVICES DEPLOYMENT CONFIGURATION
 # =============================================================================
 
-# Enable/disable services deployment
-kubespray_deploy_services: true
-
-# Path to custom Helm charts
-kubernetes_charts_dir: "{{ playbook_dir }}/../kubernetes/charts"
-
-# Domain configuration
-domain:
-  public: "zeizel.ru"
-  local: "zeizel.local"
-
-# Database passwords (override in vault)
-database_password: "postgres123"
-valkey_password: "valkey123"
-
-# Service passwords (override in vault)
-authentik_secret_key: "changeme-secret-key-32-chars-min"
-authentik_admin_password: "admin123"
-grafana_password: "admin123"
+# Service installation belongs to the infrastructure role and its approved plan.
+kubespray_deploy_services: false

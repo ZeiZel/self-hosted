@@ -1,7 +1,7 @@
 # bytebase — rendered entirely by the chart-base subchart.
 # Bytebase: database schema change and version control.
 chart-base:
-  legacySecretsAllowed: true
+  legacySecretsAllowed: false
   # Bytebase writes to /var/opt/bytebase (a PVC) and to its own runtime paths,
   # so the read-only root filesystem baked in by chart-base is relaxed here.
   podSecurityContext:
@@ -70,10 +70,9 @@ chart-base:
       ports:
         - { name: http, port: 8080, targetPort: 8080, protocol: TCP }
 
-  secrets:
-    - name: secrets
-      stringData:
-        postgres-password: changeme
+  # Existing installations may retain the referenced Secret until cutover.
+  # Fresh installations must use an injected credential or an external provider.
+  secrets: []
 
   pvcs:
     - { name: data, accessModes: [ReadWriteOnce], storageClass: local-path, size: 10Gi }

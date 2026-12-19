@@ -2,7 +2,7 @@
 # All resources live under the chart-base: key below. Secret values shown here are
 # placeholders; in production they are injected via Vault / SOPS overrides.
 chart-base:
-  legacySecretsAllowed: true
+  legacySecretsAllowed: false
   # Vaultwarden runs as uid/gid 80; merged with the mandatory non-root context.
   podSecurityContext:
     runAsUser: 80
@@ -82,20 +82,9 @@ chart-base:
   pvcs:
     - { name: data, accessModes: [ReadWriteOnce], storageClass: local-path, size: 2Gi }
 
-  secrets:
-    - name: secrets
-      stringData:
-        DATABASE_URL: "postgresql://vaultwarden:@postgresql.db.svc.cluster.local:5432/vaultwarden"
-        ADMIN_TOKEN: "changeme"
-        DOMAIN: "https://vaultwarden.local"
-        LOG_LEVEL: "info"
-        MAIL_FROM: "noreply@mail.local"
-        MAIL_FROM_NAME: "Vaultwarden"
-        MAIL_HOST: "stalwart.social.svc.cluster.local"
-        MAIL_PORT: "587"
-        MAIL_SECURITY: "starttls"
-        MAIL_USERNAME: "noreply@mail.local"
-        MAIL_PASSWORD: ""
+  # Existing installations may retain the referenced Secret until cutover.
+  # Fresh installations must use an injected credential or an external provider.
+  secrets: []
 
   # Env-style ConfigMap consumed via envFrom: kept verbatim through extraManifests
   # because chart-base's configMaps[] renders every value as a block scalar (which
