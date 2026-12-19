@@ -8,6 +8,9 @@
       - elastic_logging_mode != 'hybrid' or observability_enabled | bool
       - elastic_logging_mode != 'hybrid' or observability_environment.get('SELFHOST_ALLOY_ENABLED', '') == 'true'
       - elastic_logging_mode != 'hybrid' or observability_environment.get('SELFHOST_LOKI_ENABLED', '') == 'true'
+      - not (elastic_filebeat_nonroot | bool) or elastic_log_access_prepared | bool
+      - elastic_filebeat_uid | int > 0
+      - elastic_filebeat_gid | int > 0
     fail_msg: "Provide reviewed Elastic values; hybrid requires reviewed, non-overlapping event routes."
 
 - name: Deploy independent Elastic logging release
@@ -22,6 +25,9 @@
     KUBECONFIG: "{{ kubeconfig_path }}"
     SELFHOST_LOGGING_VALUES: "{{ elastic_logging_values_file }}"
     SELFHOST_LOG_MODE: "{{ elastic_logging_mode }}"
+    SELFHOST_FILEBEAT_NONROOT: "{{ elastic_filebeat_nonroot | bool | ternary('true', 'false') }}"
+    SELFHOST_FILEBEAT_UID: "{{ elastic_filebeat_uid | string }}"
+    SELFHOST_FILEBEAT_GID: "{{ elastic_filebeat_gid | string }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode

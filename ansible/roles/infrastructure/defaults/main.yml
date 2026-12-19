@@ -90,6 +90,10 @@ elastic_logging_enabled: false
 elastic_logging_mode: elastic
 elastic_logging_values_file: ""
 elastic_logging_hybrid_routes_reviewed: false
+elastic_filebeat_nonroot: false
+elastic_log_access_prepared: false
+elastic_filebeat_uid: 20002
+elastic_filebeat_gid: 20002
 
 # Rollback on failure
 rollback_on_failure: true
