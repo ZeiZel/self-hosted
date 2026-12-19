@@ -1,0 +1,82 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "ghost",
+    "version": "v1.0.0",
+    "legacyOrigin": "ghost"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/ghost"
+    },
+    "deployment": {
+      "namespace": "content"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/mysql",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "publicUrl": {
+            "type": "string",
+            "pattern": "^https://[a-zA-Z0-9.-]+(:[0-9]{1,5})?/?$"
+          },
+          "mysqlDatabase": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          },
+          "vaultEnabled": {
+            "type": "boolean"
+          },
+          "vaultRole": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "vaultPath": {
+            "type": "string",
+            "pattern": "^secret/data/[a-zA-Z0-9_/-]+$"
+          },
+          "databaseUser": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,62}$"
+          }
+        }
+      }
+    },
+    "bindings": {
+      "publicUrl": {
+        "target": "/chart-base/containerEnvOverrides/ghost/url"
+      },
+      "mysqlDatabase": {
+        "target": "/chart-base/containerEnvOverrides/ghost/database__connection__database"
+      },
+      "vaultEnabled": {
+        "target": "/chart-base/vaultMigration/enabled"
+      },
+      "vaultRole": {
+        "target": "/chart-base/vaultMigration/role"
+      },
+      "vaultPath": {
+        "target": "/chart-base/vaultMigration/path"
+      },
+      "databaseUser": {
+        "target": "/chart-base/vaultMigration/databaseUser"
+      }
+    }
+  }
+}

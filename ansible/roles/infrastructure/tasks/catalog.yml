@@ -1,0 +1,14 @@
+﻿---
+- name: Prepare catalog releases
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ role_path }}/files/catalog_adapter.py"
+      - --root
+      - "{{ kubernetes_path }}"
+      - --plan
+      - "{{ selfhost_plan_path }}"
+      - --output
+      - "{{ kubernetes_path }}/.selfhost-generated/catalog.json"
+  check_mode: false
+  changed_when: false

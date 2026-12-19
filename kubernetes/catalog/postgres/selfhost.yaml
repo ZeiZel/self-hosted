@@ -1,0 +1,82 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "postgres",
+    "version": "18.5.1",
+    "legacyOrigin": "postgres"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "bitnami/postgresql"
+    },
+    "deployment": {
+      "namespace": "db"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cpuRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "cpuLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "memoryRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          },
+          "memoryLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "cpuRequest": {
+        "target": "/primary/resources/requests/cpu"
+      },
+      "cpuLimit": {
+        "target": "/primary/resources/limits/cpu"
+      },
+      "memoryRequest": {
+        "target": "/primary/resources/requests/memory"
+      },
+      "memoryLimit": {
+        "target": "/primary/resources/limits/memory"
+      }
+    }
+  }
+}

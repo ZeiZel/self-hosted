@@ -33,6 +33,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: stoat_deploy
   changed_when: "'has been upgraded' in stoat_deploy.stdout or 'installed' in stoat_deploy.stdout"
@@ -57,6 +58,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: stalwart_deploy
   changed_when: "'has been upgraded' in stalwart_deploy.stdout or 'installed' in stalwart_deploy.stdout"
@@ -81,6 +83,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: youtrack_deploy
   changed_when: "'has been upgraded' in youtrack_deploy.stdout or 'installed' in youtrack_deploy.stdout"
@@ -105,6 +108,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: hub_deploy
   changed_when: "'has been upgraded' in hub_deploy.stdout or 'installed' in hub_deploy.stdout"
@@ -129,6 +133,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: teamcity_deploy
   changed_when: "'has been upgraded' in teamcity_deploy.stdout or 'installed' in teamcity_deploy.stdout"
@@ -153,6 +158,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: vaultwarden_deploy
   changed_when: "'has been upgraded' in vaultwarden_deploy.stdout or 'installed' in vaultwarden_deploy.stdout"
@@ -178,6 +184,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: coder_deploy
   changed_when: "'has been upgraded' in coder_deploy.stdout or 'installed' in coder_deploy.stdout"
@@ -203,6 +210,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: ghost_deploy
   changed_when: "'has been upgraded' in ghost_deploy.stdout or 'installed' in ghost_deploy.stdout"
@@ -228,6 +236,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: affine_deploy
   changed_when: "'has been upgraded' in affine_deploy.stdout or 'installed' in affine_deploy.stdout"
@@ -253,6 +262,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: excalidraw_deploy
   changed_when: "'has been upgraded' in excalidraw_deploy.stdout or 'installed' in excalidraw_deploy.stdout"
@@ -278,6 +288,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: penpot_deploy
   changed_when: "'has been upgraded' in penpot_deploy.stdout or 'installed' in penpot_deploy.stdout"
@@ -303,6 +314,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: glance_deploy
   changed_when: "'has been upgraded' in glance_deploy.stdout or 'installed' in glance_deploy.stdout"
@@ -328,6 +340,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: metube_deploy
   changed_when: "'has been upgraded' in metube_deploy.stdout or 'installed' in metube_deploy.stdout"
@@ -353,6 +366,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: vert_deploy
   changed_when: "'has been upgraded' in vert_deploy.stdout or 'installed' in vert_deploy.stdout"
@@ -378,6 +392,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: syncthing_deploy
   changed_when: "'has been upgraded' in syncthing_deploy.stdout or 'installed' in syncthing_deploy.stdout"
@@ -403,6 +418,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: bytebase_deploy
   changed_when: "'has been upgraded' in bytebase_deploy.stdout or 'installed' in bytebase_deploy.stdout"
@@ -428,6 +444,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: gitlab_deploy
   changed_when: "'has been upgraded' in gitlab_deploy.stdout or 'installed' in gitlab_deploy.stdout"
@@ -453,6 +470,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: gitlab_ingress_deploy
   changed_when: "'has been upgraded' in gitlab_ingress_deploy.stdout or 'installed' in gitlab_ingress_deploy.stdout"
@@ -468,6 +486,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: harbor_deploy
   changed_when: "'has been upgraded' in harbor_deploy.stdout or 'installed' in harbor_deploy.stdout"
@@ -493,6 +512,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: nextcloud_deploy
   changed_when: "'has been upgraded' in nextcloud_deploy.stdout or 'installed' in nextcloud_deploy.stdout"
@@ -518,6 +538,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: rybbit_deploy
   changed_when: "'has been upgraded' in rybbit_deploy.stdout or 'installed' in rybbit_deploy.stdout"
@@ -543,6 +564,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: notesnook_deploy
   changed_when: "'has been upgraded' in notesnook_deploy.stdout or 'installed' in notesnook_deploy.stdout"
@@ -568,6 +590,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: monitoring_deploy
   changed_when: "'has been upgraded' in monitoring_deploy.stdout or 'installed' in monitoring_deploy.stdout"
@@ -593,6 +616,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: logging_deploy
   changed_when: "'has been upgraded' in logging_deploy.stdout or 'installed' in logging_deploy.stdout"

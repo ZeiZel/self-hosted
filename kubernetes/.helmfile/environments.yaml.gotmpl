@@ -5,10 +5,17 @@ templates:
     values:
       # Apps - get list of all apps
       - apps/*.*
+      {{- if and (eq (env "SELFHOST_CATALOG_ENABLED") "true") (isFile ".selfhost-generated/catalog.json") }}
+      - .selfhost-generated/catalog.json
+      {{- end }}
       # Env - get values from envs (high priority)
       - envs/{{ .Environment.Name }}/*.*
       # Values - get val per env (mid priority)
       - envs/{{ .Environment.Name }}/values/*.*
+
+      {{- with env "SELFHOST_PLAN_SELECTION" }}
+      - apps: {{ . | mustFromJson | toJson }}
+      {{- end }}
 
     secrets:
       - envs/{{ .Environment.Name }}/secrets/_all.yaml

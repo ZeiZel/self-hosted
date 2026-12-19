@@ -1,0 +1,33 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "defectdojo",
+    "version": "1.0.0",
+    "legacyOrigin": "defectdojo"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/defectdojo"
+    },
+    "deployment": {
+      "namespace": "code"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

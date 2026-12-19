@@ -1,0 +1,37 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "plane",
+    "version": "0.1.0",
+    "legacyOrigin": "plane"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/terra-app"
+    },
+    "deployment": {
+      "namespace": "productivity"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey",
+        "db/minio",
+        "db/rabbitmq"
+      ],
+      "legacyValueFiles": [
+        "plane.yaml.gotmpl"
+      ],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

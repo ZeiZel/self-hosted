@@ -1,0 +1,32 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "backstage",
+    "version": "1.0.0",
+    "legacyOrigin": "backstage"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/backstage"
+    },
+    "deployment": {
+      "namespace": "code"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

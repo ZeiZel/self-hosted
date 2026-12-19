@@ -1,0 +1,31 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "vault",
+    "version": "v1.0.0",
+    "legacyOrigin": "vault"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/vault"
+    },
+    "deployment": {
+      "namespace": "service"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "replacement requires an explicit data and credential cutover"
+      ],
+      "replacement": "openbao"
+    }
+  }
+}

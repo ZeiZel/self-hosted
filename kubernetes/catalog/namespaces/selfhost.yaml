@@ -1,0 +1,26 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "namespaces",
+    "version": "v1.0.0",
+    "legacyOrigin": "namespaces"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/namespaces"
+    },
+    "deployment": {
+      "namespace": "default"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "traefik",
+    "version": "v37.2.0",
+    "legacyOrigin": "traefik"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "traefik/traefik"
+    },
+    "deployment": {
+      "namespace": "ingress"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

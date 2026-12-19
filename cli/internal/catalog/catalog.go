@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 
@@ -45,14 +46,16 @@ type Instance struct {
 	ValueFiles        []string    `json:"valueFiles,omitempty"`
 }
 type LegacyEntry struct {
-	Repo      string   `yaml:"repo"`
-	Chart     string   `yaml:"chart"`
-	Namespace string   `yaml:"namespace"`
-	Version   string   `yaml:"version"`
-	Installed *bool    `yaml:"installed"`
-	Needs     []string `yaml:"needs"`
+	ValueFiles []string `yaml:"valueFiles"`
+	Repo       string   `yaml:"repo"`
+	Chart      string   `yaml:"chart"`
+	Namespace  string   `yaml:"namespace"`
+	Version    string   `yaml:"version"`
+	Installed  *bool    `yaml:"installed"`
+	Needs      []string `yaml:"needs"`
 }
 type Catalog struct {
+	Root      string `json:"-"`
 	Packages  []Package
 	Instances []Instance
 	Legacy    map[string]LegacyEntry
@@ -121,7 +124,7 @@ func normalized(n *yaml.Node) (any, error) {
 
 // Load reads a repository root in stable order without writing any files.
 func Load(root string) (*Catalog, error) {
-	c := &Catalog{Legacy: map[string]LegacyEntry{}}
+	c := &Catalog{Root: root, Legacy: map[string]LegacyEntry{}}
 	nodes := map[string]any{}
 	origins := map[string][]Origin{}
 	dir := filepath.Join(root, "kubernetes", "apps")
@@ -255,11 +258,21 @@ func Load(root string) (*Catalog, error) {
 			APIVersion string `yaml:"apiVersion"`
 			Kind       string `yaml:"kind"`
 			Metadata   struct {
-				Name    string `yaml:"name"`
-				Version string `yaml:"version"`
+				Name         string `yaml:"name"`
+				Version      string `yaml:"version"`
+				LegacyOrigin string `yaml:"legacyOrigin"`
 			} `yaml:"metadata"`
 			Spec struct {
-				Level  string `yaml:"level"`
+				Migration *struct {
+					LegacyNeeds      []string `yaml:"legacyNeeds"`
+					LegacyValueFiles []string `yaml:"legacyValueFiles"`
+					Exceptions       []string `yaml:"exceptions"`
+					Status           string   `yaml:"status"`
+				} `yaml:"migration"`
+				Level      string `yaml:"level"`
+				Deployment struct {
+					Namespace string `yaml:"namespace"`
+				} `yaml:"deployment"`
 				Source struct {
 					Type      string `yaml:"type"`
 					Reference string `yaml:"reference"`
@@ -274,12 +287,25 @@ func Load(root string) (*Catalog, error) {
 		if m.APIVersion != "selfhost.io/v1alpha1" || m.Kind != "Application" || m.Metadata.Name != entry.Name() || m.Metadata.Version == "" {
 			return nil, fmt.Errorf("%s: invalid application header", path)
 		}
-		if _, ok := c.Legacy[m.Metadata.Name]; ok {
-			return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
+		if legacy, ok := c.Legacy[m.Metadata.Name]; ok {
+			if track := m.Spec.Migration; track != nil && m.Spec.Source.Type == "legacy" {
+				if !slices.Equal(legacy.Needs, track.LegacyNeeds) || !slices.Equal(legacy.ValueFiles, track.LegacyValueFiles) {
+					return nil, fmt.Errorf("%s: migration dependencies or value files differ from %s", path, origins[m.Metadata.Name][0].Path)
+				}
+				for _, reason := range track.Exceptions {
+					c.Warnings = append(c.Warnings, m.Metadata.Name+": "+reason)
+				}
+			}
+			validSource := m.Spec.Source.Type == "local" || (m.Spec.Source.Type == "legacy" && m.Spec.Source.Reference == legacy.Repo+"/"+legacy.Chart && m.Metadata.Version == legacy.Version)
+			if m.Metadata.LegacyOrigin != m.Metadata.Name || !validSource || (m.Spec.Deployment.Namespace != "" && m.Spec.Deployment.Namespace != legacy.Namespace) {
+				return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
+			}
+		} else if m.Metadata.LegacyOrigin != "" || m.Spec.Source.Type == "legacy" {
+			return nil, fmt.Errorf("%s: legacy origin does not exist", path)
 		}
 		s := m.Spec.Source
 		switch s.Type {
-		case "local", "helm", "oci", "git", "image":
+		case "local", "helm", "oci", "git", "image", "legacy":
 		default:
 			return nil, fmt.Errorf("%s: invalid source type", path)
 		}
@@ -297,7 +323,17 @@ func Load(root string) (*Catalog, error) {
 		if level == "" {
 			level = "Basic"
 		}
-		c.Packages = append(c.Packages, newPackage(m.Metadata.Name, Source{s.Type, ref}, m.Metadata.Version, []Origin{{path, 1}}, level))
+		pkg := newPackage(m.Metadata.Name, Source{s.Type, ref}, m.Metadata.Version, append(origins[m.Metadata.Name], Origin{path, 1}), level)
+		if m.Metadata.LegacyOrigin != "" {
+			for i := range c.Packages {
+				if c.Packages[i].ID == m.Metadata.Name {
+					c.Packages[i] = pkg
+					break
+				}
+			}
+		} else {
+			c.Packages = append(c.Packages, pkg)
+		}
 	}
 	sort.Slice(c.Packages, func(i, j int) bool { return c.Packages[i].ID < c.Packages[j].ID })
 	return c, nil

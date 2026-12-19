@@ -7,6 +7,8 @@ releases:
     app: {{ $release }}
   {{- if eq $v.repo "charts" }}
   chart: ./charts/{{ $v.chart }}
+  {{- else if eq $v.repo "catalog" }}
+  chart: {{ $v.chart | quote }}
   {{- else }}
   chart: {{ $v.repo }}/{{ $v.chart }}
   {{- end }}
@@ -15,6 +17,12 @@ releases:
   {{- end }}
   {{- if $v | getOrNil "namespace" }}
   namespace: {{ $v.namespace }}
+  {{- end }}
+  {{- if eq $release "gitlab" }}
+  postRenderer: selfhost
+  postRendererArgs:
+    - gitlab-vault-render
+    - {{ env "SELFHOST_GITLAB_VAULT_CONFIG" | default "/etc/selfhost/gitlab-vault-map.json" | quote }}
   {{- end }}
   missingFileHandler: Info
   values:
@@ -31,8 +39,30 @@ releases:
   {{- else }}
   installed: true
   {{- end }}
-  {{- if ($v | getOrNil "needs") }}
-  needs:
-    {{- toYaml $v.needs | trim | nindent 4 }}
+  {{- $needs := ($v | getOrNil "needs") | default list }}
+  {{- $n8n := ($.Values | getOrNil "n8n") | default dict }}
+  {{- if and (eq $release "n8n") (eq (($n8n | getOrNil "mode") | default "regular") "queue") }}
+  {{- if not ($n8n.redisTLS | default false) }}
+  {{- $needs = append $needs "db/valkey" | uniq }}
   {{- end }}
+  {{- end }}
+  {{- if $needs }}
+  needs:
+    {{- toYaml $needs | trim | nindent 4 }}
+  {{- end }}
+{{- end }}
+{{- if eq (env "SELFHOST_CATALOG_ENABLED") "true" }}
+{{- range $instance := .Values | getOrNil "selfhostCatalogInstances" | default list }}
+- name: {{ $instance.name | quote }}
+  namespace: {{ $instance.namespace | quote }}
+  labels:
+    app: {{ $instance.name | quote }}
+  chart: {{ $instance.chart | quote }}
+  version: {{ $instance.version | quote }}
+  installed: true
+  {{- if $instance.needs }}
+  needs:
+    {{- toYaml $instance.needs | trim | nindent 4 }}
+  {{- end }}
+{{- end }}
 {{- end }}

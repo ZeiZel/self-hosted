@@ -1,7 +1,15 @@
-﻿---
+---
 - name: Execute structured deployment plan
   ansible.builtin.command:
-    argv: "{{ ['python3', role_path ~ '/files/execute_plan.py', '--plan', selfhost_plan_path, '--kubernetes-path', kubernetes_path, '--kubeconfig', kubeconfig_path, '--state', selfhost_plan_state_path] + (['--check'] if ansible_check_mode else []) }}"
+    argv: "{{ ['python3', role_path ~ '/files/execute_plan.py', '--plan', selfhost_plan_path, '--digest', selfhost_plan_digest, '--kubernetes-path', kubernetes_path, '--kubeconfig', kubeconfig_path, '--state', selfhost_plan_state_path] + (['--check'] if ansible_check_mode else []) }}"
+  environment:
+    SELFHOST_CATALOG_ENABLED: "{{ catalog_adapter_enabled | bool | ternary('true', 'false') }}"
+    SELFHOST_DATABASE_BINDINGS: "{{ selfhost_database_bindings | default('/run/vault-agent/database-bindings.json') }}"
+    SELFHOST_SECURITY_GATE: "{{ security_gate_enabled | bool | ternary('true', 'false') }}"
+    SELFHOST_MAXIMUM: "{{ (security_profile_enabled | bool and security_profile == 'maximum') | ternary('true','false') }}"
+    SELFHOST_IDENTITY_POLICY: "{{ selfhost_identity_policy_file | default('') }}"
+    SELFHOST_SIGNING_IDENTITY: "{{ security_gate_identity }}"
+    SELFHOST_SIGNING_ISSUER: "{{ security_gate_issuer }}"
   check_mode: false
   no_log: true
   changed_when: not ansible_check_mode

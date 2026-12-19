@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Execute a pinned, ordered plan through Helmfile; never uninstall releases."""
 import argparse
+import fcntl
 import hashlib
 import json
 import os
@@ -9,6 +10,9 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+import yaml
+from chart_review import verify_chart_review
+import consumer_databases
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
 
@@ -24,6 +28,7 @@ def command(args, cwd, env, capture=True):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", required=True)
+    parser.add_argument("--digest", required=True)
     parser.add_argument("--kubernetes-path", required=True)
     parser.add_argument("--kubeconfig", required=True)
     parser.add_argument("--state", required=True)
@@ -32,6 +37,8 @@ def main():
     root = Path(args.kubernetes_path).resolve()
     plan_path = Path(args.plan).resolve()
     raw = plan_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != args.digest:
+        raise ValueError("Plan differs from the exported digest")
     plan = json.loads(raw)
     if set(plan) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
         raise ValueError("Plan fields do not match the supported schema")
@@ -47,9 +54,18 @@ def main():
         raise ValueError("Lockfile must be inside the Kubernetes directory")
     if hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
         raise ValueError("Lockfile checksum changed")
+    locked = json.loads(lock.read_bytes())
+    for key in ("environment", "revision", "context", "releases"):
+        if locked.get(key) != plan[key]:
+            raise ValueError("Deployment plan differs from its lockfile")
+    try:
+        consumers = consumer_databases.bindings(locked)
+    except Exception:
+        raise ValueError("Configure scoped database provider and consumer credentials via Vault Agent") from None
     releases = plan["releases"]
     if not isinstance(releases, list) or not releases:
         raise ValueError("Plan must contain releases")
+    packages = {p["id"]: p["package"] for p in locked["packages"]}
     keys = set()
     ordered = []
     for item in releases:
@@ -58,6 +74,16 @@ def main():
         name, namespace = item["name"], item["namespace"]
         if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(namespace, str) or not NAME.fullmatch(namespace):
             raise ValueError("Invalid release name or namespace")
+        package = packages[namespace + "/" + name]
+        if not NAME.fullmatch(package):
+            raise ValueError("Invalid package identity")
+        descriptor = root / "catalog" / package / "selfhost.yaml"
+        if descriptor.exists():
+            if descriptor.is_symlink() or not descriptor.resolve().is_relative_to((root / "catalog").resolve()):
+                raise ValueError("Catalog descriptor escapes catalog")
+            manifest = yaml.safe_load(descriptor.read_text(encoding="utf-8"))
+            if (manifest.get("metadata") or {}).get("imported") is True:
+                verify_chart_review(descriptor.parent)
         key = namespace + "/" + name
         needs = item["needs"]
         if key in keys or not isinstance(needs, list) or not all(isinstance(n, str) and n in keys for n in needs):
@@ -66,6 +92,7 @@ def main():
         if not isinstance(values, list):
             raise ValueError("valueFiles must be a list")
         flags = []
+        value_checks = []
         generated = (root / ".selfhost-generated").resolve()
         for value in values:
             if not isinstance(value, dict) or set(value) != {"path", "checksum"}:
@@ -79,22 +106,76 @@ def main():
             if hashlib.sha256(resolved.read_bytes()).hexdigest() != value["checksum"]:
                 raise ValueError("Value file checksum changed")
             flags.extend(["--values", str(resolved)])
+            value_checks.append((resolved, value["checksum"]))
         keys.add(key)
-        ordered.append((name, namespace, key, flags))
+        ordered.append((name, namespace, key, flags, value_checks))
     env = dict(os.environ, KUBECONFIG=args.kubeconfig)
     if command(["git", "rev-parse", "HEAD"], root, env).strip() != plan["revision"]:
         raise ValueError("Plan Git revision is stale")
     if command(["kubectl", "config", "current-context"], root, env).strip() != plan["context"]:
         raise ValueError("Plan Kubernetes context is stale")
+    if command(["git", "status", "--porcelain", "--untracked-files=normal", "--", ".", "../ansible"], root, env).strip():
+        raise ValueError("Deployment inputs contain uncommitted changes")
+    def verify_catalog():
+        if env.get("SELFHOST_CATALOG_ENABLED") != "true":
+            return
+        generated = root / ".selfhost-generated"
+        current = generated / "catalog.json"
+        if generated.is_symlink() or current.is_symlink() or not current.is_file():
+            raise ValueError("Catalog adapter output is missing or unsafe")
+        fd, scratch = tempfile.mkstemp(prefix=".catalog-verify-", suffix=".json", dir=generated)
+        os.close(fd)
+        try:
+            command([sys.executable, str(Path(__file__).with_name("catalog_adapter.py")),
+                     "--root", str(root), "--plan", str(plan_path), "--output", scratch], root, env)
+            if Path(scratch).read_bytes() != current.read_bytes():
+                raise ValueError("Catalog adapter output differs from committed sources")
+        finally:
+            os.unlink(scratch)
+    verify_catalog()
+    # Activate just the selected, locked releases for this subprocess. Never
+    # express unselected releases as installed=false, which would delete them.
+    env["SELFHOST_PLAN_SELECTION"] = json.dumps(
+        {name: {"installed": True} for name, namespace, _, _, _ in ordered},
+        sort_keys=True, separators=(",", ":"))
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
         raise ValueError("Unexpected Helmfile release list")
-    for name, namespace, _, _ in ordered:
+    for name, namespace, _, _, _ in ordered:
         matches = [r for r in listed if r.get("name") == name and r.get("namespace") == namespace]
-        if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true":
+        if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true" or str(matches[0].get("installed", "true")).lower() != "true":
             raise ValueError("Release missing, disabled, or ambiguous in Helmfile: " + namespace + "/" + name)
+    if env.get("SELFHOST_SECURITY_GATE") == "true":
+        identity = env.get("SELFHOST_SIGNING_IDENTITY", "")
+        issuer = env.get("SELFHOST_SIGNING_ISSUER", "")
+        if not identity or not issuer or not Path("/dev/shm").is_dir():
+            raise ValueError("The delivery gate requires a signing identity, issuer, and private memory-backed storage")
+        manifests = []
+        for name, namespace, _, flags, _ in ordered:
+            base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
+            rendered = command(base + ["template"] + flags, root, env)
+            try:
+                manifests.extend(item for item in yaml.safe_load_all(rendered) if item is not None)
+            except yaml.YAMLError:
+                raise ValueError("Rendered manifests could not be parsed") from None
+        fd, manifest_path = tempfile.mkstemp(prefix="selfhost-gate-", suffix=".json", dir="/dev/shm")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                json.dump(manifests, out)
+            gate = root.parent / "scripts" / "security" / "delivery_gate.py"
+            command([sys.executable, str(gate), "--manifest", manifest_path, "--source", str(root.parent),
+                     "--identity", identity, "--issuer", issuer], root, env)
+        finally:
+            os.unlink(manifest_path)
     digest = hashlib.sha256(raw).hexdigest()
     state_path = Path(args.state).resolve()
+    state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    lock_fd = os.open(str(state_path) + ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        os.close(lock_fd)
+        raise ValueError("Another deployment is using this resume state")
     completed = []
     if state_path.exists():
         state = json.loads(state_path.read_text(encoding="utf-8"))
@@ -103,12 +184,19 @@ def main():
         completed = state.get("completed", [])
         if completed != [item[2] for item in ordered[:len(completed)]]:
             raise ValueError("Resume state is not a valid prefix")
-    for name, namespace, key, flags in ordered:
+    for name, namespace, key, flags, value_checks in ordered:
         if key in completed and not args.check:
             continue
+        if hashlib.sha256(plan_path.read_bytes()).hexdigest() != digest or hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
+            raise ValueError("Plan or lockfile changed during execution")
+        verify_catalog()
+        for value_path, checksum in value_checks:
+            if hashlib.sha256(value_path.read_bytes()).hexdigest() != checksum:
+                raise ValueError("Release values changed during execution")
         base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
         command(base + ["diff", "--suppress-secrets"] + flags, root, env)
         if not args.check:
+            consumer_databases.provision(consumers.get(key, []))
             command(base + ["apply", "--suppress-secrets"] + flags, root, env)
             completed.append(key)
             state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -126,6 +214,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
+    except (OSError, ValueError, KeyError, TypeError, RuntimeError, yaml.YAMLError) as error:
         print("Plan stopped: " + str(error), file=sys.stderr)
         sys.exit(1)

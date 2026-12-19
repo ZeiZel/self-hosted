@@ -1,0 +1,82 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "mongodb",
+    "version": "18.6.1",
+    "legacyOrigin": "mongodb"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "bitnami/mongodb"
+    },
+    "deployment": {
+      "namespace": "db"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "cpuRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "cpuLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*m?$",
+            "x-selfhost": {
+              "widget": "cpu",
+              "group": "Resources"
+            }
+          },
+          "memoryRequest": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          },
+          "memoryLimit": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]*(Mi|Gi|Ti)$",
+            "x-selfhost": {
+              "widget": "memory",
+              "group": "Resources"
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "cpuRequest": {
+        "target": "/resources/requests/cpu"
+      },
+      "cpuLimit": {
+        "target": "/resources/limits/cpu"
+      },
+      "memoryRequest": {
+        "target": "/resources/requests/memory"
+      },
+      "memoryLimit": {
+        "target": "/resources/limits/memory"
+      }
+    }
+  }
+}

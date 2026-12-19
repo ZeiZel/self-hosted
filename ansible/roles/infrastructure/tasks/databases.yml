@@ -20,6 +20,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: postgresql_deploy
   changed_when: "'has been upgraded' in postgresql_deploy.stdout or 'installed' in postgresql_deploy.stdout"
@@ -44,6 +45,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: valkey_deploy
   changed_when: "'has been upgraded' in valkey_deploy.stdout or 'installed' in valkey_deploy.stdout"
@@ -68,6 +70,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: mysql_deploy
   changed_when: "'has been upgraded' in mysql_deploy.stdout or 'installed' in mysql_deploy.stdout"
@@ -93,6 +96,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: mongodb_deploy
   changed_when: "'has been upgraded' in mongodb_deploy.stdout or 'installed' in mongodb_deploy.stdout"
@@ -118,6 +122,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: minio_deploy
   changed_when: "'has been upgraded' in minio_deploy.stdout or 'installed' in minio_deploy.stdout"
@@ -143,6 +148,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: clickhouse_deploy
   changed_when: "'has been upgraded' in clickhouse_deploy.stdout or 'installed' in clickhouse_deploy.stdout"
@@ -168,6 +174,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: rabbitmq_deploy
   changed_when: "'has been upgraded' in rabbitmq_deploy.stdout or 'installed' in rabbitmq_deploy.stdout"

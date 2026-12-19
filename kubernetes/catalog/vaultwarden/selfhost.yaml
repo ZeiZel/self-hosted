@@ -1,0 +1,103 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "vaultwarden",
+    "version": "v1.0.0",
+    "legacyOrigin": "vaultwarden"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/vaultwarden"
+    },
+    "deployment": {
+      "namespace": "data"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    },
+    "settings": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "vaultEnabled": {
+            "type": "boolean"
+          },
+          "vaultRole": {
+            "type": "string",
+            "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$"
+          },
+          "vaultPath": {
+            "type": "string",
+            "pattern": "^secret/data/[a-zA-Z0-9_/-]+$"
+          },
+          "smtpEnabled": {
+            "type": "boolean"
+          },
+          "smtpHost": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9.-]+$"
+          },
+          "smtpPort": {
+            "type": "string",
+            "pattern": "^[0-9]{1,5}$"
+          },
+          "smtpUser": {
+            "type": "string",
+            "pattern": "^[^\\s]+$"
+          },
+          "smtpFrom": {
+            "type": "string",
+            "pattern": "^[^\\s@]+@[^\\s@]+$"
+          },
+          "smtpSecurity": {
+            "type": "string",
+            "enum": [
+              "starttls",
+              "force_tls"
+            ]
+          }
+        }
+      }
+    },
+    "bindings": {
+      "vaultEnabled": {
+        "target": "/chart-base/vaultMigration/enabled"
+      },
+      "vaultRole": {
+        "target": "/chart-base/vaultMigration/role"
+      },
+      "vaultPath": {
+        "target": "/chart-base/vaultMigration/path"
+      },
+      "smtpEnabled": {
+        "target": "/chart-base/vaultMigration/smtpEnabled"
+      },
+      "smtpHost": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_HOST"
+      },
+      "smtpPort": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_PORT"
+      },
+      "smtpUser": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_USERNAME"
+      },
+      "smtpFrom": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_FROM"
+      },
+      "smtpSecurity": {
+        "target": "/chart-base/containerEnvOverrides/vaultwarden/SMTP_SECURITY"
+      }
+    }
+  }
+}

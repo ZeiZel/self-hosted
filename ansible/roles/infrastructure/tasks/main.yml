@@ -25,6 +25,11 @@
   ansible.builtin.include_tasks: prerequisites.yml
   tags: [infrastructure, prerequisites]
 
+- name: Include catalog adapter
+  ansible.builtin.include_tasks: catalog.yml
+  when: catalog_adapter_enabled | bool and selfhost_plan_path | length > 0
+  tags: [infrastructure, catalog]
+
 - name: Include structured deployment plan
   ansible.builtin.include_tasks: plan.yml
   when: selfhost_plan_path | default('') | length > 0

@@ -1,0 +1,1366 @@
+{
+  "schemaVersion": 1,
+  "registryEntries": 54,
+  "linked": 54,
+  "instances": [
+    {
+      "legacyID": "affine",
+      "package": "affine",
+      "instance": "productivity/affine",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "db/minio",
+        "service/vault"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "objects"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "authentik",
+      "package": "authentik",
+      "instance": "service/authentik",
+      "version": "2024.12.3",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "backstage",
+      "package": "backstage",
+      "instance": "code/backstage",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "bytebase",
+      "package": "bytebase",
+      "instance": "infrastructure/bytebase",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": "cloudbeaver",
+      "preserveData": true
+    },
+    {
+      "legacyID": "cert-manager",
+      "package": "cert-manager",
+      "instance": "service/cert-manager",
+      "version": "v1.19.1",
+      "needs": [
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "clickhouse",
+      "package": "clickhouse",
+      "instance": "db/clickhouse",
+      "version": "9.4.4",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "coder",
+      "package": "coder",
+      "instance": "code/coder",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/postgres",
+        "service/vault",
+        "code/gitlab"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "consul",
+      "package": "consul",
+      "instance": "service/consul",
+      "version": "1.0.0",
+      "needs": [
+        "ingress/traefik"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": "kubernetes-discovery",
+      "preserveData": true
+    },
+    {
+      "legacyID": "defectdojo",
+      "package": "defectdojo",
+      "instance": "code/defectdojo",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "dependency-track",
+      "package": "dependency-track",
+      "instance": "code/dependency-track",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "devtron",
+      "package": "devtron",
+      "instance": "devtroncd/devtron",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "prometheus.monitoring.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "excalidraw",
+      "package": "excalidraw",
+      "instance": "productivity/excalidraw",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "client-export"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "flipt-dev",
+      "package": "flipt-dev",
+      "instance": "code/flipt-dev",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "LicenseRef-Flipt-FCL",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "flipt-prod",
+      "package": "flipt-prod",
+      "instance": "code/flipt-prod",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "LicenseRef-Flipt-FCL",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "flipt-staging",
+      "package": "flipt-staging",
+      "instance": "code/flipt-staging",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "LicenseRef-Flipt-FCL",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "ghost",
+      "package": "ghost",
+      "instance": "content/ghost",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/mysql",
+        "service/vault"
+      ],
+      "endpoints": [
+        "mysql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "databaseUser",
+        "mysqlDatabase",
+        "publicUrl",
+        "vaultEnabled",
+        "vaultPath",
+        "vaultRole"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "gitlab",
+      "package": "gitlab",
+      "instance": "code/gitlab",
+      "version": "8.8.2",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "gitlab-ingress",
+      "package": "gitlab-ingress",
+      "instance": "code/gitlab-ingress",
+      "version": "v1.0.0",
+      "needs": [
+        "code/gitlab"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "glance",
+      "package": "glance",
+      "instance": "infrastructure/glance",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "mongodb.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [
+        "db/minio",
+        "db/mongodb",
+        "db/postgres"
+      ],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "harbor",
+      "package": "harbor",
+      "instance": "infrastructure/harbor",
+      "version": "1.16.2",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "valkey-headless.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "hoppscotch",
+      "package": "hoppscotch",
+      "instance": "code/hoppscotch",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "hub",
+      "package": "hub",
+      "instance": "code/hub",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "kestra",
+      "package": "kestra",
+      "instance": "automation/kestra",
+      "version": "1.0.38",
+      "needs": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/postgres",
+        "db/minio",
+        "service/vault"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "logging",
+      "package": "logging",
+      "instance": "service/logging",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault",
+        "service/authentik"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "metube",
+      "package": "metube",
+      "instance": "utilities/metube",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "minio",
+      "package": "minio",
+      "instance": "db/minio",
+      "version": "17.0.21",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": "s3",
+      "preserveData": true
+    },
+    {
+      "legacyID": "mongodb",
+      "package": "mongodb",
+      "instance": "db/mongodb",
+      "version": "18.6.1",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "monitoring",
+      "package": "monitoring",
+      "instance": "service/monitoring",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "elasticsearch.service.svc.cluster.local",
+        "minio.db.svc.cluster.local"
+      ],
+      "reviewReferences": [
+        "db/minio"
+      ],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "mysql",
+      "package": "mysql",
+      "instance": "db/mysql",
+      "version": "14.0.3",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "n8n",
+      "package": "n8n",
+      "instance": "automation/n8n",
+      "version": "1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "encryption-key-ref",
+        "workflow-files"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "namespaces",
+      "package": "namespaces",
+      "instance": "default/namespaces",
+      "version": "v1.0.0",
+      "needs": [],
+      "endpoints": [
+        "vault.service.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "nextcloud",
+      "package": "nextcloud",
+      "instance": "data/nextcloud",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "files",
+        "instance-config"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "notesnook",
+      "package": "notesnook",
+      "instance": "productivity/notesnook",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/mongodb",
+        "db/minio",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "mongodb",
+        "objects",
+        "identity-config"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "openebs",
+      "package": "openebs",
+      "instance": "openebs/openebs",
+      "version": "4.3.0",
+      "needs": [
+        "default/namespaces"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "pangolin",
+      "package": "pangolin",
+      "instance": "infrastructure/pangolin",
+      "version": "v1.0.0",
+      "needs": [
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "penpot",
+      "package": "penpot",
+      "instance": "productivity/penpot",
+      "version": "v0.28.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local",
+        "stalwart.social.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [
+        "db/minio",
+        "db/postgres",
+        "db/valkey"
+      ],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "design-assets"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "plane",
+      "package": "plane",
+      "instance": "productivity/plane",
+      "version": "0.1.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey",
+        "db/minio",
+        "db/rabbitmq"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "objects"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "postgres",
+      "package": "postgres",
+      "instance": "db/postgres",
+      "version": "18.5.1",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "rabbitmq",
+      "package": "rabbitmq",
+      "instance": "db/rabbitmq",
+      "version": "16.0.14",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "consul.service.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "remnawave",
+      "package": "remnawave",
+      "instance": "infrastructure/remnawave",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/cert-manager",
+        "service/authentik",
+        "db/postgres",
+        "db/valkey",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "rybbit",
+      "package": "rybbit",
+      "instance": "data/rybbit",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/clickhouse",
+        "service/vault"
+      ],
+      "endpoints": [
+        "-clickhouse.db.svc.cluster.local",
+        "-postgresql.db.svc.cluster.local",
+        "clickhouse.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [
+        "db/-clickhouse",
+        "db/-postgresql"
+      ],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "disableSignup",
+        "postgresDatabase",
+        "postgresUser"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "sonarqube",
+      "package": "sonarqube",
+      "instance": "code/sonarqube",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "stalwart",
+      "package": "stalwart",
+      "instance": "social/stalwart",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/authentik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "authentik.service.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "mail-store",
+        "directory",
+        "dkim-refs"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "stoat",
+      "package": "stoat",
+      "instance": "social/stoat",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/valkey",
+        "db/mongodb",
+        "db/minio",
+        "db/rabbitmq",
+        "service/authentik",
+        "service/vault",
+        "social/stalwart"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "rabbitmq.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "mongodb",
+        "objects",
+        "chat-config"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "supabase",
+      "package": "supabase",
+      "instance": "db/supabase",
+      "version": "v1.0.0",
+      "needs": [
+        "db/postgres",
+        "db/minio",
+        "db/valkey",
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [
+        "minio.db.svc.cluster.local",
+        "postgresql.db.svc.cluster.local",
+        "valkey-primary.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "syncthing",
+      "package": "syncthing",
+      "instance": "data/syncthing",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "device-config",
+        "folders"
+      ],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "teamcity",
+      "package": "teamcity",
+      "instance": "code/teamcity",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "traefik",
+      "package": "traefik",
+      "instance": "ingress/traefik",
+      "version": "v37.2.0",
+      "needs": [],
+      "endpoints": [
+        "pangolin-client.infrastructure.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "valkey",
+      "package": "valkey",
+      "instance": "db/valkey",
+      "version": "5.4.3",
+      "needs": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "cpuLimit",
+        "cpuRequest",
+        "memoryLimit",
+        "memoryRequest"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": "redis",
+      "preserveData": true
+    },
+    {
+      "legacyID": "vault",
+      "package": "vault",
+      "instance": "service/vault",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik"
+      ],
+      "endpoints": [
+        "consul.consul.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": "openbao",
+      "preserveData": true
+    },
+    {
+      "legacyID": "vaultwarden",
+      "package": "vaultwarden",
+      "instance": "data/vaultwarden",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local",
+        "stalwart.social.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [
+        "smtpEnabled",
+        "smtpFrom",
+        "smtpHost",
+        "smtpPort",
+        "smtpSecurity",
+        "smtpUser",
+        "vaultEnabled",
+        "vaultPath",
+        "vaultRole"
+      ],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "vert",
+      "package": "vert",
+      "instance": "utilities/vert",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "youtrack",
+      "package": "youtrack",
+      "instance": "code/youtrack",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "code/hub",
+        "db/postgres",
+        "service/vault"
+      ],
+      "endpoints": [
+        "gitlab.code.svc.cluster.local",
+        "hub.code.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "zerobyte",
+      "package": "zerobyte",
+      "instance": "infrastructure/zerobyte",
+      "version": "v1.0.0",
+      "needs": [
+        "ingress/traefik",
+        "service/vault",
+        "service/authentik",
+        "infrastructure/glance"
+      ],
+      "endpoints": [],
+      "reviewReferences": [],
+      "license": "unknown",
+      "authentication": "unclassified",
+      "backup": [],
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    }
+  ],
+  "exceptions": [
+    {
+      "id": "backstage",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "bytebase",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "consul",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "defectdojo",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "dependency-track",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "flipt-dev",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "flipt-prod",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "flipt-staging",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "hoppscotch",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "minio",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "plane",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "sonarqube",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "valkey",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "vault",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    }
+  ]
+}
