@@ -1,0 +1,77 @@
+---
+- name: Require explicit GitLab project identity and retention
+  ansible.builtin.assert:
+    that:
+      - project.id | int > 0
+      - project.group_id | int > 0
+      - project.branch is match('^[a-zA-Z0-9][a-zA-Z0-9._-]+$')
+      - project.build_timeout | int >= 600
+      - project.build_timeout | int <= 2592000
+      - project.cleanup_cadence in ['1d', '7d', '14d', '1month', '3month']
+      - project.keep_tags | int in [1, 5, 10, 25, 50, 100]
+      - project.retention in ['7d', '14d', '30d', '90d']
+      - project.admin_token_file is match('^/')
+
+- name: Enforce protected default branch and retain release tags
+  vars:
+    api: "{{ gitlab_origin }}/api/v4/projects/{{ project.id | int }}"
+    auth:
+      PRIVATE-TOKEN: "{{ lookup('file', project.admin_token_file) | trim }}"
+  no_log: true
+  block:
+    - name: Read current project and owning group
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        follow_redirects: none
+        headers: "{{ auth }}"
+      check_mode: false
+      register: current_project
+    - name: Reject group drift or a changed default branch
+      ansible.builtin.assert:
+        that:
+          - current_project.json.namespace.kind == 'group'
+          - current_project.json.namespace.id | int == project.group_id | int
+          - current_project.json.default_branch == project.branch
+          - current_project.json.visibility == 'private'
+    - name: Read existing branch protections
+      ansible.builtin.uri:
+        url: "{{ api }}/protected_branches/{{ project.branch }}"
+        headers: "{{ auth }}"
+        follow_redirects: none
+        status_code: [200, 404]
+      check_mode: false
+      register: protected
+    - name: Refuse to replace an existing divergent protection
+      ansible.builtin.assert:
+        that:
+          - not protected.json.allow_force_push
+          - protected.json.push_access_levels | map(attribute='access_level') | list == [0]
+          - protected.json.merge_access_levels | map(attribute='access_level') | list == [40]
+      when: protected.status == 200
+    - name: Block direct pushes and restrict merges to maintainers
+      ansible.builtin.uri:
+        url: "{{ api }}/protected_branches"
+        method: POST
+        headers: "{{ auth }}"
+        follow_redirects: none
+        body_format: json
+        body: {name: "{{ project.branch }}", push_access_level: 0, merge_access_level: 40, allow_force_push: false}
+        status_code: 201
+      when: protected.status == 404 and not ansible_check_mode
+    - name: Set build timeout and scope cleanup to ephemeral CI tags
+      ansible.builtin.uri:
+        url: "{{ api }}"
+        method: PUT
+        follow_redirects: none
+        headers: "{{ auth }}"
+        body_format: json
+        body:
+          build_timeout: "{{ project.build_timeout | int }}"
+          only_allow_merge_if_pipeline_succeeds: true
+          container_expiration_policy_attributes:
+            enabled: "{{ project.registry == 'gitlab' }}"
+            cadence: "{{ project.cleanup_cadence }}"
+            keep_n: "{{ project.keep_tags | int }}"
+            older_than: "{{ project.retention }}"
+            name_regex: "^ci-[0-9a-f]{8,64}$"
+      when: not ansible_check_mode

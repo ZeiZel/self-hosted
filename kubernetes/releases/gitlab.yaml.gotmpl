@@ -1,3 +1,8 @@
+{{- $gitlab := .Values.gitlab | default dict -}}
+{{- $web := $gitlab.webservice | default dict -}}
+{{- $sidekiq := $gitlab.sidekiq | default dict -}}
+{{- $gitaly := $gitlab.gitaly | default dict -}}
+{{- $shell := $gitlab.shell | default dict -}}
 namespace: code
 
 global:
@@ -103,9 +108,14 @@ minio:
 # GitLab components
 gitlab:
   webservice:
-    replicaCount: 1
-    minReplicas: 1
-    maxReplicas: 1
+    replicaCount: {{ $web.replicas | default 1 }}
+    minReplicas: {{ $web.replicas | default 1 }}
+    maxReplicas: {{ $web.replicas | default 1 }}
+    workerProcesses: {{ $web.workers | default 2 }}
+    {{- if $web.resources }}
+    resources:
+{{ toYaml $web.resources | indent 6 }}
+    {{- else }}
     resources:
       requests:
         cpu: 300m
@@ -113,6 +123,7 @@ gitlab:
       limits:
         cpu: 2
         memory: 4Gi
+    {{- end }}
     # Workhorse configuration for reverse proxy
     workhorse:
       trustedCIDRsForXForwardedFor:
@@ -134,9 +145,14 @@ gitlab:
       co.elastic.logs/enabled: "true"
 
   sidekiq:
-    replicaCount: 1
-    minReplicas: 1
-    maxReplicas: 1
+    replicaCount: {{ $sidekiq.replicas | default 1 }}
+    minReplicas: {{ $sidekiq.replicas | default 1 }}
+    maxReplicas: {{ $sidekiq.replicas | default 1 }}
+    concurrency: {{ $sidekiq.concurrency | default 10 }}
+    {{- if $sidekiq.resources }}
+    resources:
+{{ toYaml $sidekiq.resources | indent 6 }}
+    {{- else }}
     resources:
       requests:
         cpu: 100m
@@ -144,6 +160,7 @@ gitlab:
       limits:
         cpu: 1
         memory: 2Gi
+    {{- end }}
     podAnnotations:
       prometheus.io/scrape: "true"
       prometheus.io/port: "3807"
@@ -151,6 +168,10 @@ gitlab:
       co.elastic.logs/enabled: "true"
 
   gitaly:
+    {{- if $gitaly.resources }}
+    resources:
+{{ toYaml $gitaly.resources | indent 6 }}
+    {{- else }}
     resources:
       requests:
         cpu: 100m
@@ -158,17 +179,22 @@ gitlab:
       limits:
         cpu: 1
         memory: 1Gi
+    {{- end }}
     persistence:
       enabled: true
       storageClass: local-path
-      size: 10Gi
+      size: {{ $gitaly.storageSize | default "10Gi" | quote }}
     podAnnotations:
       co.elastic.logs/enabled: "true"
 
   gitlab-shell:
-    replicaCount: 1
-    minReplicas: 1
-    maxReplicas: 1
+    replicaCount: {{ $shell.replicas | default 1 }}
+    minReplicas: {{ $shell.replicas | default 1 }}
+    maxReplicas: {{ $shell.replicas | default 1 }}
+    {{- if $shell.resources }}
+    resources:
+{{ toYaml $shell.resources | indent 6 }}
+    {{- else }}
     resources:
       requests:
         cpu: 50m
@@ -176,6 +202,7 @@ gitlab:
       limits:
         cpu: 500m
         memory: 256Mi
+    {{- end }}
 
   toolbox:
     enabled: true
