@@ -1,0 +1,11 @@
+﻿---
+- name: Save OpenBao encrypted Raft snapshot
+  ansible.builtin.command:
+    argv: [python3, "{{ playbook_dir }}/../scripts/openbao/snapshot.py", "{{ openbao_snapshot_path }}"]
+  environment:
+    BAO_ADDR: "{{ openbao_address }}"
+    BAO_CACERT: "{{ openbao_ca_file }}"
+    BAO_TOKEN: "{{ openbao_admin_token }}"
+  when: not ansible_check_mode
+  no_log: true
+  changed_when: true
