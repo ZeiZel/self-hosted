@@ -44,6 +44,24 @@ def main():
     age = (now - created.astimezone(dt.timezone.utc)).total_seconds()
     if age < 0 or age > int(c["maxBackupAgeSeconds"]):
         raise ValueError("Backup report is stale")
+    repository = c["backupRepository"]
+    password_file = Path(c["backupPasswordFile"]).resolve(strict=True)
+    snapshot_id = c["backupSnapshot"]
+    if not isinstance(repository, str) or not repository or "@" in repository or "?" in repository:
+        raise ValueError("Invalid backup repository reference")
+    if not isinstance(snapshot_id, str) or len(snapshot_id) != 64 or any(ch not in "0123456789abcdef" for ch in snapshot_id):
+        raise ValueError("A full independent snapshot ID is required")
+    probe = subprocess.run(["restic", "--repo", repository, "--password-file", str(password_file), "snapshots", "--json"],
+                           stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if probe.returncode:
+        raise ValueError("Independent backup destination is unavailable")
+    snapshots = json.loads(probe.stdout)
+    matches = [item for item in snapshots if item.get("id") == snapshot_id]
+    if len(matches) != 1:
+        raise ValueError("Independent backup snapshot is unavailable")
+    snapshot_time = dt.datetime.fromisoformat(matches[0]["time"].replace("Z", "+00:00"))
+    if snapshot_time.tzinfo is None or not 0 <= (now - snapshot_time.astimezone(dt.timezone.utc)).total_seconds() <= int(c["maxBackupAgeSeconds"]):
+        raise ValueError("Independent backup snapshot is stale")
     ansible_dir = Path(c["ansibleDirectory"]).resolve(strict=True)
     inventory = Path(c["inventory"]).resolve(strict=True)
     state = str(Path(c["state"]).resolve())
