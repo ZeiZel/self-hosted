@@ -1,0 +1,24 @@
+﻿---
+- name: Validate KEDA provider settings
+  ansible.builtin.assert:
+    that:
+      - keda_chart_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+      - keda_values_file | length > 0
+      - keda_scaling_conflicts_reviewed | bool
+    fail_msg: "Provide a pinned KEDA chart, values, and review scale-target conflicts."
+
+- name: Deploy optional KEDA controller
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/keda-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_KEDA_VERSION: "{{ keda_chart_version }}"
+    SELFHOST_KEDA_VALUES: "{{ keda_values_file }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

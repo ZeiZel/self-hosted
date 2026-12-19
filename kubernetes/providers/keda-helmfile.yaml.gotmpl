@@ -1,0 +1,11 @@
+﻿repositories:
+  - name: kedacore
+    url: https://kedacore.github.io/charts
+releases:
+  - name: keda
+    namespace: operations
+    createNamespace: true
+    chart: kedacore/keda
+    version: {{ requiredEnv "SELFHOST_KEDA_VERSION" | quote }}
+    values:
+      - {{ requiredEnv "SELFHOST_KEDA_VALUES" | quote }}
