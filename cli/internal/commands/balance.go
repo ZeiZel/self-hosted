@@ -41,21 +41,9 @@ func buildNodes() ([]balance.NodeState, error) {
 }
 
 // buildServices constructs balance.Service from the app registry (enabled apps),
-// using default per-service resource requests.
+// refusing placement until per-service requests are available.
 func buildServices() ([]balance.Service, error) {
-	reg, err := loadAppRegistry()
-	if err != nil {
-		return nil, err
-	}
-	var svcs []balance.Service
-	for name, e := range reg {
-		if e.Installed != nil && !*e.Installed {
-			continue
-		}
-		cpu, mem := balance.DefaultServiceResources(name)
-		svcs = append(svcs, balance.Service{Name: name, Namespace: e.Namespace, CPU: cpu, Memory: mem, Replicas: 1})
-	}
-	return svcs, nil
+	return nil, fmt.Errorf("placement requires measured or rendered per-service requests; synthetic defaults are unavailable")
 }
 
 func renderPlan(p balance.Plan, asJSON bool) error {
