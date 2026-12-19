@@ -1,0 +1,33 @@
+﻿---
+- name: Require explicit household provisioning settings
+  ansible.builtin.assert:
+    that:
+      - nextcloud_household_enabled | default(false) | bool
+      - nextcloud_provisioning_url | default('') is match('^https://[A-Za-z0-9.-]+(:[0-9]+)?$')
+      - nextcloud_provisioning_user | default('') | length > 0
+      - nextcloud_provisioning_password | default('') | length > 0
+      - nextcloud_household_groups | default({}) is mapping
+      - nextcloud_household_groups | default({}) | length > 0
+    fail_msg: Supply an explicit HTTPS provisioning endpoint, administrator app password, and approved group memberships.
+  no_log: true
+
+- name: Require narrowly named groups and explicit user lists
+  ansible.builtin.assert:
+    that:
+      - item.key is match('^household-[a-z0-9-]+$')
+      - item.value is sequence
+      - item.value is not string
+      - item.value | length > 0
+      - item.value | unique | list | length == item.value | length
+      - item.value | select('match', '^[A-Za-z0-9_.@-]+$') | list | length == item.value | length
+    fail_msg: Household groups require safe household-prefixed names and explicit, unique user IDs.
+  loop: "{{ nextcloud_household_groups | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Reconcile each approved group
+  ansible.builtin.include_tasks: group.yml
+  loop: "{{ nextcloud_household_groups | dict2items }}"
+  loop_control:
+    loop_var: household_group
+    label: "{{ household_group.key }}"
