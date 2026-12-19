@@ -102,6 +102,9 @@ gateway:
 # Network Policies for namespace isolation
 networkPolicies:
   enabled: true
+  strict: false
+  isolatedNamespaces: []
+  flows: []
 
 # Network Policy
 networkPolicy:
