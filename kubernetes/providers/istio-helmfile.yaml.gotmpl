@@ -1,4 +1,4 @@
-﻿repositories:
+repositories:
   - name: istio
     url: https://istio-release.storage.googleapis.com/charts
   - name: kiali
@@ -37,4 +37,12 @@ releases:
     needs: [istio-system/istiod]
     values:
       - {{ requiredEnv "SELFHOST_KIALI_VALUES" | quote }}
+{{- end }}
+
+{{- if env "SELFHOST_ISTIO_POLICY_VALUES" }}
+  - name: selfhost-ambient-policies
+    namespace: istio-system
+    chart: ./ambient-policies
+    needs: [istio-system/ztunnel]
+    values: [{{ env "SELFHOST_ISTIO_POLICY_VALUES" | quote }}]
 {{- end }}
