@@ -1,8 +1,10 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	"net"
 	"net/http"
 	"os"
@@ -20,18 +22,21 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
-	Observations     string            `json:"observations"`
-	InstancePolicies []InstancePolicy  `json:"instancePolicies"`
-	Directories      []DirectoryPolicy `json:"directories"`
-	Cost             CostConfig        `json:"cost"`
-	KubeContext      string            `json:"kubeContext"`
-	Kubeconfig       string            `json:"kubeconfig"`
-	Repository       string            `json:"repository"`
-	Database         string            `json:"database"`
-	Cluster          string            `json:"cluster"`
-	Enabled          bool              `json:"enabled"`
-	Socket           string            `json:"socket"`
-	Grants           []SessionGrant    `json:"grants"`
+	Revokers         []Revoker              `json:"revokers"`
+	OAuth            *identityverify.Config `json:"oauth"`
+	TrustedAuthProxy bool                   `json:"trustedAuthProxy"`
+	Observations     string                 `json:"observations"`
+	InstancePolicies []InstancePolicy       `json:"instancePolicies"`
+	Directories      []DirectoryPolicy      `json:"directories"`
+	Cost             CostConfig             `json:"cost"`
+	KubeContext      string                 `json:"kubeContext"`
+	Kubeconfig       string                 `json:"kubeconfig"`
+	Repository       string                 `json:"repository"`
+	Database         string                 `json:"database"`
+	Cluster          string                 `json:"cluster"`
+	Enabled          bool                   `json:"enabled"`
+	Socket           string                 `json:"socket"`
+	Grants           []SessionGrant         `json:"grants"`
 }
 
 // Serve starts the private local endpoint. The socket directory must be private;
@@ -94,11 +99,27 @@ func Serve(config ServerConfig) error {
 		}
 		http.Error(w, "forbidden", http.StatusForbidden)
 	})
-	closeStore, err := config.mount(mux)
+	a, err := config.openControl()
 	if err != nil {
 		return err
 	}
-	defer closeStore()
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
+	defer a.Close()
+	if err = a.mount(mux); err != nil {
+		return err
+	}
+	handler := a.guard(mux)
+	if config.OAuth != nil {
+		verifier, e := identityverify.New(*config.OAuth)
+		if e != nil {
+			return e
+		}
+		handler = verifier.Wrap(handler)
+	} else if !config.TrustedAuthProxy {
+		return fmt.Errorf("configure OAuth or explicitly trust a private authenticating proxy")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go a.retry(ctx)
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 15 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 16 << 10}
 	return server.Serve(listener)
 }

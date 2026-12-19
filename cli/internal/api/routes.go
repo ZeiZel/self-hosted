@@ -64,7 +64,10 @@ func (c ServerConfig) openControl() (*control, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS local_rules(environment TEXT,namespace TEXT,version INTEGER,body BLOB,PRIMARY KEY(environment,namespace));
+	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS suspensions(actor TEXT PRIMARY KEY,created INTEGER);
+ CREATE TABLE IF NOT EXISTS session_activity(actor TEXT PRIMARY KEY,environment TEXT,namespace TEXT,last_seen INTEGER);
+ CREATE TABLE IF NOT EXISTS revocations(id TEXT PRIMARY KEY,provider TEXT,issuer TEXT,subject TEXT,environment TEXT,namespace TEXT,status TEXT,attempts INTEGER,next INTEGER,UNIQUE(provider,issuer,subject));
+ CREATE TABLE IF NOT EXISTS local_rules(environment TEXT,namespace TEXT,version INTEGER,body BLOB,PRIMARY KEY(environment,namespace));
  CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
  CREATE TABLE IF NOT EXISTS audit (event BLOB NOT NULL, environment TEXT, namespace TEXT);
  CREATE TABLE IF NOT EXISTS locks (instance TEXT PRIMARY KEY, operation TEXT UNIQUE);`)
@@ -77,14 +80,8 @@ func (c ServerConfig) openControl() (*control, error) {
 
 type route func(http.ResponseWriter, *http.Request, SessionGrant)
 
-func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
-	if c.Database == "" {
-		return func() {}, nil
-	}
-	a, err := c.openControl()
-	if err != nil {
-		return nil, err
-	}
+func (a *control) mount(m *http.ServeMux) error {
+	c := a.ServerConfig
 	handle := func(path, permission string, fn route) {
 		m.HandleFunc(path, func(w http.ResponseWriter, r *http.Request) {
 			g, ok := c.authorized(w, r, permission)
@@ -101,15 +98,17 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 	handle("GET /api/v1/observed", "observed:read", a.observed)
 	handle("GET /api/v1/cost", "cost:read", a.costReport)
 	if err := a.mountTemporary(handle); err != nil {
-		a.Close()
-		return nil, err
+		return err
 	}
 	handle("POST /api/v1/access/matrix", "access:manage", a.editMatrix)
 	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
 	handle("POST /api/v1/operations", "operations:submit", a.submit)
-	return func() { _ = a.Close() }, nil
+	handle("GET /api/v1/access/sessions", "access:read", a.sessions)
+	handle("POST /api/v1/access/offboard", "access:suspend", a.offboard)
+	handle("GET /api/v1/access/offboard", "access:read", a.offboard)
+	return nil
 }
 func (c ServerConfig) revision(ctx context.Context) (string, error) {
 	b, err := exec.CommandContext(ctx, "git", "-C", c.Repository, "rev-parse", "HEAD").Output()
@@ -249,6 +248,9 @@ func decode(w http.ResponseWriter, r *http.Request, dst any) bool {
 	return true
 }
 func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
+	if a.blocked(ctx, actor) {
+		return ErrDenied
+	}
 	for _, g := range a.Grants {
 		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || (!slices.Contains(g.Permissions, "instances:"+s.Action) && !a.activeGrant(ctx, actor, s)) {
 			continue
