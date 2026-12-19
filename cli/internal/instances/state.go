@@ -15,19 +15,20 @@ import (
 )
 
 type Instance struct {
-	Cluster         string         `yaml:"cluster" json:"cluster"`
-	Environment     string         `yaml:"environment" json:"environment"`
-	Namespace       string         `yaml:"namespace" json:"namespace"`
-	Release         string         `yaml:"release" json:"release"`
-	Profile         string         `yaml:"profile,omitempty" json:"profile,omitempty"`
-	PackageRef      string         `yaml:"packageRef" json:"packageRef"`
-	Version         string         `yaml:"version" json:"version"`
-	Enabled         bool           `yaml:"enabled" json:"enabled"`
-	Settings        map[string]any `yaml:"settings,omitempty" json:"settings,omitempty"`
-	Lockfile        string         `yaml:"lockfile,omitempty" json:"lockfile,omitempty"`
-	Replicas        *int           `yaml:"replicas,omitempty" json:"replicas,omitempty"`
-	StoppedReplicas *int           `yaml:"stoppedReplicas,omitempty" json:"stoppedReplicas,omitempty"`
-	HPAOwned        *bool          `yaml:"hpaOwned,omitempty" json:"hpaOwned,omitempty"`
+	Cluster         string            `yaml:"cluster" json:"cluster"`
+	Environment     string            `yaml:"environment" json:"environment"`
+	Namespace       string            `yaml:"namespace" json:"namespace"`
+	Release         string            `yaml:"release" json:"release"`
+	Profile         string            `yaml:"profile,omitempty" json:"profile,omitempty"`
+	PackageRef      string            `yaml:"packageRef" json:"packageRef"`
+	Version         string            `yaml:"version" json:"version"`
+	Enabled         bool              `yaml:"enabled" json:"enabled"`
+	Providers       map[string]string `yaml:"providers,omitempty" json:"providers,omitempty"`
+	Settings        map[string]any    `yaml:"settings,omitempty" json:"settings,omitempty"`
+	Lockfile        string            `yaml:"lockfile,omitempty" json:"lockfile,omitempty"`
+	Replicas        *int              `yaml:"replicas,omitempty" json:"replicas,omitempty"`
+	StoppedReplicas *int              `yaml:"stoppedReplicas,omitempty" json:"stoppedReplicas,omitempty"`
+	HPAOwned        *bool             `yaml:"hpaOwned,omitempty" json:"hpaOwned,omitempty"`
 }
 type State struct {
 	APIVersion string     `yaml:"apiVersion" json:"apiVersion"`
@@ -52,6 +53,11 @@ func Validate(s *State, env string) error {
 	for _, i := range s.Instances {
 		if !safe.MatchString(i.Cluster) || i.Environment != env || !safe.MatchString(i.Namespace) || !safe.MatchString(i.Release) || !safe.MatchString(i.PackageRef) || i.Version == "" {
 			return fmt.Errorf("invalid instance %q in environment %q", i.Release, env)
+		}
+		for capability, provider := range i.Providers {
+			if !safe.MatchString(capability) || !safe.MatchString(provider) {
+				return fmt.Errorf("invalid provider selection for %s", i.Release)
+			}
 		}
 		if i.Profile != "" && !safe.MatchString(i.Profile) {
 			return fmt.Errorf("invalid profile for %s", i.Release)

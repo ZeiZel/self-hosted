@@ -37,7 +37,10 @@
           "type": "string",
           "minLength": 1
         },
-        "legacyOrigin": {"type": "string", "minLength": 1},
+        "legacyOrigin": {
+          "type": "string",
+          "minLength": 1
+        },
         "displayName": {
           "type": "string"
         },
@@ -138,6 +141,14 @@
               },
               "enabledWhen": {
                 "type": "string"
+              },
+              "version": {
+                "type": "string",
+                "minLength": 1
+              },
+              "disableBundled": {
+                "type": "string",
+                "pattern": "^/([^~/]|~[01])+( /([^~/]|~[01])+)*$"
               }
             }
           }

@@ -53,6 +53,7 @@ type LegacyEntry struct {
 	Needs     []string `yaml:"needs"`
 }
 type Catalog struct {
+	Root      string `json:"-"`
 	Packages  []Package
 	Instances []Instance
 	Legacy    map[string]LegacyEntry
@@ -121,7 +122,7 @@ func normalized(n *yaml.Node) (any, error) {
 
 // Load reads a repository root in stable order without writing any files.
 func Load(root string) (*Catalog, error) {
-	c := &Catalog{Legacy: map[string]LegacyEntry{}}
+	c := &Catalog{Root: root, Legacy: map[string]LegacyEntry{}}
 	nodes := map[string]any{}
 	origins := map[string][]Origin{}
 	dir := filepath.Join(root, "kubernetes", "apps")

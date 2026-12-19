@@ -203,6 +203,6 @@ func instancesCmd(g *Global) *cobra.Command {
 	add.Flags().StringVar(&profile, "profile", "", "Profile supplying default settings")
 	add.Flags().StringVar(&lockfile, "lockfile", "", "Lockfile reference")
 	add.Flags().BoolVar(&enabled, "enabled", true, "Enable the instance")
-	cmd.AddCommand(list, add)
+	cmd.AddCommand(list, add, instanceProviderCmd(g))
 	return cmd
 }
