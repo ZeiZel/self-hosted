@@ -19,6 +19,7 @@ type SessionGrant struct {
 	Permissions []string `json:"permissions"`
 }
 type ServerConfig struct {
+	Cost        CostConfig     `json:"cost"`
 	KubeContext string         `json:"kubeContext"`
 	Kubeconfig  string         `json:"kubeconfig"`
 	Repository  string         `json:"repository"`
