@@ -1,0 +1,7 @@
+﻿---
+- name: Provision approved household groups in Nextcloud
+  hosts: local
+  gather_facts: false
+  tags: [never, nextcloud_household]
+  roles:
+    - role: nextcloud_household

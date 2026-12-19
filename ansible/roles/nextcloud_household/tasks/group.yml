@@ -1,0 +1,75 @@
+﻿---
+- name: Find the household group
+  ansible.builtin.uri:
+    url: "{{ nextcloud_provisioning_url }}/ocs/v1.php/cloud/groups?format=json&search={{ household_group.key | urlencode }}&limit=10000"
+    method: GET
+    user: "{{ nextcloud_provisioning_user }}"
+    password: "{{ nextcloud_provisioning_password }}"
+    force_basic_auth: true
+    validate_certs: true
+    follow_redirects: none
+    headers: {OCS-APIRequest: "true", Accept: application/json}
+    return_content: true
+  register: household_group_search
+  failed_when: household_group_search.status != 200 or household_group_search.json.ocs.meta.statuscode | int != 100 or household_group_search.json.ocs.data.groups | length >= 10000
+  no_log: true
+
+- name: Create the household group if absent
+  ansible.builtin.uri:
+    url: "{{ nextcloud_provisioning_url }}/ocs/v1.php/cloud/groups?format=json"
+    method: POST
+    user: "{{ nextcloud_provisioning_user }}"
+    password: "{{ nextcloud_provisioning_password }}"
+    force_basic_auth: true
+    validate_certs: true
+    follow_redirects: none
+    headers: {OCS-APIRequest: "true", Accept: application/json}
+    body_format: form-urlencoded
+    body: {groupid: "{{ household_group.key }}"}
+    return_content: true
+  register: household_group_create
+  failed_when: household_group_create.status != 200 or household_group_create.json.ocs.meta.statuscode | int != 100
+  changed_when: true
+  when: household_group.key not in household_group_search.json.ocs.data.groups
+  no_log: true
+
+- name: Read current group membership
+  ansible.builtin.uri:
+    url: "{{ nextcloud_provisioning_url }}/ocs/v1.php/cloud/groups/{{ household_group.key | urlencode }}/users?format=json&limit=10000"
+    method: GET
+    user: "{{ nextcloud_provisioning_user }}"
+    password: "{{ nextcloud_provisioning_password }}"
+    force_basic_auth: true
+    validate_certs: true
+    follow_redirects: none
+    headers: {OCS-APIRequest: "true", Accept: application/json}
+    return_content: true
+  register: household_members
+  failed_when: household_members.status != 200 or household_members.json.ocs.meta.statuscode | int != 100 or household_members.json.ocs.data.users | length >= 10000
+  no_log: true
+
+- name: Refuse unexpected existing members
+  ansible.builtin.assert:
+    that:
+      - household_members.json.ocs.data.users | difference(household_group.value) | length == 0
+    fail_msg: The group contains unapproved members; revoke their access before retrying.
+  no_log: true
+
+- name: Add approved members
+  ansible.builtin.uri:
+    url: "{{ nextcloud_provisioning_url }}/ocs/v1.php/cloud/users/{{ item | urlencode }}/groups?format=json"
+    method: POST
+    user: "{{ nextcloud_provisioning_user }}"
+    password: "{{ nextcloud_provisioning_password }}"
+    force_basic_auth: true
+    validate_certs: true
+    follow_redirects: none
+    headers: {OCS-APIRequest: "true", Accept: application/json}
+    body_format: form-urlencoded
+    body: {groupid: "{{ household_group.key }}"}
+    return_content: true
+  loop: "{{ household_group.value | difference(household_members.json.ocs.data.users) }}"
+  register: household_add_member
+  failed_when: household_add_member.status != 200 or household_add_member.json.ocs.meta.statuscode | int != 100
+  changed_when: true
+  no_log: true
