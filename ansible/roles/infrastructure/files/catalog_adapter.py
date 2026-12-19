@@ -43,8 +43,8 @@ def main():
     for path in sorted((root / "apps").glob("*.yaml")):
         data = yaml.safe_load(path.read_text(encoding="utf-8-sig")) or {}
         for name, app in (data.get("apps") or {}).items():
-            if name in legacy:
-                raise ValueError("Duplicate legacy release: " + name)
+            if name in legacy and legacy[name] != app:
+                raise ValueError("Conflicting duplicate legacy release: " + name)
             legacy[name] = app
     apps = {}
     instances = []
@@ -79,8 +79,7 @@ def main():
         if source.get("type") != "local":
             if origin is not None:
                 raise ValueError("Linked legacy releases require a local chart: " + name)
-            print("Skipped unsupported catalog source for " + name)
-            continue
+            raise ValueError("Unsupported catalog source for " + name + ": " + str(source.get("type")))
         chart = (manifest.parent / source.get("path", ".")).resolve()
         if not chart.is_relative_to(manifest.parent.resolve()) or not (chart / "Chart.yaml").is_file():
             raise ValueError("Local chart must be inside package: " + name)
