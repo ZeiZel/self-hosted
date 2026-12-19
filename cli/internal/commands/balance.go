@@ -32,7 +32,7 @@ func buildNodes() ([]balance.NodeState, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", m.Label, err)
 		}
-		if facts.External || facts.Stale(time.Now()) || facts.AllocatableMilliCPU == nil || facts.AllocatableMemoryBytes == nil {
+		if facts.External || len(facts.Taints) > 0 || facts.Stale(time.Now()) || facts.AllocatableMilliCPU == nil || facts.AllocatableMemoryBytes == nil {
 			continue
 		}
 		nodes = append(nodes, balance.NodeState{Label: m.Label, IP: m.IP, Roles: m.Roles, TotalCPU: int(*facts.AllocatableMilliCPU), TotalMemory: *facts.AllocatableMemoryBytes})

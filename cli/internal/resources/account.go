@@ -23,9 +23,14 @@ type Container struct {
 	} `yaml:"resources"`
 }
 type Pod struct {
-	Containers     []Container       `yaml:"containers"`
-	InitContainers []Container       `yaml:"initContainers"`
-	Overhead       map[string]string `yaml:"overhead"`
+	NodeSelector              map[string]string `yaml:"nodeSelector"`
+	NodeName                  string            `yaml:"nodeName"`
+	Affinity                  any               `yaml:"affinity"`
+	Tolerations               []any             `yaml:"tolerations"`
+	TopologySpreadConstraints []any             `yaml:"topologySpreadConstraints"`
+	Containers                []Container       `yaml:"containers"`
+	InitContainers            []Container       `yaml:"initContainers"`
+	Overhead                  map[string]string `yaml:"overhead"`
 }
 type Workload struct {
 	Kind     string `yaml:"kind"`
@@ -41,15 +46,16 @@ type Workload struct {
 	} `yaml:"spec"`
 }
 type Report struct {
-	Metrics   *Observation `json:"metrics,omitempty"`
-	Name      string       `json:"name"`
-	Namespace string       `json:"namespace"`
-	Kind      string       `json:"kind"`
-	Replicas  *int64       `json:"replicas"`
-	Requests  Amount       `json:"requests"`
-	Limits    Amount       `json:"limits"`
-	Observed  string       `json:"observed"`
-	Source    string       `json:"source"`
+	Metrics              *Observation `json:"metrics,omitempty"`
+	Name                 string       `json:"name"`
+	Namespace            string       `json:"namespace"`
+	Kind                 string       `json:"kind"`
+	Replicas             *int64       `json:"replicas"`
+	Requests             Amount       `json:"requests"`
+	Limits               Amount       `json:"limits"`
+	Observed             string       `json:"observed"`
+	Source               string       `json:"source"`
+	PlacementConstraints bool         `json:"placementConstraints"`
 }
 
 func Quantity(s string, cpu bool) (int64, error) {
@@ -224,7 +230,7 @@ func Parse(reader io.Reader, source string, nodes *int64) ([]Report, error) {
 		n := w.Spec.Replicas
 		request = Amount{multiply(request.CPU, n), multiply(request.Memory, n)}
 		limit = Amount{multiply(limit.CPU, n), multiply(limit.Memory, n)}
-		out = append(out, Report{Name: w.Metadata.Name, Namespace: w.Metadata.Namespace, Kind: w.Kind, Replicas: n, Requests: request, Limits: limit, Observed: "unknown", Source: source})
+		out = append(out, Report{Name: w.Metadata.Name, Namespace: w.Metadata.Namespace, Kind: w.Kind, Replicas: n, Requests: request, Limits: limit, PlacementConstraints: len(w.Spec.Template.Spec.NodeSelector) > 0 || w.Spec.Template.Spec.NodeName != "" || w.Spec.Template.Spec.Affinity != nil || len(w.Spec.Template.Spec.Tolerations) > 0 || len(w.Spec.Template.Spec.TopologySpreadConstraints) > 0, Observed: "unknown", Source: source})
 	}
 	return out, nil
 }
