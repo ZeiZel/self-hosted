@@ -35,17 +35,29 @@ type Pod struct {
 type Workload struct {
 	Kind     string `yaml:"kind"`
 	Metadata struct {
-		Name      string `yaml:"name"`
-		Namespace string `yaml:"namespace"`
+		Labels    map[string]string `yaml:"labels"`
+		Name      string            `yaml:"name"`
+		Namespace string            `yaml:"namespace"`
 	} `yaml:"metadata"`
 	Spec struct {
-		Replicas *int64 `yaml:"replicas"`
-		Template struct {
+		Replicas       *int64  `yaml:"replicas"`
+		Strategy       Rollout `yaml:"strategy"`
+		UpdateStrategy Rollout `yaml:"updateStrategy"`
+		Template       struct {
 			Spec Pod `yaml:"spec"`
 		} `yaml:"template"`
 	} `yaml:"spec"`
 }
 type Report struct {
+	Release      string      `json:"release"`
+	Components   []Component `json:"containers"`
+	PerPod       Amount      `json:"perPodRequests"`
+	PeakReplicas *int64      `json:"peakReplicas"`
+	PeakRequests Amount      `json:"peakRequests"`
+	PeakLimits   Amount      `json:"peakLimits"`
+	Recommended  Amount      `json:"recommendedRequests"`
+	Placement    Pod         `json:"-"`
+
 	Metrics              *Observation `json:"metrics,omitempty"`
 	Name                 string       `json:"name"`
 	Namespace            string       `json:"namespace"`
@@ -228,9 +240,30 @@ func Parse(reader io.Reader, source string, nodes *int64) ([]Report, error) {
 			return nil, e
 		}
 		n := w.Spec.Replicas
-		request = Amount{multiply(request.CPU, n), multiply(request.Memory, n)}
-		limit = Amount{multiply(limit.CPU, n), multiply(limit.Memory, n)}
-		out = append(out, Report{Name: w.Metadata.Name, Namespace: w.Metadata.Namespace, Kind: w.Kind, Replicas: n, Requests: request, Limits: limit, PlacementConstraints: len(w.Spec.Template.Spec.NodeSelector) > 0 || w.Spec.Template.Spec.NodeName != "" || w.Spec.Template.Spec.Affinity != nil || len(w.Spec.Template.Spec.Tolerations) > 0 || len(w.Spec.Template.Spec.TopologySpreadConstraints) > 0, Observed: "unknown", Source: source})
+		peak, e := peakCount(w)
+		if e != nil {
+			return nil, e
+		}
+		release := w.Metadata.Labels["app.kubernetes.io/instance"]
+		if release == "" {
+			release = w.Metadata.Name
+		}
+		components := []Component{}
+		for k, containers := range [][]Container{w.Spec.Template.Spec.InitContainers, w.Spec.Template.Spec.Containers} {
+			for _, c := range containers {
+				phase := "running"
+				if k == 0 {
+					phase = "init"
+					if c.RestartPolicy == "Always" {
+						phase = "sidecar"
+					}
+				}
+				req, _ := amount(c.Resources.Requests)
+				lim, _ := amount(c.Resources.Limits)
+				components = append(components, Component{c.Name, phase, req, lim})
+			}
+		}
+		out = append(out, Report{Release: release, Components: components, PerPod: request, PeakReplicas: peak, PeakRequests: times(request, peak), PeakLimits: times(limit, peak), Placement: w.Spec.Template.Spec, Name: w.Metadata.Name, Namespace: w.Metadata.Namespace, Kind: w.Kind, Replicas: n, Requests: times(request, n), Limits: times(limit, n), PlacementConstraints: len(w.Spec.Template.Spec.NodeSelector) > 0 || w.Spec.Template.Spec.NodeName != "" || w.Spec.Template.Spec.Affinity != nil || len(w.Spec.Template.Spec.Tolerations) > 0 || len(w.Spec.Template.Spec.TopologySpreadConstraints) > 0, Observed: "unknown", Source: source})
 	}
 	return out, nil
 }

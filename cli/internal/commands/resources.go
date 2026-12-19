@@ -5,6 +5,7 @@ import (
 	"github.com/ZeiZel/self-hosted/cli/internal/resources"
 	"github.com/spf13/cobra"
 	"os"
+	"text/tabwriter"
 )
 
 func resourcesCmd(g *Global) *cobra.Command {
@@ -32,7 +33,7 @@ func resourcesCmd(g *Global) *cobra.Command {
 		}
 		filtered := []resources.Report{}
 		for _, x := range r {
-			if service != "" && x.Name != service {
+			if service != "" && x.Name != service && x.Release != service {
 				continue
 			}
 			if namespace != "" && x.Namespace != namespace {
@@ -48,8 +49,27 @@ func resourcesCmd(g *Global) *cobra.Command {
 				fmt.Fprintln(cmd.ErrOrStderr(), e)
 			}
 		}
-		_ = asJSON // JSON is currently the sole output format.
-		return printJSON(filtered)
+		for i := range filtered {
+			filtered[i].Recommended = resources.Recommendation(filtered[i].Metrics)
+		}
+		totals := resources.ByService(filtered)
+		if asJSON {
+			return printJSON(totals)
+		}
+		w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 2, 2, ' ', 0)
+		fmt.Fprintln(w, "SERVICE\tREQUESTS\tLIMITS\tROLLOUT PEAK\tACTUAL\tP95\tRECOMMENDED")
+		for _, row := range totals {
+			fmt.Fprintf(w, "%s/%s\t%s\t%s\t%s\n", row.Namespace, row.Release, resources.Display(row.Requests), resources.Display(row.Limits), resources.Display(row.Peak))
+			for _, r := range row.Workloads {
+				var actual, p95 resources.Amount
+				if r.Metrics != nil {
+					actual = r.Metrics.Actual
+					p95 = r.Metrics.P95
+				}
+				fmt.Fprintf(w, "  %s/%s\t%s\t%s\t%s\t%s\t%s\t%s\n", r.Kind, r.Name, resources.Display(r.Requests), resources.Display(r.Limits), resources.Display(r.PeakRequests), resources.Display(actual), resources.Display(p95), resources.Display(r.Recommended))
+			}
+		}
+		return w.Flush()
 	}}
 	cmd.Flags().StringVar(&prometheus, "prometheus", "", "Trusted HTTPS Prometheus base URL")
 	cmd.Flags().StringVar(&tokenPath, "prometheus-token-file", "", "Read-only bearer credential file")
