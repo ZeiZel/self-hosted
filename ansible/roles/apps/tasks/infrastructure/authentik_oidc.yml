@@ -1,0 +1,227 @@
+---
+- name: Validate application configuration
+  ansible.builtin.assert:
+    that:
+      - authentik_app.name is defined
+      - authentik_app.slug is defined
+      - authentik_app.slug is match('^[a-z0-9][a-z0-9-]*$')
+      - authentik_app.client_id is defined
+      - authentik_app.client_secret_file is defined
+      - authentik_app.authorization_flow is defined
+      - authentik_app.allowed_group_id is match('^[a-fA-F0-9-]{36}$')
+      - authentik_app.redirect_uri is match('^https://[^/]+/')
+    quiet: true
+
+- name: Read matching OAuth providers
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/providers/oauth2/?name={{ authentik_app.name | urlencode }}&page_size=100"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+  register: authentik_provider_search
+  changed_when: false
+  check_mode: false
+
+- name: Select exact provider and reject ambiguous results
+  ansible.builtin.set_fact:
+    authentik_matching_providers: "{{ authentik_provider_search.json.results | selectattr('name', 'equalto', authentik_app.name) | list }}"
+  changed_when: false
+
+- name: Reject ambiguous provider configuration
+  ansible.builtin.assert:
+    that:
+      - not authentik_provider_search.json.pagination.next
+      - authentik_matching_providers | length <= 1
+    quiet: true
+
+- name: Create OAuth provider
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/providers/oauth2/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    body_format: json
+    body:
+      name: "{{ authentik_app.name }}"
+      authorization_flow: "{{ authentik_app.authorization_flow }}"
+      client_type: confidential
+      client_id: "{{ authentik_app.client_id }}"
+      client_secret: "{{ lookup('ansible.builtin.file', authentik_app.client_secret_file) | trim }}"
+      redirect_uris:
+        - matching_mode: strict
+          url: "{{ authentik_app.redirect_uri }}"
+    status_code: 201
+    validate_certs: true
+  register: authentik_created_provider
+  changed_when: true
+  when:
+    - authentik_matching_providers | length == 0
+    - not ansible_check_mode
+
+- name: Choose existing or created provider
+  ansible.builtin.set_fact:
+    authentik_selected_provider: "{{ (authentik_matching_providers | first) if (authentik_matching_providers | length > 0) else (authentik_created_provider.json | default({})) }}"
+  when: not ansible_check_mode or authentik_matching_providers | length > 0
+  changed_when: false
+
+- name: Refuse to overwrite mismatched existing providers
+  ansible.builtin.assert:
+    that:
+      - authentik_selected_provider.client_id == authentik_app.client_id
+      - authentik_selected_provider.client_type == 'confidential'
+      - authentik_selected_provider.authorization_flow == authentik_app.authorization_flow
+      - authentik_selected_provider.redirect_uris | selectattr('matching_mode', 'equalto', 'strict') | selectattr('url', 'equalto', authentik_app.redirect_uri) | list | length == 1
+      - authentik_selected_provider.redirect_uris | length == 1
+    quiet: true
+  when: not ansible_check_mode or authentik_matching_providers | length > 0
+
+- name: Read matching applications
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/core/applications/?slug={{ authentik_app.slug | urlencode }}&page_size=100"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+  register: authentik_application_search
+  changed_when: false
+  check_mode: false
+
+- name: Select exact application
+  ansible.builtin.set_fact:
+    authentik_matching_applications: "{{ authentik_application_search.json.results | selectattr('slug', 'equalto', authentik_app.slug) | list }}"
+  changed_when: false
+
+- name: Reject ambiguous application configuration
+  ansible.builtin.assert:
+    that:
+      - not authentik_application_search.json.pagination.next
+      - authentik_matching_applications | length <= 1
+    quiet: true
+
+- name: Create an unlinked, hidden application
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/core/applications/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    body_format: json
+    body:
+      name: "{{ authentik_app.name }}"
+      slug: "{{ authentik_app.slug }}"
+      provider: null
+      policy_engine_mode: all
+      meta_hide: true
+    status_code: 201
+    validate_certs: true
+  register: authentik_created_application
+  when:
+    - authentik_matching_applications | length == 0
+    - not ansible_check_mode
+  changed_when: true
+
+- name: Choose existing or created application
+  ansible.builtin.set_fact:
+    authentik_selected_application: "{{ (authentik_matching_applications | first) if (authentik_matching_applications | length > 0) else (authentik_created_application.json | default({})) }}"
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+  changed_when: false
+
+- name: Require conjunctive policy and reject a different provider
+  ansible.builtin.assert:
+    that:
+      - authentik_selected_application.policy_engine_mode == 'all'
+      - authentik_selected_application.provider is none or (authentik_selected_application.provider | int == authentik_selected_provider.pk | int)
+    quiet: true
+  when:
+    - not ansible_check_mode or authentik_matching_applications | length > 0
+    - not ansible_check_mode or authentik_matching_providers | length > 0
+
+- name: Read application policy bindings
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/policies/bindings/?target={{ authentik_selected_application.pk | urlencode }}&page_size=100"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+  register: authentik_binding_search
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+
+- name: Select required group binding
+  ansible.builtin.set_fact:
+    authentik_matching_bindings: "{{ authentik_binding_search.json.results | selectattr('group', 'equalto', authentik_app.allowed_group_id) | selectattr('enabled', 'equalto', true) | selectattr('negate', 'equalto', false) | list }}"
+  changed_when: false
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+
+- name: Refuse an already exposed application without its access binding
+  ansible.builtin.assert:
+    that:
+      - not authentik_binding_search.json.pagination.next
+      - authentik_selected_application.provider is none or authentik_matching_bindings | length == 1
+      - authentik_matching_bindings | length <= 1
+    quiet: true
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+
+- name: Bind the authorized group before exposing the application
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/policies/bindings/"
+    method: POST
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    body_format: json
+    body:
+      target: "{{ authentik_selected_application.pk }}"
+      group: "{{ authentik_app.allowed_group_id }}"
+      order: 0
+      enabled: true
+      negate: false
+      failure_result: false
+    status_code: 201
+    validate_certs: true
+  when:
+    - not ansible_check_mode
+    - authentik_matching_bindings | length == 0
+    - authentik_selected_application.provider is none
+  changed_when: true
+
+- name: Read back application policy bindings
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/policies/bindings/?target={{ authentik_selected_application.pk | urlencode }}&page_size=100"
+    method: GET
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    status_code: 200
+    validate_certs: true
+  register: authentik_binding_readback
+  changed_when: false
+  check_mode: false
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+
+- name: Require the expected group binding
+  ansible.builtin.assert:
+    that:
+      - not authentik_binding_readback.json.pagination.next
+      - authentik_binding_readback.json.results | selectattr('group', 'equalto', authentik_app.allowed_group_id) | selectattr('enabled', 'equalto', true) | selectattr('negate', 'equalto', false) | list | length == 1
+    quiet: true
+  when: not ansible_check_mode or authentik_matching_applications | length > 0
+
+- name: Attach the OAuth provider after policy binding
+  ansible.builtin.uri:
+    url: "{{ authentik_url }}/api/v3/core/applications/{{ authentik_app.slug | urlencode }}/"
+    method: PATCH
+    headers:
+      Authorization: "Bearer {{ lookup('ansible.builtin.file', authentik_api_token_file) | trim }}"
+    body_format: json
+    body:
+      provider: "{{ authentik_selected_provider.pk }}"
+      meta_hide: false
+    status_code: 200
+    validate_certs: true
+  when:
+    - not ansible_check_mode
+    - authentik_selected_application.provider is none
+  changed_when: true
