@@ -21,6 +21,20 @@ import (
 func copyWizardState(source *instances.State) (*instances.State, error) {
 	out := *source
 	out.Instances = append([]instances.Instance(nil), source.Instances...)
+	if source.Options != nil {
+		out.Options = map[string]instances.ClusterOptions{}
+		for cluster, options := range source.Options {
+			copy := options
+			if options.Telemetry.Components != nil {
+				copy.Telemetry.Components = map[string]instances.ObservabilityComponent{}
+				for name, component := range options.Telemetry.Components {
+					copy.Telemetry.Components[name] = component
+				}
+			}
+			copy.Backup.VeleroScheduleNamespaces = append([]string(nil), options.Backup.VeleroScheduleNamespaces...)
+			out.Options[cluster] = copy
+		}
+	}
 	for n := range out.Instances {
 		i := &out.Instances[n]
 		if i.Settings != nil {
@@ -267,4 +281,25 @@ func wizardCatalogOptions(info []profiles.Info, state *instances.State, cluster,
 		out = append(out, huh.NewOption(label, p.ID))
 	}
 	return out
+}
+
+func wizardClusterOptions(state *instances.State, cluster string) instances.ClusterOptions {
+	if value, ok := state.Options[cluster]; ok {
+		return value
+	}
+	return instances.DefaultClusterOptions()
+}
+func setWizardOptions(state *instances.State, cluster string, value instances.ClusterOptions) {
+	if state.Options == nil {
+		state.Options = map[string]instances.ClusterOptions{}
+	}
+	state.Options[cluster] = value
+}
+func wizardOptionsDiff(original, candidate *instances.State, cluster string) any {
+	before := wizardClusterOptions(original, cluster)
+	after := wizardClusterOptions(candidate, cluster)
+	if reflect.DeepEqual(before, after) {
+		return nil
+	}
+	return map[string]any{"cluster": cluster, "before": before, "after": after}
 }

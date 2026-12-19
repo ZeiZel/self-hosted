@@ -43,8 +43,9 @@ type Instance struct {
 	HPAOwned        *bool             `yaml:"hpaOwned,omitempty" json:"hpaOwned,omitempty"`
 }
 type State struct {
-	APIVersion string     `yaml:"apiVersion" json:"apiVersion"`
-	Instances  []Instance `yaml:"instances" json:"instances"`
+	APIVersion string                    `yaml:"apiVersion" json:"apiVersion"`
+	Instances  []Instance                `yaml:"instances" json:"instances"`
+	Options    map[string]ClusterOptions `yaml:"options,omitempty" json:"options,omitempty"`
 	revision   [32]byte
 	persisted  bool
 }
@@ -60,6 +61,14 @@ func Path(root, env string) (string, error) {
 func Validate(s *State, env string) error {
 	if s.APIVersion != "selfhost.io/v1alpha1" {
 		return fmt.Errorf("unsupported instance state version")
+	}
+	for cluster, options := range s.Options {
+		if !safe.MatchString(cluster) {
+			return fmt.Errorf("invalid options cluster")
+		}
+		if e := ValidateClusterOptions(options); e != nil {
+			return fmt.Errorf("cluster %s: %w", cluster, e)
+		}
 	}
 	seen := map[string]bool{}
 	for _, i := range s.Instances {

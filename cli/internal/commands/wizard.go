@@ -53,7 +53,6 @@ func wizardCmd(g *Global) *cobra.Command {
 		stamp := ""
 		edits := []map[string]any{}
 		var ordered []dependencies.Release
-		network, telemetry, security := "review required", "review required", "review required"
 		for {
 			switch step {
 			case 0:
@@ -331,7 +330,7 @@ func wizardCmd(g *Global) *cobra.Command {
 					step = 6
 				}
 			case 6:
-				action, e := askSelect("Networking and VPN integration", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				action, e := askSelect("Networking and VPN integration", []string{"Configure", "Keep current", "Back", "Cancel"})
 				if e != nil {
 					return e
 				}
@@ -341,12 +340,21 @@ func wizardCmd(g *Global) *cobra.Command {
 					return nil
 				case "Back":
 					step = 5
-				default:
-					network = action
-					step = 7
+					continue
+				case "Configure":
+					options := wizardClusterOptions(draft, g.Cluster)
+					if e = wizardNetwork(&options); e == nil {
+						e = instances.ValidateClusterOptions(options)
+					}
+					if e != nil {
+						fmt.Fprintln(os.Stderr, "Invalid networking options:", e)
+						continue
+					}
+					setWizardOptions(draft, g.Cluster, options)
 				}
+				step = 7
 			case 7:
-				action, e := askSelect("Telemetry integration", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				action, e := askSelect("Telemetry integration", []string{"Configure", "Keep current", "Back", "Cancel"})
 				if e != nil {
 					return e
 				}
@@ -356,12 +364,21 @@ func wizardCmd(g *Global) *cobra.Command {
 					return nil
 				case "Back":
 					step = 6
-				default:
-					telemetry = action
-					step = 8
+					continue
+				case "Configure":
+					options := wizardClusterOptions(draft, g.Cluster)
+					if e = wizardTelemetry(&options); e == nil {
+						e = instances.ValidateClusterOptions(options)
+					}
+					if e != nil {
+						fmt.Fprintln(os.Stderr, "Invalid telemetry options:", e)
+						continue
+					}
+					setWizardOptions(draft, g.Cluster, options)
 				}
+				step = 8
 			case 8:
-				action, e := askSelect("Security, backups and updates", []string{"Keep existing configuration", "Review before deployment", "Back", "Cancel"})
+				action, e := askSelect("Security, backups and updates", []string{"Configure security", "Configure backups", "Configure updates", "Continue", "Back", "Cancel"})
 				if e != nil {
 					return e
 				}
@@ -371,13 +388,38 @@ func wizardCmd(g *Global) *cobra.Command {
 					return nil
 				case "Back":
 					step = 7
-				default:
-					security = action
+					continue
+				case "Continue":
 					step = 9
+					continue
+				default:
+					options := wizardClusterOptions(draft, g.Cluster)
+					switch action {
+					case "Configure security":
+						e = wizardSecurity(&options)
+					case "Configure backups":
+						e = wizardBackup(&options)
+					case "Configure updates":
+						e = wizardUpdates(&options)
+					}
+					if e == nil {
+						e = instances.ValidateClusterOptions(options)
+					}
+					if e != nil {
+						fmt.Fprintln(os.Stderr, "Invalid options:", e)
+						continue
+					}
+					setWizardOptions(draft, g.Cluster, options)
+					continue
 				}
 			case 9:
 				estimate, status := snapshot.placement(draft, g.Cluster, ordered, edits)
-				preview := map[string]any{"profile": profile, "selection": chosenSelection, "changes": wizardDiff(paths.Root, g.Cluster, original, draft), "orderedReleases": ordered, "resourceImpact": status, "placement": estimate, "integrationReview": map[string]string{"networkAndVPN": network, "telemetry": telemetry, "securityBackupUpdates": security}, "deployed": false}
+				optionsDiff := wizardOptionsDiff(original, draft, g.Cluster)
+				if optionsDiff != nil {
+					estimate = nil
+					status = "integration options changed; render the candidate before estimating capacity"
+				}
+				preview := map[string]any{"profile": profile, "selection": chosenSelection, "changes": wizardDiff(paths.Root, g.Cluster, original, draft), "orderedReleases": ordered, "resourceImpact": status, "placement": estimate, "options": optionsDiff, "deployed": false}
 				if e = printJSON(preview); e != nil {
 					return e
 				}
