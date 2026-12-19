@@ -107,6 +107,23 @@ def main():
         raise ValueError("Plan Kubernetes context is stale")
     if command(["git", "status", "--porcelain", "--untracked-files=normal", "--", ".", "../ansible"], root, env).strip():
         raise ValueError("Deployment inputs contain uncommitted changes")
+    def verify_catalog():
+        if env.get("SELFHOST_CATALOG_ENABLED") != "true":
+            return
+        generated = root / ".selfhost-generated"
+        current = generated / "catalog.json"
+        if generated.is_symlink() or current.is_symlink() or not current.is_file():
+            raise ValueError("Catalog adapter output is missing or unsafe")
+        fd, scratch = tempfile.mkstemp(prefix=".catalog-verify-", suffix=".json", dir=generated)
+        os.close(fd)
+        try:
+            command([sys.executable, str(Path(__file__).with_name("catalog_adapter.py")),
+                     "--root", str(root), "--output", scratch], root, env)
+            if Path(scratch).read_bytes() != current.read_bytes():
+                raise ValueError("Catalog adapter output differs from committed sources")
+        finally:
+            os.unlink(scratch)
+    verify_catalog()
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
         raise ValueError("Unexpected Helmfile release list")
@@ -136,6 +153,7 @@ def main():
             continue
         if hashlib.sha256(plan_path.read_bytes()).hexdigest() != digest or hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
             raise ValueError("Plan or lockfile changed during execution")
+        verify_catalog()
         for value_path, checksum in value_checks:
             if hashlib.sha256(value_path.read_bytes()).hexdigest() != checksum:
                 raise ValueError("Release values changed during execution")
