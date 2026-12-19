@@ -45,6 +45,20 @@ data:
           "datasource": {"type": "prometheus", "uid": "${prometheus}"},
           "targets": [{"refId": "A", "expr": "node_memory_MemAvailable_bytes", "legendFormat": ""}],
           "fieldConfig": {"defaults": {"unit": "bytes", "noValue": "No data"}, "overrides": []}
+        },
+        {
+          "id": 5, "title": "Unavailable deployment replicas", "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16},
+          "datasource": {"type": "prometheus", "uid": "${prometheus}"},
+          "targets": [{"refId": "A", "expr": "sum by (namespace, deployment) (kube_deployment_status_replicas_unavailable)", "legendFormat": ""}],
+          "fieldConfig": {"defaults": {"unit": "short", "noValue": "No data"}, "overrides": []}
+        },
+        {
+          "id": 6, "title": "Persistent volume available capacity", "type": "timeseries",
+          "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16},
+          "datasource": {"type": "prometheus", "uid": "${prometheus}"},
+          "targets": [{"refId": "A", "expr": "100 * kubelet_volume_stats_available_bytes / clamp_min(kubelet_volume_stats_capacity_bytes, 1)", "legendFormat": ""}],
+          "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100, "noValue": "No data"}, "overrides": []}
         }
       ]
     }
