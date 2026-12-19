@@ -1,4 +1,7 @@
 include:
+  - local: /ci/gitlab/headlamp.yml
+    rules:
+      - if: '$SELFHOST_ACTION == "publish-headlamp" && $CI_COMMIT_REF_PROTECTED == "true"'
   - local: /ci/gitlab/updates.yml
   - local: /ci/gitlab/backstage.yml
     rules:
@@ -9,6 +12,7 @@ include:
 
 workflow:
   rules:
+    - if: '$SELFHOST_ACTION == "publish-headlamp" && $CI_COMMIT_REF_PROTECTED == "true"'
     - if: '$SELFHOST_ACTION == "test" || $SELFHOST_ACTION == "package" || $SELFHOST_ACTION == "publish"'
     - if: '$CI_PIPELINE_SOURCE == "schedule" && $CI_COMMIT_REF_PROTECTED == "true" && $SELFHOST_UPDATE_DISCOVERY == "true"'
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME =~ /^renovate\//'

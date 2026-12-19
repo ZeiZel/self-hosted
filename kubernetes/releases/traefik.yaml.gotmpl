@@ -30,6 +30,7 @@ providers:
 
   kubernetesGateway:
     enabled: true
+    crossProviderNamespaces: [management]
 
   # HTTP provider for Pangolin integration
   # Note: This requires additional configuration in Traefik deployment
