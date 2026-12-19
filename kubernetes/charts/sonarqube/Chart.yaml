@@ -1,0 +1,9 @@
+apiVersion: v2
+name: sonarqube
+version: 1.0.0
+type: application
+description: SonarQube Community Build
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base
