@@ -1,4 +1,5 @@
 {{- $cfg := .Values.notesnook | default dict -}}
+{{- if $cfg.publishingEnabled -}}{{ fail "Notesnook publishing is unavailable: no protected Monograph service is configured" }}{{- end -}}
 {{- $app := required "Set notesnook.appURL" $cfg.appURL -}}
 {{- $api := required "Set notesnook.apiURL" $cfg.apiURL -}}
 {{- $identity := required "Set notesnook.identityURL" $cfg.identityURL -}}
