@@ -6,6 +6,7 @@ import (
 	"github.com/ZeiZel/self-hosted/cli/internal/instances"
 	"github.com/ZeiZel/self-hosted/cli/internal/settings"
 	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
 )
 
 func settingsCmd(g *Global) *cobra.Command {
@@ -53,6 +54,18 @@ func settingsCmd(g *Global) *cobra.Command {
 			if e != nil {
 				return e
 			}
+			paths, e := repoRoot()
+			if e != nil {
+				return e
+			}
+			profile, e := settings.ProfileValues(paths.Root, item.Profile, item.PackageRef)
+			if e != nil {
+				return e
+			}
+			effective, e := settings.Resolve(pkg, profile, item.Settings)
+			if e != nil {
+				return e
+			}
 			switch action {
 			case "list":
 				return printJSON(settings.Names(pkg.Schema))
@@ -72,23 +85,27 @@ func settingsCmd(g *Global) *cobra.Command {
 				if _, e = settings.Field(pkg.Schema, args[1]); e != nil {
 					return e
 				}
-				redacted := settings.Redact(pkg.Schema, item.Settings)
+				redacted := settings.Redact(pkg.Schema, effective)
 				v, ok := settings.Get(redacted, args[1])
 				if !ok {
-					return fmt.Errorf("setting %q is not explicitly set", args[1])
+					return fmt.Errorf("setting %q has no effective value", args[1])
 				}
 				return printJSON(v)
-			case "diff", "export":
-				safe := settings.Redact(pkg.Schema, item.Settings)
-				changes := map[string]any{}
-				for name, target := range pkg.Bindings {
-					if value, ok := settings.Get(safe, name); ok {
-						changes[target] = value
-					}
+			case "diff":
+				baseline, e := settings.Resolve(pkg, profile, nil)
+				if e != nil {
+					return e
 				}
-				return printJSON(changes)
+				return printJSON(map[string]any{"defaults": settings.Redact(pkg.Schema, baseline), "effective": settings.Redact(pkg.Schema, effective), "explicit": settings.Redact(pkg.Schema, item.Settings)})
+			case "export":
+				data, e := yaml.Marshal(settings.Redact(pkg.Schema, effective))
+				if e != nil {
+					return e
+				}
+				fmt.Print(string(data))
+				return nil
 			case "validate":
-				if e = settings.Validate(pkg.Schema, item.Settings, "settings"); e != nil {
+				if e = settings.Validate(pkg.Schema, effective, "settings"); e != nil {
 					return e
 				}
 				fmt.Println("Settings are valid.")
@@ -119,12 +136,17 @@ func settingsCmd(g *Global) *cobra.Command {
 				}
 				settings.Set(item.Settings, args[1], nil, true)
 			}
-			if e = settings.Validate(pkg.Schema, item.Settings, "settings"); e != nil {
+			effective, e = settings.Resolve(pkg, profile, item.Settings)
+			if e != nil {
+				return e
+			}
+			if e = settings.Validate(pkg.Schema, effective, "settings"); e != nil {
 				return e
 			}
 			return saveDesired(g, state, exists)
 		}}
 		root.AddCommand(cmd)
 	}
+	root.AddCommand(settingsEditorCommands(g)...)
 	return root
 }

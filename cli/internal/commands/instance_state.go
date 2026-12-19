@@ -164,7 +164,7 @@ func instancesCmd(g *Global) *cobra.Command {
 		}
 		return printJSON(out)
 	}}
-	var namespace, version, lockfile string
+	var namespace, version, lockfile, profile string
 	var enabled bool
 	add := &cobra.Command{Use: "add <package> <release>", Args: cobra.ExactArgs(2), RunE: func(_ *cobra.Command, args []string) error {
 		p, e := repoRoot()
@@ -195,11 +195,12 @@ func instancesCmd(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		s.Instances = append(s.Instances, instances.Instance{Cluster: g.Cluster, Environment: g.Environment, Namespace: namespace, Release: args[1], PackageRef: args[0], Version: version, Enabled: enabled, Lockfile: lockfile})
+		s.Instances = append(s.Instances, instances.Instance{Cluster: g.Cluster, Environment: g.Environment, Namespace: namespace, Release: args[1], PackageRef: args[0], Version: version, Enabled: enabled, Lockfile: lockfile, Profile: profile})
 		return saveDesired(g, s, exists)
 	}}
 	add.Flags().StringVar(&namespace, "namespace", "", "Instance namespace")
 	add.Flags().StringVar(&version, "version", "", "Pinned package version")
+	add.Flags().StringVar(&profile, "profile", "", "Profile supplying default settings")
 	add.Flags().StringVar(&lockfile, "lockfile", "", "Lockfile reference")
 	add.Flags().BoolVar(&enabled, "enabled", true, "Enable the instance")
 	cmd.AddCommand(list, add)

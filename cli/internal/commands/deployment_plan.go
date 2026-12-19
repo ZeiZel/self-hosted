@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -180,6 +181,14 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 	if e = json.Unmarshal(raw, &fields); e != nil {
 		return nil, e
 	}
+	profile, e := settings.ProfileValues(root, i.Profile, i.PackageRef)
+	if e != nil {
+		return nil, e
+	}
+	fields, e = settings.Resolve(pkg, profile, fields)
+	if e != nil {
+		return nil, e
+	}
 	if i.Replicas != nil {
 		if i.HPAOwned == nil || *i.HPAOwned || *i.Replicas < 0 || pkg.Bindings["replicas"] == "" {
 			return nil, fmt.Errorf("scaling needs a replicas binding and explicit non-HPA ownership")
@@ -207,7 +216,7 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
 	manifest, e := os.ReadFile(filepath.Join(base, "selfhost.yaml"))
-	if e != nil {
+	if e != nil && !os.IsNotExist(e) {
 		return nil, e
 	}
 	var spec struct {
@@ -217,8 +226,13 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 			} `yaml:"source"`
 		} `yaml:"spec"`
 	}
-	if e = yaml.Unmarshal(manifest, &spec); e != nil {
-		return nil, e
+	if len(manifest) > 0 {
+		if e = yaml.Unmarshal(manifest, &spec); e != nil {
+			return nil, e
+		}
+	}
+	if spec.Spec.Source.Path == "" {
+		spec.Spec.Source.Path = "."
 	}
 	restricted, e := os.OpenRoot(base)
 	if e != nil {
@@ -275,6 +289,9 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 				// Helm replaces lists in full. Emit the already-bound list once,
 				// so sibling containers and probes survive a single-setting edit.
 				if list, ok := source[part].([]any); ok {
+					if containsInlineSecret(list) {
+						return fmt.Errorf("binding %s would copy sensitive chart defaults into the plan", field)
+					}
 					cursor[part] = list
 					break
 				}
@@ -308,4 +325,42 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 		return nil, e
 	}
 	return output, nil
+}
+
+var sensitiveValueKey = regexp.MustCompile(`(?i)(password|passwd|secret|token|credential|private.?key|api.?key)`)
+
+func containsInlineSecret(v any) bool {
+	switch x := v.(type) {
+	case []any:
+		for _, item := range x {
+			if containsInlineSecret(item) {
+				return true
+			}
+		}
+	case map[string]any:
+		if name, ok := x["name"].(string); ok && sensitiveValueKey.MatchString(name) {
+			if value, ok := x["value"]; ok && value != nil && value != "" {
+				return true
+			}
+		}
+		for key, value := range x {
+			if sensitiveValueKey.MatchString(key) {
+				switch item := value.(type) {
+				case string:
+					if item != "" {
+						return true
+					}
+				case map[string]any, []any: // Structured Kubernetes secret references do not contain literal values.
+				default:
+					if value != nil {
+						return true
+					}
+				}
+			}
+			if containsInlineSecret(value) {
+				return true
+			}
+		}
+	}
+	return false
 }
