@@ -7,19 +7,13 @@ chart-base:
       kind: Deployment
       replicas: 1
       strategy: {type: Recreate}
-      podAnnotations: &vaultAnnotations
+      podAnnotations:
         vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/role: notesnook
-        vault.hashicorp.com/agent-inject-secret-api_secret: secret/data/notesnook/runtime
-        vault.hashicorp.com/agent-inject-template-api_secret: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.api_secret }}{{ end }}'
-        vault.hashicorp.com/agent-inject-secret-identity_mongo: secret/data/notesnook/runtime
-        vault.hashicorp.com/agent-inject-template-identity_mongo: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.identity_mongo }}{{ end }}'
-        vault.hashicorp.com/agent-inject-secret-sync_mongo: secret/data/notesnook/runtime
-        vault.hashicorp.com/agent-inject-template-sync_mongo: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.sync_mongo }}{{ end }}'
-        vault.hashicorp.com/agent-inject-secret-s3_access_key: secret/data/notesnook/runtime
-        vault.hashicorp.com/agent-inject-template-s3_access_key: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.s3_access_key }}{{ end }}'
-        vault.hashicorp.com/agent-inject-secret-s3_secret_key: secret/data/notesnook/runtime
-        vault.hashicorp.com/agent-inject-template-s3_secret_key: '{{ with secret "secret/data/notesnook/runtime" }}{{ .Data.data.s3_secret_key }}{{ end }}'
+        vault.hashicorp.com/role: notesnook-identity
+        vault.hashicorp.com/agent-inject-secret-api_secret: secret/data/notesnook/identity
+        vault.hashicorp.com/agent-inject-template-api_secret: '{{ with secret "secret/data/notesnook/identity" }}{{ .Data.data.api_secret }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-identity_mongo: secret/data/notesnook/identity
+        vault.hashicorp.com/agent-inject-template-identity_mongo: '{{ with secret "secret/data/notesnook/identity" }}{{ .Data.data.mongo_uri }}{{ end }}'
       containers:
         - name: identity
           image: streetwriters/identity:v1.0-beta.38
@@ -50,7 +44,17 @@ chart-base:
     - name: sync
       kind: Deployment
       replicas: 1
-      podAnnotations: *vaultAnnotations
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: notesnook-sync
+        vault.hashicorp.com/agent-inject-secret-api_secret: secret/data/notesnook/sync
+        vault.hashicorp.com/agent-inject-template-api_secret: '{{ with secret "secret/data/notesnook/sync" }}{{ .Data.data.api_secret }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-sync_mongo: secret/data/notesnook/sync
+        vault.hashicorp.com/agent-inject-template-sync_mongo: '{{ with secret "secret/data/notesnook/sync" }}{{ .Data.data.mongo_uri }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-s3_access_key: secret/data/notesnook/sync
+        vault.hashicorp.com/agent-inject-template-s3_access_key: '{{ with secret "secret/data/notesnook/sync" }}{{ .Data.data.s3_access_key }}{{ end }}'
+        vault.hashicorp.com/agent-inject-secret-s3_secret_key: secret/data/notesnook/sync
+        vault.hashicorp.com/agent-inject-template-s3_secret_key: '{{ with secret "secret/data/notesnook/sync" }}{{ .Data.data.s3_secret_key }}{{ end }}'
       containers:
         - name: sync
           image: streetwriters/notesnook-sync:v1.0-beta.38
@@ -69,7 +73,6 @@ chart-base:
             - {name: SSE_SERVER_HOST, value: notesnook-sse}
             - {name: SSE_SERVER_PORT, value: "7264"}
             - {name: MONGODB_DATABASE_NAME, value: notesnook}
-            - {name: S3_INTERNAL_SERVICE_URL, value: "http://minio.db.svc.cluster.local:9000"}
             - {name: S3_INTERNAL_BUCKET_NAME, value: attachments}
             - {name: S3_BUCKET_NAME, value: attachments}
             - {name: S3_REGION, value: us-east-1}
@@ -83,7 +86,11 @@ chart-base:
     - name: sse
       kind: Deployment
       replicas: 1
-      podAnnotations: *vaultAnnotations
+      podAnnotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: notesnook-sse
+        vault.hashicorp.com/agent-inject-secret-api_secret: secret/data/notesnook/sse
+        vault.hashicorp.com/agent-inject-template-api_secret: '{{ with secret "secret/data/notesnook/sse" }}{{ .Data.data.api_secret }}{{ end }}'
       containers:
         - name: sse
           image: streetwriters/sse:v1.0-beta.38
