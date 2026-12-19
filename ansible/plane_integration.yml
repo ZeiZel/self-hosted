@@ -1,0 +1,24 @@
+---
+- name: Link approved GitLab projects to Plane CE
+  hosts: local
+  gather_facts: false
+  become: false
+  tags: [never, selfhost_plane]
+  tasks:
+    - name: Require exact trusted origins and reviewed project mappings
+      ansible.builtin.assert:
+        that:
+          - gitlab_origin is match('^https://[a-zA-Z0-9.-]+$')
+          - plane_origin is match('^https://[a-zA-Z0-9.-]+$')
+          - plane_webhook_url is match('^https://[a-zA-Z0-9.-]+/[a-zA-Z0-9/_-]+$')
+          - plane_project_mappings | length > 0
+          - plane_integration_reviewed | default(false) | bool
+    - name: Configure tracker and project event deliveries
+      ansible.builtin.include_tasks:
+        file: tasks/link_plane_project.yml
+        apply:
+          tags: [selfhost_plane]
+      loop: "{{ plane_project_mappings }}"
+      loop_control:
+        loop_var: mapping
+        label: "{{ mapping.gitlab_id }}"
