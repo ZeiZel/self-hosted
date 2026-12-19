@@ -18,7 +18,7 @@ var Names = []string{"minimal", "home", "homelab", "developer", "team", "busines
 // are intentionally independent of the selected workload profile.
 var builtins = map[string][]string{
 	"minimal":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik"},
-	"home":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud"},
+	"home":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "vaultwarden", "syncthing", "nextcloud", "glance", "vert", "metube"},
 	"homelab":    {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "monitoring", "glance"},
 	"developer":  {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "coder"},
 	"team":       {"namespaces", "traefik", "consul", "vault", "cert-manager", "authentik", "postgres", "valkey", "minio", "gitlab", "harbor", "nextcloud"},
