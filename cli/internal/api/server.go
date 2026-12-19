@@ -11,6 +11,7 @@ import (
 )
 
 type SessionGrant struct {
+	DirectoryID string   `json:"directoryId"`
 	Issuer      string   `json:"issuer"`
 	Subject     string   `json:"subject"`
 	Environment string   `json:"environment"`

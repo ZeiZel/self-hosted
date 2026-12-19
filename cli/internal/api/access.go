@@ -1,17 +1,18 @@
 package api
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"os"
+	"slices"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/ZeiZel/self-hosted/cli/internal/access"
 )
 
 type DirectoryPolicy struct {
+	Confirmed              []ConfirmedRight
 	Environment, Namespace string
 	Snapshots              []string
 	Local                  []DirectoryUser
@@ -20,6 +21,7 @@ type DirectoryPolicy struct {
 	Capabilities           []access.Capability
 }
 type DirectoryUser struct {
+	MFA                                             *bool
 	ID, Source, Kind, Mail, DisplayName, Department string
 }
 type directorySnapshot struct {
@@ -30,48 +32,24 @@ type directorySnapshot struct {
 }
 
 func (a *control) accessView(w http.ResponseWriter, r *http.Request, g SessionGrant) {
-	var policy *DirectoryPolicy
-	for i, p := range a.Directories {
-		if p.Environment == g.Environment && p.Namespace == g.Namespace {
-			if policy != nil {
-				problem(w, 503, "Ambiguous directory scope")
-				return
-			}
-			policy = &a.Directories[i]
-		}
-	}
-	if policy == nil {
-		problem(w, 503, "No directory for this scope")
+	policy, e := a.policy(r.Context(), g)
+	if e != nil {
+		problem(w, 503, "Directory unavailable")
 		return
 	}
-	snapshots := map[string]time.Time{}
-	members := append([]access.Membership{}, policy.Memberships...)
-	identities := append([]DirectoryUser{}, policy.Local...)
-	for _, file := range policy.Snapshots {
-		var s directorySnapshot
-		f, err := os.Open(file)
-		if err != nil {
-			problem(w, 503, "Snapshot unavailable")
-			return
+	snapshots := policy.Sources
+	members := slices.Concat(policy.Memberships, policy.LocalMemberships)
+	byID := policy.Identities
+	query := strings.ToLower(r.URL.Query().Get("q"))
+	identities := []DirectoryUser{}
+	for _, u := range byID {
+		if strings.Contains(strings.ToLower(strings.Join([]string{u.DisplayName, u.Mail, u.ID, u.Department}, " ")), query) {
+			identities = append(identities, u)
 		}
-		err = json.NewDecoder(io.LimitReader(f, 32<<20)).Decode(&s)
-		_ = f.Close()
-		if err != nil || s.Source == "" || s.CapturedAt.IsZero() || !snapshots[s.Source].IsZero() {
-			problem(w, 503, "Invalid snapshot")
-			return
-		}
-		snapshots[s.Source] = s.CapturedAt
-		members = append(members, s.Memberships...)
-		identities = append(identities, s.Identities...)
 	}
+	sort.Slice(identities, func(i, j int) bool { return identities[i].ID < identities[j].ID })
 	users, groups, services := []DirectoryUser{}, []DirectoryUser{}, []DirectoryUser{}
-	byID := map[string]DirectoryUser{}
 	for _, u := range identities {
-		if u.ID == "" || byID[u.ID].ID != "" {
-			problem(w, 503, "Directory identity conflict")
-			return
-		}
-		byID[u.ID] = u
 		switch u.Kind {
 		case "group":
 			groups = append(groups, u)
@@ -94,7 +72,7 @@ func (a *control) accessView(w http.ResponseWriter, r *http.Request, g SessionGr
 	case "roles":
 		respond(w, 200, policy.Capabilities)
 	case "matrix":
-		respond(w, 200, policy.Grants)
+		respond(w, 200, slices.Concat(policy.Grants, policy.LocalGrants))
 	case "service-accounts":
 		respond(w, 200, services)
 	case "databases", "mcp":
@@ -112,11 +90,7 @@ func (a *control) accessView(w http.ResponseWriter, r *http.Request, g SessionGr
 			problem(w, 422, "Subject, resource and action required")
 			return
 		}
-		kind := access.Human
-		if user.Kind == "service" {
-			kind = access.Service
-		}
-		result := access.Evaluate(access.Principal{ID: user.ID, Kind: kind}, q.Get("resource"), q.Get("action"), members, policy.Grants, policy.Capabilities, access.Unknown, time.Now().UTC())
+		result := policy.rights(user.ID, q.Get("resource"), q.Get("action"), time.Now().UTC())
 		respond(w, 200, result)
 	default:
 		problem(w, 404, fmt.Sprintf("Unavailable access view %q", r.PathValue("view")))

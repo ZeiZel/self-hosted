@@ -64,7 +64,8 @@ func (c ServerConfig) openControl() (*control, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
+	_, err = store.db.Exec(`CREATE TABLE IF NOT EXISTS local_rules(environment TEXT,namespace TEXT,version INTEGER,body BLOB,PRIMARY KEY(environment,namespace));
+ CREATE TABLE IF NOT EXISTS plans (digest TEXT PRIMARY KEY, actor TEXT, body BLOB);
  CREATE TABLE IF NOT EXISTS audit (event BLOB NOT NULL, environment TEXT, namespace TEXT);
  CREATE TABLE IF NOT EXISTS locks (instance TEXT PRIMARY KEY, operation TEXT UNIQUE);`)
 	if err != nil {
@@ -103,6 +104,7 @@ func (c ServerConfig) mount(m *http.ServeMux) (func(), error) {
 		a.Close()
 		return nil, err
 	}
+	handle("POST /api/v1/access/matrix", "access:manage", a.editMatrix)
 	handle("GET /api/v1/access/{view}", "access:read", a.accessView)
 	handle("GET /api/v1/audit", "audit:read", a.history)
 	handle("POST /api/v1/plans", "operations:plan", a.plan)
@@ -250,6 +252,19 @@ func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 	for _, g := range a.Grants {
 		if actor != (Actor{g.Issuer, g.Subject}) || s.Environment != g.Environment || s.Namespace != g.Namespace || (!slices.Contains(g.Permissions, "instances:"+s.Action) && !a.activeGrant(ctx, actor, s)) {
 			continue
+		}
+		if g.DirectoryID != "" {
+			policy, e := a.policy(ctx, g)
+			if e != nil {
+				return ErrUnavailable
+			}
+			if policy.Identities[g.DirectoryID].ID == "" {
+				return ErrDenied
+			}
+			rights := policy.rights(g.DirectoryID, s.Instance, s.Action, time.Now().UTC())
+			if rights.Denied || !rights.Allowed && !a.activeGrant(ctx, actor, s) {
+				return ErrDenied
+			}
 		}
 		list, err := a.scoped(g)
 		if err != nil {
