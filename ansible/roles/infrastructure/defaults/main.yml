@@ -90,6 +90,9 @@ verify_helm_test_timeout: 120
 rollback_on_failure: true
 skip_on_error: false
 
+scheduled_plan_enabled: false
+scheduled_plan_config: ""
+
 # Optional admission stack; audit findings must be reviewed before enforcement.
 security_admission_enabled: false
 security_policy_mode: Audit
