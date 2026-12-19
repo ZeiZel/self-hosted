@@ -131,6 +131,29 @@ def main():
         matches = [r for r in listed if r.get("name") == name and r.get("namespace") == namespace]
         if len(matches) != 1 or str(matches[0].get("enabled", "false")).lower() != "true" or str(matches[0].get("installed", "true")).lower() != "true":
             raise ValueError("Release missing, disabled, or ambiguous in Helmfile: " + namespace + "/" + name)
+    if env.get("SELFHOST_SECURITY_GATE") == "true":
+        import yaml
+        identity = env.get("SELFHOST_SIGNING_IDENTITY", "")
+        issuer = env.get("SELFHOST_SIGNING_ISSUER", "")
+        if not identity or not issuer or not Path("/dev/shm").is_dir():
+            raise ValueError("The delivery gate requires a signing identity, issuer, and private memory-backed storage")
+        manifests = []
+        for name, namespace, _, flags, _ in ordered:
+            base = ["helmfile", "-e", environment, "--selector", "name=" + name + ",namespace=" + namespace]
+            rendered = command(base + ["template"] + flags, root, env)
+            try:
+                manifests.extend(item for item in yaml.safe_load_all(rendered) if item is not None)
+            except yaml.YAMLError:
+                raise ValueError("Rendered manifests could not be parsed") from None
+        fd, manifest_path = tempfile.mkstemp(prefix="selfhost-gate-", suffix=".json", dir="/dev/shm")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as out:
+                json.dump(manifests, out)
+            gate = root.parent / "scripts" / "security" / "delivery_gate.py"
+            command([sys.executable, str(gate), "--manifest", manifest_path, "--source", str(root.parent),
+                     "--identity", identity, "--issuer", issuer], root, env)
+        finally:
+            os.unlink(manifest_path)
     digest = hashlib.sha256(raw).hexdigest()
     state_path = Path(args.state).resolve()
     state_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)

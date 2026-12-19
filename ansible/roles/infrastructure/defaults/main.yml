@@ -195,6 +195,5 @@ operations_services_enabled: false
 operations_environment: {}
 
 security_gate_enabled: false
-security_gate_manifest: ""
 security_gate_identity: ""
 security_gate_issuer: ""

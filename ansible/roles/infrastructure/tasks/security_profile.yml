@@ -5,6 +5,7 @@
       - security_profile in ['minimal', 'maximum', 'custom']
       - security_admission_enabled | bool
       - security_gate_enabled | bool
+      - selfhost_plan_path | default('') | length > 0
       - security_profile != 'maximum' or security_mfa_verified | bool
       - security_profile != 'maximum' or security_audit_verified | bool
       - security_profile != 'maximum' or security_mtls_verified | bool
