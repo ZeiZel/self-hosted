@@ -4,7 +4,14 @@
   "metadata": {
     "name": "plane",
     "version": "0.1.0",
-    "legacyOrigin": "plane"
+    "legacyOrigin": "plane",
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/makeplane/plane",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -50,7 +57,9 @@
         "postgres",
         "objects"
       ],
-      "restoreWithPermissions": true
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

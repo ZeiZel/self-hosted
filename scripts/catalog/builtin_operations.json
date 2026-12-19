@@ -1080,5 +1080,54 @@
       "restoreWithPermissions": true,
       "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
+  },
+  "sure": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "oidc-configured-not-verified",
+      "clientNotice": "Limit access to approved household identities. Verify revocation and isolation before onboarding.",
+      "grants": [
+        "sure.read",
+        "sure.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "attachments",
+        "encryption-keys",
+        "queue"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Restore into an isolated environment with original encryption keys and household permissions."
+    }
+  },
+  "sparkyfitness": {
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "oidc-configured-not-verified",
+      "clientNotice": "Limit access to approved household identities. Verify revocation and isolation before onboarding.",
+      "grants": [
+        "sparkyfitness.read",
+        "sparkyfitness.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "uploads",
+        "encryption-keys"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Restore into an isolated environment with original encryption keys and household permissions."
+    }
   }
 }

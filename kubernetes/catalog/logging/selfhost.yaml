@@ -4,7 +4,15 @@
   "metadata": {
     "name": "logging",
     "version": "v1.0.0",
-    "legacyOrigin": "logging"
+    "legacyOrigin": "logging",
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This release combines multiple upstream components with potentially different licenses."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -25,6 +33,23 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "logstash-data",
+        "logging-configuration",
+        "log-retention-data"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

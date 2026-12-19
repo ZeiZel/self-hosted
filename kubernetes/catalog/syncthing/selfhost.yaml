@@ -4,7 +4,13 @@
   "metadata": {
     "name": "syncthing",
     "version": "v1.0.0",
-    "legacyOrigin": "syncthing"
+    "legacyOrigin": "syncthing",
+    "license": "MPL-2.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/syncthing/syncthing",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -43,7 +49,9 @@
         "device-config",
         "folders"
       ],
-      "restoreWithPermissions": true
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

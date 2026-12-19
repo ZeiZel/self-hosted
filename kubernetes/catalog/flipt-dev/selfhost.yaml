@@ -6,10 +6,11 @@
     "version": "1.0.0",
     "legacyOrigin": "flipt-dev",
     "license": "LicenseRef-Flipt-FCL",
-    "edition": "v2",
+    "edition": "v2 server",
     "restrictions": [
-      "Review the FCL terms and SSO availability for this edition before deployment."
-    ]
+      "Review the v2 server Fair Core License and the actual pinned edition; client code has separate terms."
+    ],
+    "licenseSource": "https://github.com/flipt-io/flipt/blob/v2/README.md"
   },
   "spec": {
     "level": "Basic",
@@ -34,6 +35,23 @@
       "exceptions": [
         "disabled in legacy registry"
       ]
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-flipt-dev",
+        "environment-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

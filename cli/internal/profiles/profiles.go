@@ -53,6 +53,7 @@ type Info struct {
 	ID               string        `json:"id"`
 	Version          string        `json:"version"`
 	License          string        `json:"license"`
+	LicenseSource    string        `json:"licenseSource,omitempty"`
 	LicenseClass     LicenseClass  `json:"licenseClass"`
 	Edition          string        `json:"edition,omitempty"`
 	Source           string        `json:"source"`
@@ -120,6 +121,7 @@ func Catalog(c *catalog.Catalog) ([]Info, error) {
 			var m struct {
 				Metadata struct {
 					License          string   `yaml:"license"`
+					LicenseSource    string   `yaml:"licenseSource"`
 					Edition          string   `yaml:"edition"`
 					Restrictions     []string `yaml:"restrictions"`
 					Conflicts        []string `yaml:"conflicts"`
@@ -144,6 +146,7 @@ func Catalog(c *catalog.Catalog) ([]Info, error) {
 			if yaml.Unmarshal(b, &m) != nil {
 				return nil, fmt.Errorf("invalid metadata for %s", p.ID)
 			}
+			i.LicenseSource = m.Metadata.LicenseSource
 			i.Authentication, i.BackupAssets = m.Spec.Authentication, m.Spec.Backup.Assets
 			i.License, i.Edition, i.Restrictions, i.Conflicts, i.AlternativeGroup = m.Metadata.License, m.Metadata.Edition, m.Metadata.Restrictions, append(m.Metadata.Conflicts, m.Spec.Conflicts...), m.Metadata.AlternativeGroup
 			if i.AlternativeGroup == "" {
@@ -162,7 +165,7 @@ func Catalog(c *catalog.Catalog) ([]Info, error) {
 			return nil, fmt.Errorf("invalid license metadata for %s", p.ID)
 		}
 		i.LicenseClass = class
-		if len(i.Restrictions) > 0 {
+		if len(i.Restrictions) > 0 && !strings.EqualFold(i.License, "LicenseRef-Unknown") {
 			i.LicenseClass = LicenseRestricted
 		}
 		if legacy, ok := c.Legacy[p.ID]; ok {

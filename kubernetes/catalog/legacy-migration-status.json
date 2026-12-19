@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "registryEntries": 54,
-  "linked": 54,
+  "registryEntries": 56,
+  "linked": 56,
   "instances": [
     {
       "legacyID": "affine",
@@ -21,12 +21,16 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "postgres",
         "objects"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -48,9 +52,18 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "identity-provider-config",
+        "signing-key-references",
+        "media-and-templates"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-scoped-resources",
+      "settingsReason": "Only reviewed containers are configurable; sidecars and other chart workloads are excluded",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -70,9 +83,17 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "catalog-config",
+        "integration-credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -90,9 +111,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "bytebase-data",
+        "configuration-and-credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": "cloudbeaver",
@@ -108,9 +137,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "Apache-2.0",
+      "authentication": "not-confirmed",
+      "backup": [
+        "issuer-configuration",
+        "certificate-private-key-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-scoped-resources",
+      "settingsReason": "Only reviewed containers are configurable; sidecars and other chart workloads are excluded",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -127,9 +163,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -157,9 +201,18 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "workspace-configuration",
+        "workspace-volumes",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -175,9 +228,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consul-state",
+        "acl-and-encryption-key-references",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": "kubernetes-discovery",
@@ -196,9 +257,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "media",
+        "application-secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -218,9 +287,17 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "dependency-track-data",
+        "application-secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -241,9 +318,17 @@
         "prometheus.monitoring.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "devtron-configuration",
+        "database-and-storage-scope-to-identify",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -260,11 +345,15 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "client-export"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -282,9 +371,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
+      "referenceNotes": {},
       "license": "LicenseRef-Flipt-FCL",
-      "authentication": "unclassified",
-      "backup": [],
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-flipt-dev",
+        "environment-config",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -302,9 +399,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
+      "referenceNotes": {},
       "license": "LicenseRef-Flipt-FCL",
-      "authentication": "unclassified",
-      "backup": [],
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-flipt-prod",
+        "environment-config",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -322,9 +427,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
+      "referenceNotes": {},
       "license": "LicenseRef-Flipt-FCL",
-      "authentication": "unclassified",
-      "backup": [],
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-flipt-staging",
+        "environment-config",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -346,9 +459,17 @@
         "mysql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "mysql-ghost",
+        "content-volume",
+        "application-secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [
         "databaseUser",
         "mysqlDatabase",
@@ -377,9 +498,21 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-gitlab",
+        "repositories",
+        "uploads",
+        "artifacts",
+        "registry-data",
+        "gitlab-secrets",
+        "permissions"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-scoped-resources",
+      "settingsReason": "Only reviewed containers are configurable; sidecars and other chart workloads are excluded",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -395,9 +528,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "ingress-configuration",
+        "tls-secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -417,14 +557,21 @@
         "mongodb.db.svc.cluster.local",
         "postgresql.db.svc.cluster.local"
       ],
-      "reviewReferences": [
-        "db/minio",
-        "db/mongodb",
-        "db/postgres"
+      "reviewReferences": [],
+      "referenceNotes": {
+        "db/postgres": "Dashboard description only; not a runtime dependency",
+        "db/mongodb": "Dashboard description only; not a runtime dependency",
+        "db/minio": "Dashboard description only; not a runtime dependency"
+      },
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "dashboard-configuration",
+        "data-volume"
       ],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -446,9 +593,18 @@
         "valkey-headless.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "Apache-2.0",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-harbor",
+        "registry-objects",
+        "harbor-configuration",
+        "secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-scoped-resources",
+      "settingsReason": "Only reviewed containers are configurable; sidecars and other chart workloads are excluded",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -466,9 +622,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-hoppscotch",
+        "application-config",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -488,12 +652,21 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "hub-data",
+        "hub-config",
+        "identity-and-grants",
+        "postgres-hub-if-used"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
-      "replacement": null,
+      "replacement": "authentik",
       "preserveData": true
     },
     {
@@ -514,9 +687,18 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-kestra",
+        "kestra-objects",
+        "flow-config",
+        "encryption-key-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -534,9 +716,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "logstash-data",
+        "logging-configuration",
+        "log-retention-data"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -552,9 +742,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "download-volume",
+        "application-configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -571,9 +768,18 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "AGPL-3.0-only",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-buckets-and-objects",
+        "bucket-policies",
+        "iam-and-key-references",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -595,9 +801,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "SSPL-1.0",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -621,12 +835,21 @@
         "elasticsearch.service.svc.cluster.local",
         "minio.db.svc.cluster.local"
       ],
-      "reviewReferences": [
-        "db/minio"
+      "reviewReferences": [],
+      "referenceNotes": {
+        "db/minio": "Optional metrics scrape target; not a startup dependency"
+      },
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "grafana-data",
+        "prometheus-data",
+        "loki-data",
+        "alert-and-dashboard-configuration"
       ],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -643,9 +866,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-databases",
+        "users-and-grants",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -670,13 +901,17 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "postgres",
         "encryption-key-ref",
         "workflow-files"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -692,9 +927,15 @@
         "vault.service.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "namespace-and-gateway-configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -716,13 +957,17 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "AGPL-3.0-only",
       "authentication": "not-confirmed",
       "backup": [
         "postgres",
         "files",
         "instance-config"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -741,13 +986,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "mongodb",
         "objects",
         "identity-config"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -763,9 +1012,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "storage-configuration",
+        "volume-inventory",
+        "volume-data"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -781,9 +1038,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "configuration-volume",
+        "tunnel-and-identity-key-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -796,25 +1060,26 @@
       "version": "v0.28.0",
       "needs": [
         "ingress/traefik",
-        "service/vault"
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
       ],
       "endpoints": [
-        "minio.db.svc.cluster.local",
         "postgresql.db.svc.cluster.local",
         "stalwart.social.svc.cluster.local",
         "valkey-primary.db.svc.cluster.local"
       ],
-      "reviewReferences": [
-        "db/minio",
-        "db/postgres",
-        "db/valkey"
-      ],
-      "license": "unknown",
+      "reviewReferences": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "postgres",
         "design-assets"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -835,12 +1100,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "postgres",
         "objects"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-release-workloads",
+      "settingsReason": "Controls the seven Plane release-defined workloads; beat replicas remain fixed at one",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -857,9 +1126,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-databases",
+        "roles-and-grants",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -883,9 +1160,17 @@
         "consul.service.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "durable-queues-and-messages",
+        "definitions-and-permissions",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -914,9 +1199,17 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-remnawave",
+        "configuration",
+        "credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -939,13 +1232,22 @@
         "clickhouse.db.svc.cluster.local",
         "postgresql.db.svc.cluster.local"
       ],
-      "reviewReferences": [
-        "db/-clickhouse",
-        "db/-postgresql"
+      "reviewReferences": [],
+      "referenceNotes": {
+        "db/-clickhouse": "Templated service prefix. PostgreSQL and ClickHouse are declared dependencies.",
+        "db/-postgresql": "Templated service prefix. PostgreSQL and ClickHouse are declared dependencies."
+      },
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-analytics",
+        "clickhouse-analytics",
+        "configuration",
+        "credential-references"
       ],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [
         "disableSignup",
         "postgresDatabase",
@@ -969,9 +1271,48 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-sonarqube",
+        "data-volume",
+        "extensions-volume",
+        "secret-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "sparkyfitness",
+      "package": "sparkyfitness",
+      "instance": "productivity/sparkyfitness",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-SparkyFitness",
+      "authentication": "oidc-configured-not-verified",
+      "backup": [
+        "postgres",
+        "uploads",
+        "encryption-keys"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "owner-review-required",
+      "settingsReason": "No verified resource binding for this release",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -991,13 +1332,17 @@
         "authentik.service.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "mail-store",
         "directory",
         "dkim-refs"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1020,13 +1365,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
       "authentication": "not-confirmed",
       "backup": [
         "mongodb",
         "objects",
         "chat-config"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1050,9 +1399,50 @@
         "valkey-primary.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres-supabase",
+        "storage-objects",
+        "identity-config",
+        "jwt-and-credential-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
+      "explicitBindings": [],
+      "status": "legacy-authoritative",
+      "replacement": null,
+      "preserveData": true
+    },
+    {
+      "legacyID": "sure",
+      "package": "sure",
+      "instance": "productivity/sure",
+      "version": "1.0.0",
+      "needs": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
+      ],
+      "endpoints": [
+        "postgresql.db.svc.cluster.local"
+      ],
+      "reviewReferences": [],
+      "referenceNotes": {},
+      "license": "AGPL-3.0-only",
+      "authentication": "oidc-configured-not-verified",
+      "backup": [
+        "postgres",
+        "attachments",
+        "encryption-keys",
+        "queue"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1069,12 +1459,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
+      "referenceNotes": {},
+      "license": "MPL-2.0",
       "authentication": "not-confirmed",
       "backup": [
         "device-config",
         "folders"
       ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1092,29 +1486,39 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "teamcity-data"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
-      "replacement": null,
+      "replacement": "gitlab-ci",
       "preserveData": true
     },
     {
       "legacyID": "traefik",
       "package": "traefik",
       "instance": "ingress/traefik",
-      "version": "v37.2.0",
+      "version": "v41.6.1",
       "needs": [
         "default/namespaces"
       ],
-      "endpoints": [
-        "pangolin-client.infrastructure.svc.cluster.local"
-      ],
+      "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "MIT",
+      "authentication": "not-confirmed",
+      "backup": [
+        "gateway-configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-scoped-resources",
+      "settingsReason": "Only reviewed containers are configurable; sidecars and other chart workloads are excluded",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1131,9 +1535,16 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "BSD-3-Clause",
+      "authentication": "not-confirmed",
+      "backup": [
+        "consumer-data",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "vendor-primary-resources",
+      "settingsReason": "CPU and memory apply to the selected server workload only; auxiliary workloads are excluded",
       "explicitBindings": [
         "cpuLimit",
         "cpuRequest",
@@ -1156,9 +1567,17 @@
         "consul.consul.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "vault-data",
+        "configuration",
+        "unseal-material-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": "openbao",
@@ -1178,9 +1597,17 @@
         "postgresql.db.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "postgres",
+        "data",
+        "encryption-key-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [
         "smtpEnabled",
         "smtpFrom",
@@ -1206,9 +1633,15 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1230,12 +1663,20 @@
         "hub.code.svc.cluster.local"
       ],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "data",
+        "backup-volume",
+        "configuration"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
-      "replacement": null,
+      "replacement": "plane",
       "preserveData": true
     },
     {
@@ -1251,9 +1692,17 @@
       ],
       "endpoints": [],
       "reviewReferences": [],
-      "license": "unknown",
-      "authentication": "unclassified",
-      "backup": [],
+      "referenceNotes": {},
+      "license": "LicenseRef-Unknown",
+      "authentication": "not-confirmed",
+      "backup": [
+        "backup-configuration",
+        "backup-repositories",
+        "repository-key-references"
+      ],
+      "backupStatus": "required-not-verified",
+      "settingsStatus": "native-chart-base",
+      "settingsReason": "Controls target declared chart-base workloads and containers; review release-level overrides",
       "explicitBindings": [],
       "status": "legacy-authoritative",
       "replacement": null,
@@ -1325,6 +1774,13 @@
       ]
     },
     {
+      "id": "hub",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
       "id": "minio",
       "status": "legacy-authoritative",
       "reasons": [
@@ -1346,6 +1802,27 @@
       ]
     },
     {
+      "id": "sparkyfitness",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "sure",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "teamcity",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
       "id": "valkey",
       "status": "legacy-authoritative",
       "reasons": [
@@ -1354,6 +1831,13 @@
     },
     {
       "id": "vault",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "youtrack",
       "status": "legacy-authoritative",
       "reasons": [
         "replacement requires an explicit data and credential cutover"

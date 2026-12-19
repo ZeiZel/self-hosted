@@ -4,7 +4,13 @@
   "metadata": {
     "name": "valkey",
     "version": "5.4.3",
-    "legacyOrigin": "valkey"
+    "legacyOrigin": "valkey",
+    "license": "BSD-3-Clause",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/valkey-io/valkey",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -80,6 +86,22 @@
       "memoryLimit": {
         "target": "/primary/resources/limits/memory"
       }
+    },
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "consumer-data",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

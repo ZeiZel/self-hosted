@@ -3,8 +3,14 @@
   "kind": "Application",
   "metadata": {
     "name": "traefik",
-    "version": "v37.2.0",
-    "legacyOrigin": "traefik"
+    "version": "v41.6.1",
+    "legacyOrigin": "traefik",
+    "license": "MIT",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/traefik/traefik",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -23,6 +29,21 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "gateway-configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
     }
   }
 }

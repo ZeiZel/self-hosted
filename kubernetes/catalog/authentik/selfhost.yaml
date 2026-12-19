@@ -4,7 +4,14 @@
   "metadata": {
     "name": "authentik",
     "version": "2024.12.3",
-    "legacyOrigin": "authentik"
+    "legacyOrigin": "authentik",
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/goauthentik/authentik",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -26,6 +33,24 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Identity provider and bootstrap access require an independently reviewed administration path; avoid a circular gateway dependency.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "identity-provider-config",
+        "signing-key-references",
+        "media-and-templates"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

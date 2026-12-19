@@ -4,7 +4,14 @@
   "metadata": {
     "name": "penpot",
     "version": "v0.28.0",
-    "legacyOrigin": "penpot"
+    "legacyOrigin": "penpot",
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/penpot/penpot",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -19,7 +26,9 @@
       "status": "legacy-authoritative",
       "legacyNeeds": [
         "ingress/traefik",
-        "service/vault"
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
       ],
       "legacyValueFiles": [],
       "retainedData": true,
@@ -43,7 +52,9 @@
         "postgres",
         "design-assets"
       ],
-      "restoreWithPermissions": true
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

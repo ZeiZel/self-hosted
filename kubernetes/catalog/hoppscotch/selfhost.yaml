@@ -4,7 +4,15 @@
   "metadata": {
     "name": "hoppscotch",
     "version": "1.0.0",
-    "legacyOrigin": "hoppscotch"
+    "legacyOrigin": "hoppscotch",
+    "license": "LicenseRef-Unknown",
+    "edition": "Enterprise required by local OIDC configuration; image edition unverified",
+    "licenseSource": "https://docs.hoppscotch.io/documentation/self-host/getting-started",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "Community edition is MIT; do not assume those terms apply to Enterprise. Review license and approved entitlement for the configured images."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -27,6 +35,23 @@
       "exceptions": [
         "disabled in legacy registry"
       ]
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-hoppscotch",
+        "application-config",
+        "credential-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

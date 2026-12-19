@@ -4,7 +4,14 @@
   "metadata": {
     "name": "youtrack",
     "version": "v1.0.0",
-    "legacyOrigin": "youtrack"
+    "legacyOrigin": "youtrack",
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -25,7 +32,27 @@
       ],
       "legacyValueFiles": [],
       "retainedData": true,
-      "exceptions": []
+      "exceptions": [
+        "replacement requires an explicit data and credential cutover"
+      ],
+      "replacement": "plane"
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "data",
+        "backup-volume",
+        "configuration"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

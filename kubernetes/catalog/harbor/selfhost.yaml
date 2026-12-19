@@ -4,7 +4,13 @@
   "metadata": {
     "name": "harbor",
     "version": "1.16.2",
-    "legacyOrigin": "harbor"
+    "legacyOrigin": "harbor",
+    "license": "Apache-2.0",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/goharbor/harbor",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -26,6 +32,24 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Interactive browser access requires an Authentik gateway policy; enforcement and native SSO are not verified. Review service accounts and non-browser protocols separately.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "postgres-harbor",
+        "registry-objects",
+        "harbor-configuration",
+        "secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": true,
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

@@ -4,7 +4,14 @@
   "metadata": {
     "name": "n8n",
     "version": "1.0.0",
-    "legacyOrigin": "n8n"
+    "legacyOrigin": "n8n",
+    "license": "LicenseRef-Unknown",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/n8n-io/n8n",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -44,7 +51,9 @@
         "encryption-key-ref",
         "workflow-files"
       ],
-      "restoreWithPermissions": true
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

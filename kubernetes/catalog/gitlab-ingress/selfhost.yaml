@@ -4,7 +4,15 @@
   "metadata": {
     "name": "gitlab-ingress",
     "version": "v1.0.0",
-    "legacyOrigin": "gitlab-ingress"
+    "legacyOrigin": "gitlab-ingress",
+    "license": "LicenseRef-Unknown",
+    "edition": "Local wrapper or bundled stack; edition unresolved",
+    "licenseSource": "https://github.com/ZeiZel/self-hosted",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms.",
+      "Upstream product license or pinned edition is not established by this entry; owner review required.",
+      "This is a local Kubernetes chart, not an independently licensed upstream product."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -23,6 +31,22 @@
       "legacyValueFiles": [],
       "retainedData": true,
       "exceptions": []
+    },
+    "authentication": {
+      "requiredGateway": "",
+      "nativeSSO": "not-confirmed",
+      "clientNotice": "Internal, operator, or workload-facing service. Browser access and native authentication must be reviewed separately; no gateway enforcement is asserted.",
+      "grants": [],
+      "protocols": []
+    },
+    "backup": {
+      "assets": [
+        "ingress-configuration",
+        "tls-secret-references"
+      ],
+      "status": "required-not-verified",
+      "restoreWithPermissions": false,
+      "recoveryNotes": "Restore the reviewed deployment configuration and required credential or certificate references, then redeploy; verify that no additional persistent data is in use. Recovery has not been tested."
     }
   }
 }

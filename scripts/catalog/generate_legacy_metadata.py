@@ -9,7 +9,7 @@ from pathlib import Path
 import yaml
 
 NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
-REPLACEMENTS = {"consul": "kubernetes-discovery", "vault": "openbao", "valkey": "redis", "minio": "s3", "bytebase": "cloudbeaver"}
+REPLACEMENTS = {"consul": "kubernetes-discovery", "vault": "openbao", "valkey": "redis", "minio": "s3", "bytebase": "cloudbeaver", "hub": "authentik", "youtrack": "plane", "teamcity": "gitlab-ci"}
 
 
 def main():
@@ -29,6 +29,7 @@ def main():
     if not legacy:
         raise ValueError("Legacy registry is empty")
     evidence = json.loads((Path(__file__).resolve().parent / "builtin_evidence.json").read_text(encoding="utf-8"))
+    operations = json.loads(Path(__file__).with_name("builtin_operations.json").read_text(encoding="utf-8"))
     outputs = {}
     exceptions = []
     inventory = []
@@ -83,17 +84,9 @@ def main():
             raise ValueError("Missing license evidence for " + name)
         manifest["metadata"].update(evidence[name])
         spec = manifest["spec"]
-        gateway = {"nextcloud", "n8n", "hoppscotch", "backstage", "dependency-track", "plane", "flipt-dev", "flipt-staging", "flipt-prod", "defectdojo", "sonarqube", "notesnook"}
-        if name in gateway:
-            spec.setdefault("authentication", {"requiredGateway": "authentik", "nativeSSO": "unreviewed", "reviewReason": "Browser middleware does not establish native or machine-client authentication."})
-        else:
-            spec.setdefault("authentication", {"nativeSSO": "unreviewed", "reviewReason": "Owner must review application and machine-client authentication."})
-        # Dependency names identify possible backup sources, not a complete restore plan.
-        persistent = {"db/postgres": "postgres", "db/mysql": "mysql", "db/mongodb": "mongodb", "db/clickhouse": "clickhouse", "db/minio": "objects"}
-        candidates = sorted({persistent[dep] for dep in needs if dep in persistent})
-        spec.setdefault("backup", {"assets": [], "status": "unreviewed", "candidateDependencies": candidates, "reviewReason": "Owner must identify persistent state and verify restore procedures."})
-        # Record public service DNS names only. Do not copy connection strings,
-        # chart literals or credential-bearing values to the migration log.
+        for section in ("authentication", "backup"):
+            spec[section] = operations[name][section]
+        # Store only public service DNS names, never credential-bearing values.
         paths = [root / "releases" / v for v in (entry.get("valueFiles") or [name + ".yaml.gotmpl"])]
         if repo == "charts":
             paths.append(root / "charts" / chart / "values.yaml")
@@ -112,6 +105,9 @@ def main():
             reference_notes = {ref: "Dashboard description only; not a runtime dependency" for ref in referenced}
         elif name == "monitoring" and "db/minio" in referenced:
             reference_notes["db/minio"] = "Optional metrics scrape target; not a startup dependency"
+        if name == "rybbit":
+            for ref in referenced.intersection({"db/-postgresql", "db/-clickhouse"}):
+                reference_notes[ref] = "Templated service prefix. PostgreSQL and ClickHouse are declared dependencies."
         review = referenced.difference(needs).difference(reference_notes)
         settings_status = "owner-review-required"
         settings_reason = "No verified resource binding for this release"

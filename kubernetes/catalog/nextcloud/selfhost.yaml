@@ -4,7 +4,13 @@
   "metadata": {
     "name": "nextcloud",
     "version": "v1.0.0",
-    "legacyOrigin": "nextcloud"
+    "legacyOrigin": "nextcloud",
+    "license": "AGPL-3.0-only",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/nextcloud/server",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
   },
   "spec": {
     "level": "Basic",
@@ -47,7 +53,9 @@
         "files",
         "instance-config"
       ],
-      "restoreWithPermissions": true
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Identify each consumer scope, preserve data and configuration with associated permissions and key references, and verify a restore before relying on recovery. Backup and restore have not been verified."
     }
   }
 }

@@ -293,7 +293,7 @@ func wizardCmd(g *Global) *cobra.Command {
 						}
 						info.Version = i.Version
 						if !profiles.Approved(info, i.LicenseApproval) {
-							ok, err := confirm(fmt.Sprintf("Approve %s version %s for %s/%s? License: %s; edition: %s; restrictions: %v", info.ID, info.Version, i.Namespace, i.Release, info.License, info.Edition, info.Restrictions))
+							ok, err := confirm(fmt.Sprintf("Approve %s version %s for %s/%s? License %s (%s). Edition %s. Restrictions %v", info.ID, info.Version, i.Namespace, i.Release, info.License, info.LicenseSource, info.Edition, info.Restrictions))
 							if err != nil {
 								return err
 							}
