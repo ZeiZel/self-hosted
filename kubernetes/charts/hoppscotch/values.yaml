@@ -15,6 +15,6 @@ chart-base:
       - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: db}}}]
         ports: [{protocol: TCP, port: 5432}]
       - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: service}}}]
-        ports: [{protocol: TCP, port: 8200}]
+        ports: [{protocol: TCP, port: 8200}, {protocol: TCP, port: 443}]
       - to: [{namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: ingress}}}]
         ports: [{protocol: TCP, port: 443}]
