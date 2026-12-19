@@ -168,7 +168,12 @@ func (a *control) inventory(w http.ResponseWriter, r *http.Request, g SessionGra
 				problem(w, 422, "No supported settings schema")
 				return
 			}
-			respond(w, 200, map[string]any{"revision": rev, "fields": a.fields(i, p), "values": settings.Redact(p.Schema, i.Settings)})
+			resolved, err := a.resolved(i, p)
+			if err != nil {
+				problem(w, 422, "Profile settings unavailable")
+				return
+			}
+			respond(w, 200, map[string]any{"revision": rev, "fields": a.fields(resolved, p), "values": settings.Redact(p.Schema, resolved.Settings)})
 			return
 		}
 		i.Settings = nil

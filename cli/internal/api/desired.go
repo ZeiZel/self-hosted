@@ -48,6 +48,14 @@ type InstancePolicy struct {
 	MaxMilliCPU    int64    `json:"maxMilliCPU"`
 }
 
+func (a *control) resolved(i instances.Instance, p *settings.Package) (instances.Instance, error) {
+	profile, e := settings.ProfileValues(a.Repository, i.Profile, i.PackageRef)
+	if e != nil {
+		return i, e
+	}
+	i.Settings, e = settings.Resolve(p, profile, i.Settings)
+	return i, e
+}
 func (a *control) fields(i instances.Instance, p *settings.Package) []Field {
 	var result []Field
 	var walk func(settings.Schema, string)
@@ -122,7 +130,11 @@ func (a *control) change(i *instances.Instance, changes map[string]any) (map[str
 		}
 	}
 	visible := map[string]Field{}
-	for _, f := range a.fields(*i, p) {
+	current, err := a.resolved(*i, p)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	for _, f := range a.fields(current, p) {
 		visible[f.Name] = f
 	}
 	diff := map[string]FieldChange{}
@@ -163,12 +175,16 @@ func (a *control) change(i *instances.Instance, changes map[string]any) (map[str
 			diff[key] = FieldChange{f.Value, value}
 		}
 	}
+	after, err := a.resolved(*i, p)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
 	for name := range visible {
 		if !strings.HasSuffix(name, "Request") {
 			continue
 		}
-		req, r := settings.Get(i.Settings, name)
-		lim, l := settings.Get(i.Settings, strings.TrimSuffix(name, "Request")+"Limit")
+		req, r := settings.Get(after.Settings, name)
+		lim, l := settings.Get(after.Settings, strings.TrimSuffix(name, "Request")+"Limit")
 		if r && l {
 			cpu := strings.HasSuffix(strings.ToLower(name), "cpurequest")
 			x, xe := resources.Quantity(fmt.Sprint(req), cpu)
@@ -181,7 +197,7 @@ func (a *control) change(i *instances.Instance, changes map[string]any) (map[str
 	if len(diff) == 0 {
 		return nil, errors.New("no changes")
 	}
-	if settings.Validate(p.Schema, i.Settings, "settings") != nil {
+	if settings.Validate(p.Schema, after.Settings, "settings") != nil {
 		return nil, errors.New("settings violate package schema")
 	}
 	return diff, nil
