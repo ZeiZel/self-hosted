@@ -1,0 +1,15 @@
+apps:
+  sure:
+    repo: charts
+    chart: sure
+    namespace: productivity
+    version: "1.0.0"
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres, db/valkey]
+  sparkyfitness:
+    repo: charts
+    chart: sparkyfitness
+    namespace: productivity
+    version: "1.0.0"
+    installed: false
+    needs: [service/authentik, service/vault, db/postgres]

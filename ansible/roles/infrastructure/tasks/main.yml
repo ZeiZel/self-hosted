@@ -47,6 +47,11 @@
       loop: "{{ approved_options.stdout | from_json | dict2items }}"
       no_log: true
 
+- name: Respect the SparkyFitness license for every structured installation
+  ansible.builtin.include_tasks: sparkyfitness_license.yml
+  when: "'sparkyfitness' in (selfhost_plan_household | default([]))"
+  tags: [infrastructure, always]
+
 - name: Bootstrap Gateway API before installing the routing controller
   ansible.builtin.include_tasks: gateway_crds.yml
   when: selfhost_plan_routes | default(false) | bool or legacy_deployment_enabled | default(false) | bool
@@ -170,12 +175,12 @@
 
 - name: Include optional SparkyFitness service
   ansible.builtin.include_tasks: sparkyfitness.yml
-  when: sparkyfitness_enabled | bool
+  when: "sparkyfitness_enabled | bool and 'sparkyfitness' not in (selfhost_plan_household | default([]))"
   tags: [infrastructure, sparkyfitness]
 
 - name: Include optional Sure service
   ansible.builtin.include_tasks: sure.yml
-  when: sure_enabled | bool
+  when: "sure_enabled | bool and 'sure' not in (selfhost_plan_household | default([]))"
   tags: [infrastructure, sure]
 
 - name: Include optional mailing lists

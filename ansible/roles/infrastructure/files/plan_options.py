@@ -140,6 +140,8 @@ def read_plan(root, path, digest, kubeconfig):
         raise ValueError("stale context")
     options = project(plan.get("options", {}))
     options.update(installation(locked))
+    options["selfhost_plan_household"] = sorted({item["package"] for item in locked["packages"]
+                                                  if item["package"] in {"sure", "sparkyfitness"}})
     options["selfhost_plan_routes"] = any(r.get("name") == "traefik" and r.get("namespace") == "ingress" for r in plan["releases"])
     return options
 

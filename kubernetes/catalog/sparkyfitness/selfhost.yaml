@@ -1,13 +1,60 @@
-apiVersion: selfhost.io/v1alpha1
-kind: Application
-metadata:
-  name: sparkyfitness
-  version: "1.0.0"
-  license: noncommercial
-spec:
-  level: Basic
-  source:
-    type: local
-    path: .
-  deployment:
-    namespace: productivity
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "sparkyfitness",
+    "version": "1.0.0",
+    "license": "LicenseRef-SparkyFitness",
+    "legacyOrigin": "sparkyfitness",
+    "edition": "Self-hosted",
+    "licenseSource": "https://github.com/CodeWithCJ/SparkyFitness/blob/main/LICENSE",
+    "restrictions": [
+      "Noncommercial terms apply; obtain written rights-holder permission for commercial use and review the pinned version."
+    ]
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/sparkyfitness"
+    },
+    "deployment": {
+      "namespace": "productivity"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "oidc-configured-not-verified",
+      "clientNotice": "Limit access to approved household identities. Verify revocation and isolation before onboarding.",
+      "grants": [
+        "sparkyfitness.read",
+        "sparkyfitness.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "uploads",
+        "encryption-keys"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Restore into an isolated environment with original encryption keys and household permissions."
+    }
+  }
+}

@@ -1,0 +1,9 @@
+---
+- name: Require SparkyFitness license acceptance
+  ansible.builtin.assert:
+    that:
+      - sparkyfitness_license_accepted | bool
+      - sparkyfitness_usage in ['noncommercial', 'commercial']
+      - sparkyfitness_usage != 'commercial' or sparkyfitness_commercial_authorization | length > 0
+    fail_msg: "Accept the license and provide rights-holder authorization for commercial use."
+

@@ -1,0 +1,62 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "sure",
+    "version": "1.0.0",
+    "legacyOrigin": "sure",
+    "license": "AGPL-3.0-only",
+    "edition": "Upstream repository; deployed image edition unverified",
+    "licenseSource": "https://github.com/we-promise/sure/blob/main/LICENSE",
+    "restrictions": [
+      "Owner review required: identify the actual deployed image, version, edition and bundled components and verify the applicable license terms."
+    ]
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/sure"
+    },
+    "deployment": {
+      "namespace": "productivity"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault",
+        "db/postgres",
+        "db/valkey"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    },
+    "authentication": {
+      "requiredGateway": "authentik",
+      "nativeSSO": "oidc-configured-not-verified",
+      "clientNotice": "Limit access to approved household identities. Verify revocation and isolation before onboarding.",
+      "grants": [
+        "sure.read",
+        "sure.write"
+      ],
+      "protocols": [
+        "https"
+      ]
+    },
+    "backup": {
+      "assets": [
+        "postgres",
+        "attachments",
+        "encryption-keys",
+        "queue"
+      ],
+      "restoreWithPermissions": true,
+      "status": "required-not-verified",
+      "recoveryNotes": "Restore into an isolated environment with original encryption keys and household permissions."
+    }
+  }
+}
