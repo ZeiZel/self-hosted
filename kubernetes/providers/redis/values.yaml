@@ -1,0 +1,6 @@
+﻿image: ""
+aclSecret: ""
+tlsSecret: ""
+size: 8Gi
+storageClass: ""
+ingress: []

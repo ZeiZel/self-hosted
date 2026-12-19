@@ -102,3 +102,11 @@ selfhost_plan_state_path: "{{ lookup('env', 'HOME') }}/.selfhosted/plan-state.js
 openbao_enabled: false
 openbao_chart_version: ""
 openbao_tls_secret: ""
+
+redis_provider_enabled: false
+redis_provider_mode: external
+redis_provider_release: ""
+redis_provider_image: ""
+redis_provider_acl_secret: ""
+redis_provider_tls_secret: ""
+redis_provider_values_file: ""

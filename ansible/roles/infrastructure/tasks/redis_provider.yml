@@ -1,0 +1,27 @@
+---
+- name: Validate optional Redis provider
+  ansible.builtin.assert:
+    that:
+      - redis_provider_mode in ['standalone', 'external']
+      - redis_provider_mode != 'standalone' or (redis_provider_release | length > 0 and redis_provider_image | length > 0 and redis_provider_acl_secret | length > 0 and redis_provider_tls_secret | length > 0 and redis_provider_values_file | length > 0)
+    fail_msg: "Choose standalone with pinned image and existing ACL/TLS secrets, or external."
+
+- name: Deploy optional standalone Redis provider
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/redis-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_REDIS_RELEASE: "{{ redis_provider_release }}"
+    SELFHOST_REDIS_IMAGE: "{{ redis_provider_image }}"
+    SELFHOST_REDIS_ACL_SECRET: "{{ redis_provider_acl_secret }}"
+    SELFHOST_REDIS_TLS_SECRET: "{{ redis_provider_tls_secret }}"
+    SELFHOST_REDIS_VALUES_FILE: "{{ redis_provider_values_file }}"
+  when: redis_provider_mode == 'standalone'
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode

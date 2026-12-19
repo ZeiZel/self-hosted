@@ -88,8 +88,12 @@ rbac:
 networkPolicy:
   enabled: false
   allowDB: false
+  connectionEgress: []
   extraIngress: []
   extraEgress: []
+
+# Existing container environment variables that may be changed per release.
+containerEnvOverrides: {}
 
 serviceMonitor:
   enabled: false
