@@ -9,13 +9,13 @@ import sys
 GROUPS = {
     "network": ("xray_proxy_enabled", "xray_proxy_values_file", "xray_proxy_profile_file",
                 "xray_proxy_routes_reviewed", "istio_enabled", "istio_chart_version",
-                "istio_cni_values_file", "istio_cni_compatibility_reviewed"),
+                "istio_cni_values_file"),
     "telemetry": ("observability_enabled", "elastic_logging_enabled", "elastic_logging_mode",
-                  "elastic_logging_values_file", "elastic_logging_hybrid_routes_reviewed"),
+                  "elastic_logging_values_file"),
     "security": ("security_profile_enabled", "security_profile", "security_gate_enabled",
-                 "security_admission_enabled", "security_policy_mode", "security_audit_reviewed"),
+                 "security_admission_enabled", "security_policy_mode"),
     "backup": ("velero_schedule_enabled", "velero_schedule_name", "velero_schedule_location",
-               "velero_schedule_cron", "velero_schedule_ttl", "velero_schedule_namespaces"),
+               "velero_schedule_namespace", "velero_schedule_cluster_resources", "velero_schedule_cron", "velero_schedule_ttl", "velero_schedule_namespaces"),
     "updates": ("scheduled_plan_enabled", "scheduled_plan_config"),
 }
 
@@ -31,10 +31,31 @@ def project(options):
     for section, settings in options.items():
         fields = {key(n): n for n in GROUPS[section]}
         for raw, value in settings.items():
+            if section == "telemetry" and raw == "components":
+                env = {}
+                supported = {"prometheus", "prometheus_operator", "alertmanager", "grafana", "loki", "alloy", "pyroscope", "tempo"}
+                for component in supported:
+                    spec = value.get(component, {})
+                    prefix = "SELFHOST_" + component.upper()
+                    env[prefix + "_ENABLED"] = "false"
+                    if spec.get("enabled") is not True:
+                        continue
+                    file = spec["valuesFile"]
+                    if not re.fullmatch(r"/[A-Za-z0-9._/-]+", file) or ".." in Path(file).parts:
+                        raise ValueError("invalid telemetry path")
+                    if not re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", spec["version"]):
+                        raise ValueError("invalid telemetry chart version")
+                    env[prefix + "_ENABLED"] = "true"
+                    env[prefix + "_VALUES"] = file
+                    env[prefix + "_VERSION"] = spec["version"]
+                if set(value) - supported:
+                    raise ValueError("unsupported telemetry selection")
+                result["selfhost_observability_choices"] = env
+                continue
             name = fields[key(raw)]
             if name in result:
                 raise ValueError("duplicate setting")
-            if name.endswith(("_enabled", "_reviewed")):
+            if name.endswith(("_enabled", "_reviewed", "_cluster_resources")):
                 if type(value) is not bool:
                     raise ValueError("invalid flag")
                 # An unset opt-in may not undo mandatory controls in inventory.
