@@ -213,3 +213,7 @@ s3_provider_vault_path: ""
 s3_provider_vault_role: ""
 s3_provider_service_account: ""
 istio_policy_values_file: ""
+
+keda_admission_policy_enabled: false
+keda_admission_controller_ready: false
+keda_operator_service_account: keda-operator
