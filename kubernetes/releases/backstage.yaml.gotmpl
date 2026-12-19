@@ -8,6 +8,8 @@
 {{- $gitlabHost := required "Set backstage.gitlabHost" $cfg.gitlabHost -}}
 {{- $gitlabURL := required "Set backstage.gitlabAPIURL" $cfg.gitlabAPIURL -}}
 {{- $catalog := required "Set backstage.publicCatalogURL" $cfg.publicCatalogURL -}}
+{{- if not (regexMatch "^[a-zA-Z0-9.-]+$" $gitlabHost) -}}{{ fail "backstage.gitlabHost must be a DNS name" }}{{- end -}}
+{{- if not (hasPrefix (printf "https://%s/" $gitlabHost) $catalog) -}}{{ fail "Backstage catalog must use the configured GitLab host" }}{{- end -}}
 {{- range $u := list $auth $metadata $gitlabURL $catalog -}}{{- if not (hasPrefix "https://" $u) -}}{{ fail "Backstage service URLs must use HTTPS" }}{{- end -}}{{- end }}
 chart-base:
   workloads:
@@ -20,13 +22,11 @@ chart-base:
         vault.hashicorp.com/agent-inject-template-db_password: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.db_password }}{{ end }}`}}'
         vault.hashicorp.com/agent-inject-secret-oidc_secret: secret/data/backstage/runtime
         vault.hashicorp.com/agent-inject-template-oidc_secret: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.oidc_secret }}{{ end }}`}}'
-        vault.hashicorp.com/agent-inject-secret-gitlab_token: secret/data/backstage/runtime
-        vault.hashicorp.com/agent-inject-template-gitlab_token: '{{`{{ with secret "secret/data/backstage/runtime" }}{{ .Data.data.gitlab_token }}{{ end }}`}}'
       containers:
         - name: backstage
           image: {{ $image | quote }}
           command: [/bin/sh, -ec]
-          args: ['export BACKSTAGE_POSTGRES_PASSWORD="$(cat /vault/secrets/db_password)" BACKSTAGE_OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_secret)" BACKSTAGE_GITLAB_TOKEN="$(cat /vault/secrets/gitlab_token)"; exec node packages/backend --config /etc/backstage/app-config.yaml']
+          args: ['export BACKSTAGE_POSTGRES_PASSWORD="$(cat /vault/secrets/db_password)" BACKSTAGE_OIDC_CLIENT_SECRET="$(cat /vault/secrets/oidc_secret)"; exec node packages/backend --config /etc/backstage/app-config.yaml']
           env:
             - {name: BACKSTAGE_BASE_URL, value: {{ printf "https://%s" $host | quote }}}
             - {name: BACKSTAGE_OIDC_METADATA_URL, value: {{ $metadata | quote }}}

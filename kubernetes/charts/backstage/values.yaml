@@ -32,7 +32,6 @@ chart-base:
             gitlab:
               - host: ${BACKSTAGE_GITLAB_HOST}
                 apiBaseUrl: ${BACKSTAGE_GITLAB_API_URL}
-                token: ${BACKSTAGE_GITLAB_TOKEN}
           catalog:
             locations:
               - type: url
