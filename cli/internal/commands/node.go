@@ -152,7 +152,11 @@ func regenInventory(inventory string) error {
 	if err := os.MkdirAll(paths.Inventory, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(out, []byte(renderAnsibleInventory(machines)), 0o644); err != nil {
+	content, err := renderAnsibleInventory(machines)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(out, []byte(content), 0o644); err != nil {
 		return err
 	}
 	ui.Info("regenerated inventory %s (%d machines)", out, len(machines))

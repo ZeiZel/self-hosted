@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"fmt"
 	"strings"
 	"time"
 
@@ -120,6 +121,52 @@ func (d *DB) SetMachineFacts(label, facts string) error {
 	n, err := result.RowsAffected()
 	if err != nil {
 		return err
+	}
+	if n != 1 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+// ApplyMachineObservations updates a complete observation batch atomically.
+// Machines not present in the batch become unknown rather than retaining stale reachability.
+func (d *DB) ApplyMachineObservations(observations map[string]string) error {
+	tx, e := d.conn.Begin()
+	if e != nil {
+		return e
+	}
+	defer tx.Rollback()
+	now := time.Now().UTC().Format(time.RFC3339)
+	if _, e = tx.Exec(`UPDATE machines SET status='unknown',updated_at=?`, now); e != nil {
+		return e
+	}
+	for label, facts := range observations {
+		result, e := tx.Exec(`UPDATE machines SET facts=?,status='reachable',last_seen=?,updated_at=? WHERE label=?`, facts, now, now, label)
+		if e != nil {
+			return e
+		}
+		n, e := result.RowsAffected()
+		if e != nil {
+			return e
+		}
+		if n != 1 {
+			return fmt.Errorf("unknown machine %q", label)
+		}
+	}
+	return tx.Commit()
+}
+func (d *DB) MarkMachineObservationsUnknown() error {
+	_, e := d.conn.Exec(`UPDATE machines SET status='unknown',updated_at=?`, time.Now().UTC().Format(time.RFC3339))
+	return e
+}
+func (d *DB) SetMachineRoles(label string, roles []string) error {
+	result, e := d.conn.Exec(`UPDATE machines SET roles=?,updated_at=? WHERE label=?`, strings.Join(roles, ","), time.Now().UTC().Format(time.RFC3339), label)
+	if e != nil {
+		return e
+	}
+	n, e := result.RowsAffected()
+	if e != nil {
+		return e
 	}
 	if n != 1 {
 		return sql.ErrNoRows

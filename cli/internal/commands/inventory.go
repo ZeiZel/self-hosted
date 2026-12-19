@@ -24,6 +24,9 @@ func newInventoryCmd(g *Global) *cobra.Command {
 		invTestCmd(),
 		invGenerateCmd(),
 		inventoryObservationCmd(),
+		inventoryCollectCmd(),
+		inventoryRolesCmd(),
+		inventoryEndpointsCmd(),
 	)
 	return cmd
 }
@@ -47,6 +50,14 @@ func invAddCmd() *cobra.Command {
 			if ip == "" || label == "" {
 				return fmt.Errorf("label and IP are required")
 			}
+			normalized, e := inventory.NormalizeRoles(splitCSV(roles))
+			if e != nil {
+				return e
+			}
+			if e = inventory.ValidateMachine(label, ip, sshUser, sshPort, normalized); e != nil {
+				return e
+			}
+			roles = strings.Join(normalized, ",")
 			d, err := openDB()
 			if err != nil {
 				return err
@@ -73,7 +84,7 @@ func invAddCmd() *cobra.Command {
 	}
 	cmd.Flags().StringVar(&ip, "ip", "", "Machine IP address")
 	cmd.Flags().StringVar(&label, "label", "", "Unique machine label")
-	cmd.Flags().StringVar(&roles, "roles", "worker", "Comma-separated roles (master,worker,storage,gateway)")
+	cmd.Flags().StringVar(&roles, "roles", "applications", "Comma-separated roles: control, applications, databases, storage, ci, observability, gateway")
 	cmd.Flags().StringVar(&sshUser, "ssh-user", "root", "SSH username")
 	cmd.Flags().IntVar(&sshPort, "ssh-port", 22, "SSH port")
 	cmd.Flags().BoolVar(&noTest, "no-test", false, "Skip SSH reachability test")
@@ -122,21 +133,32 @@ func invListCmd() *cobra.Command {
 			}
 			rows := make([][]string, 0, len(machines))
 			for _, m := range machines {
-				observation := "missing"
+				observation, arch, cpu, memory, disks := "missing", "unknown", "unknown", "unknown", "unknown"
 				if m.Facts != "" {
 					f, e := inventory.Parse([]byte(m.Facts))
 					if e != nil {
 						observation = "invalid"
-					} else if f.Stale(time.Now()) {
-						observation = "stale"
 					} else {
 						observation = "fresh"
+						if f.Stale(time.Now()) {
+							observation = "stale"
+						}
+						if f.Architecture != "" {
+							arch = f.Architecture
+						}
+						if f.CPUCores > 0 {
+							cpu = fmt.Sprintf("%d", f.CPUCores)
+						}
+						if f.MemoryBytes > 0 {
+							memory = fmt.Sprintf("%.1f GiB", float64(f.MemoryBytes)/(1<<30))
+						}
+						disks = fmt.Sprintf("%d", len(f.Disks))
 					}
 				}
-				rows = append(rows, []string{m.Label, m.IP, strings.Join(m.Roles, ","), fmt.Sprintf("%s@%s:%d", m.SSHUser, m.SSHHost, m.SSHPort), m.Status, observation})
+				rows = append(rows, []string{m.Label, m.IP, strings.Join(m.Roles, ","), m.Status, observation, arch, cpu, memory, disks})
 			}
 			ui.Header("Inventory")
-			fmt.Println(ui.Table([]string{"Label", "IP", "Roles", "SSH", "Status", "Observation"}, rows))
+			fmt.Println(ui.Table([]string{"Label", "IP", "Roles", "Status", "Observation", "Arch", "CPU", "Memory", "Mounts"}, rows))
 			return nil
 		},
 	}
@@ -196,12 +218,15 @@ func invValidateCmd() *cobra.Command {
 			ips := map[string]string{}
 			masters := 0
 			for _, m := range machines {
+				if e := inventory.ValidateMachine(m.Label, m.IP, m.SSHUser, m.SSHPort, m.Roles); e != nil {
+					problems = append(problems, fmt.Sprintf("%s: %v", m.Label, e))
+				}
 				if prev, dup := ips[m.IP]; dup {
 					problems = append(problems, fmt.Sprintf("duplicate IP %s (%s and %s)", m.IP, prev, m.Label))
 				}
 				ips[m.IP] = m.Label
 				for _, r := range m.Roles {
-					if r == "master" {
+					if r == "master" || r == "control" {
 						masters++
 					}
 				}
@@ -209,7 +234,7 @@ func invValidateCmd() *cobra.Command {
 			if len(machines) == 0 {
 				problems = append(problems, "inventory is empty")
 			} else if masters == 0 {
-				problems = append(problems, "no machine has the 'master' role")
+				problems = append(problems, "no machine has the 'control' role")
 			}
 			if len(problems) == 0 {
 				ui.OK("inventory valid (%d machines, %d masters)", len(machines), masters)
@@ -265,7 +290,10 @@ func invGenerateCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			content := renderAnsibleInventory(machines)
+			content, err := renderAnsibleInventory(machines)
+			if err != nil {
+				return err
+			}
 			if out == "" {
 				fmt.Print(content)
 				return nil
@@ -282,28 +310,54 @@ func invGenerateCmd() *cobra.Command {
 }
 
 // renderAnsibleInventory groups machines by role into Ansible groups.
-func renderAnsibleInventory(machines []db.Machine) string {
-	groups := map[string][]string{}
+func renderAnsibleInventory(machines []db.Machine) (string, error) {
+	groups := map[string]map[string]bool{}
 	for _, m := range machines {
+		roles, e := inventory.NormalizeRoles(m.Roles)
+		if e != nil {
+			return "", fmt.Errorf("%s: %w", m.Label, e)
+		}
+		if e = inventory.ValidateMachine(m.Label, m.IP, m.SSHUser, m.SSHPort, roles); e != nil {
+			return "", e
+		}
 		line := fmt.Sprintf("%s ansible_host=%s ansible_port=%d ansible_user=%s", m.Label, m.IP, m.SSHPort, m.SSHUser)
-		for _, r := range m.Roles {
-			groups[r] = append(groups[r], line)
+		for _, role := range roles {
+			names := []string{role}
+			switch role {
+			case "control":
+				names = append(names, "masters", "master")
+			case "storage":
+				names = append(names, "storages", "workers", "worker")
+			case "applications", "databases", "ci", "observability":
+				names = append(names, "workers", "worker")
+			}
+			for _, name := range names {
+				if groups[name] == nil {
+					groups[name] = map[string]bool{}
+				}
+				groups[name][line] = true
+			}
 		}
 	}
 	var b strings.Builder
 	names := make([]string, 0, len(groups))
-	for g := range groups {
-		names = append(names, g)
+	for name := range groups {
+		names = append(names, name)
 	}
 	sort.Strings(names)
-	for _, g := range names {
-		fmt.Fprintf(&b, "[%s]\n", g)
-		for _, l := range groups[g] {
-			b.WriteString(l + "\n")
+	for _, name := range names {
+		fmt.Fprintf(&b, "[%s]\n", name)
+		lines := make([]string, 0, len(groups[name]))
+		for line := range groups[name] {
+			lines = append(lines, line)
+		}
+		sort.Strings(lines)
+		for _, line := range lines {
+			b.WriteString(line + "\n")
 		}
 		b.WriteString("\n")
 	}
-	return b.String()
+	return b.String(), nil
 }
 
 func tcpProbe(host string, port int) error {
