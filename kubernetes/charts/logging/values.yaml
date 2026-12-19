@@ -507,6 +507,21 @@ chart-base:
             - add_host_metadata: ~
             - add_kubernetes_metadata:
                 host: ${NODE_NAME}
+            - add_fields:
+                target: selfhost
+                fields:
+                  log_mode: ${SELFHOST_LOG_MODE:elastic}
+            - drop_event:
+                when:
+                  and:
+                    - equals:
+                        selfhost.log_mode: hybrid
+                    - not:
+                        or:
+                          - equals:
+                              kubernetes.labels.selfhost_io/log-class: security
+                          - equals:
+                              kubernetes.labels.selfhost_io/log-class: audit
           output.logstash:
             hosts: ["logging-logstash:5044"]
 
@@ -659,6 +674,8 @@ chart-base:
                     valueFrom:
                       fieldRef:
                         fieldPath: spec.nodeName
+                  - name: SELFHOST_LOG_MODE
+                    value: '{{ .Values.logging.mode | default "elastic" }}'
                 securityContext:
                   runAsUser: 0
                 volumeMounts:

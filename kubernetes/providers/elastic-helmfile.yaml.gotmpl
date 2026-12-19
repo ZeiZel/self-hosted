@@ -4,3 +4,6 @@
     chart: ../charts/logging
     values:
       - {{ requiredEnv "SELFHOST_LOGGING_VALUES" | quote }}
+      - chart-base:
+          logging:
+            mode: {{ requiredEnv "SELFHOST_LOG_MODE" | quote }}
