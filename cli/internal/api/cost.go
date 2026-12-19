@@ -15,6 +15,8 @@ import (
 
 // Rates are expressed in the configured currency per unit per hour.
 type CostConfig struct {
+	Prometheus                                            string `json:"prometheus"`
+	TokenFile                                             string `json:"tokenFile"`
 	Endpoint                                              string `json:"endpoint"`
 	Environment                                           string `json:"environment"`
 	Currency                                              string `json:"currency"`
@@ -27,6 +29,9 @@ type allocation struct {
 	CPUCoreRequestAverage, CPUCoreUsageAverage, CPUCoreHours, RAMByteRequestAverage, RAMByteUsageAverage, RAMByteHours, PVByteHours, TotalCost float64
 }
 type costRow struct {
+	Instance             string   `json:"instance,omitempty"`
+	Suggestion           string   `json:"suggestion,omitempty"`
+	MeasuredAt           string   `json:"measuredAt,omitempty"`
 	Namespace            string   `json:"namespace"`
 	Workload             string   `json:"workload"`
 	Node                 string   `json:"node"`
@@ -102,5 +107,6 @@ func (a *control) costReport(w http.ResponseWriter, r *http.Request, g SessionGr
 		problem(w, 503, "OpenCost data unavailable")
 		return
 	}
+	a.recommendations(r.Context(), g, rows)
 	respond(w, 200, rows)
 }

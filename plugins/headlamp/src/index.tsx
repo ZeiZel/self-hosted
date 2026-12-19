@@ -30,7 +30,7 @@ function SelfhostPage() {
     {can('catalog', 'catalog:read') && <InstancePanel session={session} />}
     {can('catalog', 'observed:read') && <Observed />}
     {can('operations', 'operations:read') && <DataPanel title="Operations" load={loadOperations} />}
-    {can('cost', 'cost:read') && <CostPanel />}
+    {can('cost', 'cost:read') && <CostPanel canEdit={can('operations', 'operations:plan') && can('operations', 'operations:submit') && can('catalog', 'settings:read') && can('operations', 'instances:configure')} />}
     {can('access', 'access:read') && <AccessPanel />}
   </main>;
 }
