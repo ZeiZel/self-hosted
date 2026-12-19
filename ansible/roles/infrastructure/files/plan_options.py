@@ -64,7 +64,7 @@ def project(options):
             elif name == "velero_schedule_namespaces":
                 if value is None:
                     continue
-                if not isinstance(value, list) or not all(re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", n) for n in value):
+                if not isinstance(value, list) or not all(n == "*" or re.fullmatch(r"[a-z0-9][a-z0-9-]{0,62}", n) for n in value):
                     raise ValueError("invalid backup scope")
             elif not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.,*/ -]{0,1024}", value):
                 raise ValueError("invalid configuration value")

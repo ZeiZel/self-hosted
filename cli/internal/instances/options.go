@@ -64,7 +64,9 @@ var optionVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+$`)
 var optionCron = regexp.MustCompile(`^([0-9*/,-]+[[:space:]]+){4}[0-9*/,-]+$`)
 var optionTTL = regexp.MustCompile(`^[1-9][0-9]*h$`)
 
-func validOptionPath(s string) bool { return s != "" && !strings.ContainsAny(s, "\x00\r\n") }
+func validOptionPath(s string) bool {
+	return regexp.MustCompile(`^/[A-Za-z0-9._/-]+$`).MatchString(s) && !strings.Contains("/"+s+"/", "/../")
+}
 func ValidateClusterOptions(o ClusterOptions) error {
 	n := o.Network
 	if n.XrayProxyEnabled && (!strings.HasPrefix(n.XrayProxyValuesFile, "/") || !validOptionPath(n.XrayProxyValuesFile) || !strings.HasPrefix(n.XrayProxyProfileFile, "/") || !validOptionPath(n.XrayProxyProfileFile) || !n.XrayProxyRoutesReviewed) {
@@ -83,7 +85,7 @@ func ValidateClusterOptions(o ClusterOptions) error {
 	active := 0
 	for name, c := range t.Components {
 		switch name {
-		case "prometheus", "grafana", "loki", "alloy", "pyroscope", "tempo":
+		case "prometheus", "prometheus_operator", "alertmanager", "grafana", "loki", "alloy", "pyroscope", "tempo":
 		default:
 			return fmt.Errorf("invalid observability component")
 		}
@@ -93,6 +95,12 @@ func ValidateClusterOptions(o ClusterOptions) error {
 				return fmt.Errorf("observability component %s requires a pinned version and values file", name)
 			}
 		}
+	}
+	if t.ObservabilityEnabled && t.Components["prometheus"].Enabled && t.Components["prometheus_operator"].Enabled {
+		return fmt.Errorf("select one Prometheus installation")
+	}
+	if t.ElasticLoggingEnabled && t.ElasticLoggingMode == "hybrid" && (!t.ObservabilityEnabled || !t.Components["loki"].Enabled || !t.Components["alloy"].Enabled) {
+		return fmt.Errorf("hybrid logging requires Alloy and Loki")
 	}
 	if t.ObservabilityEnabled && active == 0 {
 		return fmt.Errorf("select at least one observability component")

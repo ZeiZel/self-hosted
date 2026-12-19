@@ -81,7 +81,7 @@ func wizardTelemetry(o *instances.ClusterOptions) error {
 		return e
 	}
 	if t.ObservabilityEnabled {
-		names := []string{"prometheus", "grafana", "loki", "alloy", "pyroscope", "tempo"}
+		names := []string{"prometheus", "prometheus_operator", "alertmanager", "grafana", "loki", "alloy", "pyroscope", "tempo"}
 		choices := []huh.Option[string]{}
 		selected := []string{}
 		for _, name := range names {
