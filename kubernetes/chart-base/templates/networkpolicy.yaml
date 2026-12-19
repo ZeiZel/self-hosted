@@ -64,6 +64,9 @@ spec:
     {{- with .Values.networkPolicy.extraIngress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
+  {{- if and $proxy.enabled (eq $proxy.mode "blocked") }}
+  egress: []
+  {{- else }}
   egress:
     - to:
         - namespaceSelector:
@@ -78,6 +81,7 @@ spec:
         - protocol: TCP
           port: 53
     {{- if $proxy.enabled }}
+    {{- if ne $proxy.mode "internal" }}
     - to:
         - namespaceSelector:
             matchLabels:
@@ -85,9 +89,11 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/instance: {{ required "protectedProxy.release is required" $proxy.release | quote }}
+              selfhost.io/egress-mode: {{ $proxy.mode | default "vpn" | quote }}
       ports:
         - protocol: TCP
           port: {{ required "protectedProxy.port is required" $proxy.port }}
+    {{- end }}
     {{- with $proxy.internalEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -102,4 +108,5 @@ spec:
     {{- toYaml . | nindent 4 }}
     {{- end }}
     {{- end }}
+{{- end }}
 {{- end }}

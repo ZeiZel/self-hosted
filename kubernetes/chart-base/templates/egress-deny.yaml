@@ -1,0 +1,25 @@
+{{- $proxy := .Values.networkPolicy.protectedProxy | default dict }}
+{{- if $proxy.enabled }}
+{{- if not .Values.networkPolicy.enabled }}{{ fail "Protected egress requires the chart network policy" }}{{ end }}
+{{- if not (.Capabilities.APIVersions.Has "cilium.io/v2") }}
+{{- fail "Protected egress requires Cilium deny policies to override additive grants" }}
+{{- end }}
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: {{ include "chart-base.fullname" . }}-deny-external
+  namespace: {{ .Release.Namespace }}
+spec:
+  endpointSelector:
+    matchLabels:
+      {{- include "chart-base.selectorLabels" . | nindent 6 }}
+  egressDeny:
+    - toEntities:
+        {{- if eq $proxy.mode "blocked" }}
+        - all
+        {{- else }}
+        - world
+        - host
+        - remote-node
+        {{- end }}
+{{- end }}

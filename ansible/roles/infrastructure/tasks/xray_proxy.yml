@@ -1,17 +1,42 @@
-﻿---
-- name: Validate explicit proxy selection
+---
+- name: Require a reviewed VLESS routing profile
   ansible.builtin.assert:
     that:
-      - xray_proxy_values_file | length > 0
       - xray_proxy_routes_reviewed | bool
-    fail_msg: "Provide reviewed proxy routes and tunnel-only egress rules."
+      - xray_proxy_values_file is match('^/')
+      - xray_proxy_profile_file is match('^/')
 
-- name: Deploy optional VLESS proxy gateway
-  ansible.builtin.command:
-    argv: [helmfile, --file, "{{ kubernetes_path }}/providers/xray-helmfile.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
-  environment:
-    KUBECONFIG: "{{ kubeconfig_path }}"
-    SELFHOST_XRAY_VALUES: "{{ xray_proxy_values_file }}"
+- name: Create a private routing workspace
+  ansible.builtin.tempfile:
+    state: directory
+  register: selfhost_proxy_work
   check_mode: false
-  no_log: true
-  changed_when: not ansible_check_mode
+
+- name: Configure a scoped proxy gateway
+  block:
+    - name: Generate the internal and selected domain routes
+      ansible.builtin.command:
+        argv: [python3, "{{ playbook_dir }}/../scripts/vpn/generate_routes.py", "{{ xray_proxy_profile_file }}", "{{ selfhost_proxy_work.path }}/routes.json"]
+      check_mode: false
+      changed_when: false
+    - name: Generate Vault-backed Xray configuration and peer selectors
+      ansible.builtin.command:
+        argv: [python3, "{{ playbook_dir }}/../scripts/vpn/gateway_values.py", "{{ kubernetes_path }}/charts/xray-egress/values.yaml", "{{ xray_proxy_profile_file }}", "{{ selfhost_proxy_work.path }}/routes.json", "{{ selfhost_proxy_work.path }}/gateway.json"]
+      check_mode: false
+      changed_when: false
+    - name: Deploy optional VLESS proxy gateway
+      ansible.builtin.command:
+        argv: [helmfile, --file, "{{ kubernetes_path }}/providers/xray-helmfile.yaml.gotmpl", "{{ 'diff' if ansible_check_mode else 'apply' }}", --suppress-secrets]
+      environment:
+        KUBECONFIG: "{{ kubeconfig_path }}"
+        SELFHOST_XRAY_VALUES: "{{ xray_proxy_values_file }}"
+        SELFHOST_XRAY_GATEWAY: "{{ selfhost_proxy_work.path }}/gateway.json"
+      check_mode: false
+      no_log: true
+      changed_when: not ansible_check_mode
+  always:
+    - name: Remove generated routing files
+      ansible.builtin.file:
+        path: "{{ selfhost_proxy_work.path }}"
+        state: absent
+      check_mode: false
