@@ -1,0 +1,6 @@
+﻿releases:
+  - name: listmonk
+    namespace: social
+    chart: ../charts/listmonk
+    values:
+      - {{ requiredEnv "SELFHOST_LISTMONK_VALUES" | quote }}

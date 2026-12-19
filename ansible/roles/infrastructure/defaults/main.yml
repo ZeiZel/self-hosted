@@ -145,3 +145,6 @@ keda_values_file: ""
 keda_scaling_conflicts_reviewed: false
 
 catalog_adapter_enabled: false
+
+listmonk_enabled: false
+listmonk_values_file: ""

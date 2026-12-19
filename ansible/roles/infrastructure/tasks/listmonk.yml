@@ -1,0 +1,15 @@
+﻿---
+- name: Deploy optional mailing list service
+  ansible.builtin.command:
+    argv:
+      - helmfile
+      - --file
+      - "{{ kubernetes_path }}/providers/listmonk-helmfile.yaml.gotmpl"
+      - "{{ 'diff' if ansible_check_mode else 'apply' }}"
+      - --suppress-secrets
+  environment:
+    KUBECONFIG: "{{ kubeconfig_path }}"
+    SELFHOST_LISTMONK_VALUES: "{{ listmonk_values_file }}"
+  check_mode: false
+  no_log: true
+  changed_when: not ansible_check_mode
