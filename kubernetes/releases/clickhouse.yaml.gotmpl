@@ -3,6 +3,10 @@
 
 namespace: db
 
+# Keep the release image fixed even when upstream chart defaults float.
+image:
+  tag: "25.7.5-debian-12-r0"
+
 # Replication
 replicaCount: 1
 shards: 1
@@ -38,6 +42,8 @@ persistence:
 
 # Keeper (ZooKeeper alternative)
 keeper:
+  image:
+    tag: "25.7.5-debian-12-r0"
   enabled: true
   replicaCount: 1
   persistence:

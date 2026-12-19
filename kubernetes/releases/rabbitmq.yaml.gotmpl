@@ -1,5 +1,9 @@
 namespace: db
 
+# Keep the release image fixed even when upstream chart defaults float.
+image:
+  tag: "4.1.3-debian-12-r1"
+
 # RabbitMQ Architecture
 architecture: standalone
 

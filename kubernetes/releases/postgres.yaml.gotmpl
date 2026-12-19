@@ -3,6 +3,10 @@
 
 namespace: db
 
+# Keep the release image fixed even when upstream chart defaults float.
+image:
+  tag: "18.3.0"
+
 # Architecture: standalone or replication
 architecture: standalone
 

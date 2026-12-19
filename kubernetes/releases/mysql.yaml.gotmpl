@@ -3,6 +3,10 @@
 
 namespace: db
 
+# Keep the release image fixed even when upstream chart defaults float.
+image:
+  tag: "9.4.0-debian-12-r1"
+
 auth:
   rootPassword: "{{ .Values.secrets.mysqlRootPassword }}"
   createDatabase: true
