@@ -24,6 +24,7 @@ def command(args, cwd, env, capture=True):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--plan", required=True)
+    parser.add_argument("--digest", required=True)
     parser.add_argument("--kubernetes-path", required=True)
     parser.add_argument("--kubeconfig", required=True)
     parser.add_argument("--state", required=True)
@@ -32,6 +33,8 @@ def main():
     root = Path(args.kubernetes_path).resolve()
     plan_path = Path(args.plan).resolve()
     raw = plan_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != args.digest:
+        raise ValueError("Plan differs from the exported digest")
     plan = json.loads(raw)
     if set(plan) != {"environment", "revision", "context", "lockfile", "checksum", "releases"}:
         raise ValueError("Plan fields do not match the supported schema")
@@ -47,6 +50,10 @@ def main():
         raise ValueError("Lockfile must be inside the Kubernetes directory")
     if hashlib.sha256(lock.read_bytes()).hexdigest() != plan["checksum"]:
         raise ValueError("Lockfile checksum changed")
+    locked = json.loads(lock.read_bytes())
+    for key in ("environment", "revision", "context", "releases"):
+        if locked.get(key) != plan[key]:
+            raise ValueError("Deployment plan differs from its lockfile")
     releases = plan["releases"]
     if not isinstance(releases, list) or not releases:
         raise ValueError("Plan must contain releases")
@@ -86,6 +93,8 @@ def main():
         raise ValueError("Plan Git revision is stale")
     if command(["kubectl", "config", "current-context"], root, env).strip() != plan["context"]:
         raise ValueError("Plan Kubernetes context is stale")
+    if command(["git", "status", "--porcelain", "--untracked-files=normal", "--", ".", "../ansible"], root, env).strip():
+        raise ValueError("Deployment inputs contain uncommitted changes")
     listed = json.loads(command(["helmfile", "-e", environment, "list", "--output", "json"], root, env))
     if not isinstance(listed, list):
         raise ValueError("Unexpected Helmfile release list")

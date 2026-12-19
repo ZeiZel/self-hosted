@@ -37,6 +37,7 @@
           "type": "string",
           "minLength": 1
         },
+        "legacyOrigin": {"type": "string", "minLength": 1},
         "displayName": {
           "type": "string"
         },

@@ -110,10 +110,14 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 				pending[i.Namespace+"/"+i.Release] = i
 			}
 		}
+		catalogRequired := false
 		for _, release := range ordered {
 			i, ok := pending[release.ID]
 			if !ok || i.Release != release.Package {
 				return fmt.Errorf("Helmfile mapping missing for %s", release.ID)
+			}
+			if _, err := os.Stat(filepath.Join(root, "catalog", i.PackageRef, "selfhost.yaml")); err == nil {
+				catalogRequired = true
 			}
 			item := planRelease{i.Release, i.Namespace, append([]string{}, release.Needs...), []planFile{}}
 			if len(i.Settings) > 0 || i.Replicas != nil {
@@ -139,7 +143,7 @@ func exportDeploymentPlan(g *Global) *cobra.Command {
 		if e != nil {
 			return e
 		}
-		return printJSON(map[string]string{"selfhost_plan_path": filepath.Join(root, file.Path), "selfhost_plan_state_path": filepath.Join(scratch, "resume.json"), "digest": file.Checksum})
+		return printJSON(map[string]any{"catalog_adapter_enabled": catalogRequired, "selfhost_plan_path": filepath.Join(root, file.Path), "selfhost_plan_state_path": filepath.Join(scratch, "resume.json"), "selfhost_plan_digest": file.Checksum})
 	}}
 	cmd.Flags().StringVar(&target, "context", "", "Expected Kubernetes context on the Ansible controller")
 	return cmd
@@ -168,7 +172,7 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 		}
 		n := *i.Replicas
 		if n == 0 {
-			if i.StoppedReplicas == nil || *i.StoppedReplicas < 1 || pkg.Bindings["replicas"] != "/chart-base/workloads/0/replicas" {
+			if i.StoppedReplicas == nil || *i.StoppedReplicas < 1 || (!pkg.Native && pkg.Bindings["replicas"] != "/chart-base/workloads/0/replicas") {
 				return nil, fmt.Errorf("cannot safely stop this workload")
 			}
 			n = *i.StoppedReplicas
@@ -180,6 +184,9 @@ func deploymentValues(root string, i instances.Instance) (map[string]any, error)
 	}
 	if i.Replicas != nil && *i.Replicas == 0 {
 		fields["replicas"] = float64(0)
+	}
+	if pkg.Native {
+		return pkg.NativeValues(fields)
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", i.PackageRef)
 	manifest, e := os.ReadFile(filepath.Join(base, "selfhost.yaml"))

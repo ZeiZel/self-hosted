@@ -5,6 +5,9 @@ templates:
     values:
       # Apps - get list of all apps
       - apps/*.*
+      {{- if and (eq (env "SELFHOST_CATALOG_ENABLED") "true") (isFile ".selfhost-generated/catalog.json") }}
+      - .selfhost-generated/catalog.json
+      {{- end }}
       # Env - get values from envs (high priority)
       - envs/{{ .Environment.Name }}/*.*
       # Values - get val per env (mid priority)

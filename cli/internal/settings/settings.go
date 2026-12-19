@@ -18,6 +18,7 @@ import (
 
 type Schema map[string]any
 type Package struct {
+	Native   bool
 	Schema   Schema
 	Bindings map[string]string
 }
@@ -45,6 +46,9 @@ func Load(root, id string) (*Package, error) {
 		return nil, fmt.Errorf("invalid package ID")
 	}
 	base := filepath.Join(root, "kubernetes", "catalog", id)
+	if _, err := os.Lstat(filepath.Join(base, "selfhost.yaml")); os.IsNotExist(err) {
+		return nativeSettings(root, id)
+	}
 	file, e := confined(base, "selfhost.yaml")
 	if e != nil {
 		return nil, e
@@ -126,7 +130,7 @@ func Load(root, id string) (*Package, error) {
 		targets[b.Target] = k
 		bindings[k] = b.Target
 	}
-	return &Package{schema, bindings}, nil
+	return &Package{Schema: schema, Bindings: bindings}, nil
 }
 func Field(schema Schema, path string) (Schema, error) {
 	cur := schema

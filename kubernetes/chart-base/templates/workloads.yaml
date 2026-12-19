@@ -1,5 +1,17 @@
 {{- range $w := .Values.workloads }}
 {{- $top := $ }}
+{{- $w = deepCopy $w }}
+{{- $overrides := $top.Values.selfhostOverrides | default dict }}
+{{- $target := index $overrides ($w.name | default "main") | default dict }}
+{{- if hasKey $target "replicas" }}
+{{- $_ := set $w "replicas" $target.replicas }}
+{{- end }}
+{{- range $container := $w.containers }}
+{{- $custom := index ($target.containers | default dict) $container.name | default dict }}
+{{- with $custom.resources }}
+{{- $_ := set $container "resources" (mergeOverwrite ($container.resources | default dict) .) }}
+{{- end }}
+{{- end }}
 {{- $name := include "chart-base.childname" (list $top $w.name) }}
 {{- $kind := $w.kind | default "Deployment" }}
 ---

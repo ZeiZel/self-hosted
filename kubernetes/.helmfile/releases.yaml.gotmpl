@@ -7,6 +7,8 @@ releases:
     app: {{ $release }}
   {{- if eq $v.repo "charts" }}
   chart: ./charts/{{ $v.chart }}
+  {{- else if eq $v.repo "catalog" }}
+  chart: {{ $v.chart | quote }}
   {{- else }}
   chart: {{ $v.repo }}/{{ $v.chart }}
   {{- end }}

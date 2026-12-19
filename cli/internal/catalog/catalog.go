@@ -255,11 +255,15 @@ func Load(root string) (*Catalog, error) {
 			APIVersion string `yaml:"apiVersion"`
 			Kind       string `yaml:"kind"`
 			Metadata   struct {
-				Name    string `yaml:"name"`
-				Version string `yaml:"version"`
+				Name         string `yaml:"name"`
+				Version      string `yaml:"version"`
+				LegacyOrigin string `yaml:"legacyOrigin"`
 			} `yaml:"metadata"`
 			Spec struct {
-				Level  string `yaml:"level"`
+				Level      string `yaml:"level"`
+				Deployment struct {
+					Namespace string `yaml:"namespace"`
+				} `yaml:"deployment"`
 				Source struct {
 					Type      string `yaml:"type"`
 					Reference string `yaml:"reference"`
@@ -274,8 +278,12 @@ func Load(root string) (*Catalog, error) {
 		if m.APIVersion != "selfhost.io/v1alpha1" || m.Kind != "Application" || m.Metadata.Name != entry.Name() || m.Metadata.Version == "" {
 			return nil, fmt.Errorf("%s: invalid application header", path)
 		}
-		if _, ok := c.Legacy[m.Metadata.Name]; ok {
-			return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
+		if legacy, ok := c.Legacy[m.Metadata.Name]; ok {
+			if m.Metadata.LegacyOrigin != m.Metadata.Name || m.Spec.Source.Type != "local" || (m.Spec.Deployment.Namespace != "" && m.Spec.Deployment.Namespace != legacy.Namespace) {
+				return nil, fmt.Errorf("%s: package %q conflicts with %s", path, m.Metadata.Name, origins[m.Metadata.Name][0].Path)
+			}
+		} else if m.Metadata.LegacyOrigin != "" {
+			return nil, fmt.Errorf("%s: legacy origin does not exist", path)
 		}
 		s := m.Spec.Source
 		switch s.Type {
@@ -297,7 +305,17 @@ func Load(root string) (*Catalog, error) {
 		if level == "" {
 			level = "Basic"
 		}
-		c.Packages = append(c.Packages, newPackage(m.Metadata.Name, Source{s.Type, ref}, m.Metadata.Version, []Origin{{path, 1}}, level))
+		pkg := newPackage(m.Metadata.Name, Source{s.Type, ref}, m.Metadata.Version, append(origins[m.Metadata.Name], Origin{path, 1}), level)
+		if m.Metadata.LegacyOrigin != "" {
+			for i := range c.Packages {
+				if c.Packages[i].ID == m.Metadata.Name {
+					c.Packages[i] = pkg
+					break
+				}
+			}
+		} else {
+			c.Packages = append(c.Packages, pkg)
+		}
 	}
 	sort.Slice(c.Packages, func(i, j int) bool { return c.Packages[i].ID < c.Packages[j].ID })
 	return c, nil

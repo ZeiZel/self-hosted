@@ -19,6 +19,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: namespaces_deploy
   changed_when: "'has been upgraded' in namespaces_deploy.stdout or 'installed' in namespaces_deploy.stdout"
@@ -39,6 +40,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: traefik_deploy
   changed_when: "'has been upgraded' in traefik_deploy.stdout or 'installed' in traefik_deploy.stdout"
@@ -74,6 +76,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: consul_deploy
   changed_when: "'has been upgraded' in consul_deploy.stdout or 'installed' in consul_deploy.stdout"
@@ -111,6 +114,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: vault_deploy
   changed_when: "'has been upgraded' in vault_deploy.stdout or 'installed' in vault_deploy.stdout"
@@ -145,6 +149,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: certmanager_deploy
   changed_when: "'has been upgraded' in certmanager_deploy.stdout or 'installed' in certmanager_deploy.stdout"
@@ -175,6 +180,7 @@
   args:
     chdir: "{{ kubernetes_path }}"
   environment:
+    SELFHOST_CATALOG_ENABLED: "false"
     KUBECONFIG: "{{ kubeconfig_path }}"
   register: authentik_deploy
   changed_when: "'has been upgraded' in authentik_deploy.stdout or 'installed' in authentik_deploy.stdout"
