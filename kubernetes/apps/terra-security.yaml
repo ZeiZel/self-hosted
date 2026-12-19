@@ -8,11 +8,10 @@ apps:
     needs: [service/authentik, service/vault, db/postgres]
   dependency-track:
     repo: charts
-    chart: terra-app
+    chart: dependency-track
     namespace: code
-    version: 0.1.0
+    version: 1.0.0
     installed: false
-    valueFiles: [terra-app.yaml.gotmpl]
     needs: [service/authentik, service/vault, db/postgres]
   defectdojo:
     repo: charts

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: dependency-track
+type: application
+version: 1.0.0
+description: Dependency-Track v4 API and frontend
+dependencies:
+  - name: chart-base
+    version: 0.1.0
+    repository: file://../../chart-base
