@@ -154,11 +154,17 @@ func Render(input io.Reader, output io.Writer, c Config) error {
 			continue
 		}
 		kind := stringValue(doc["kind"])
+		if (kind == "Role" || kind == "ClusterRole") && permitsSecretWrites(doc) {
+			return fmt.Errorf("secret-creating RBAC is not supported")
+		}
 		meta, ok := mapValue(doc["metadata"])
 		if !ok {
 			return fmt.Errorf("manifest metadata required")
 		}
 		name := stringValue(meta["name"])
+		if kind == "Job" && strings.Contains(name, "shared-secrets") {
+			return fmt.Errorf("GitLab shared-secrets bootstrap must be disabled")
+		}
 		ns := stringValue(meta["namespace"])
 		if ns != "" && ns != c.Namespace {
 			return fmt.Errorf("unexpected manifest namespace")
@@ -417,3 +423,44 @@ func securityValue(pod map[string]any, key string) any {
 	return security[key]
 }
 func mustMap(v any) map[string]any { m, _ := mapValue(v); return m }
+
+func permitsSecretWrites(doc map[string]any) bool {
+	if doc["aggregationRule"] != nil {
+		return true
+	}
+	rules, err := sequence(doc, "rules")
+	if err != nil {
+		return true
+	}
+	for _, raw := range rules {
+		rule, ok := mapValue(raw)
+		if !ok {
+			return true
+		}
+		resources, err := sequence(rule, "resources")
+		if err != nil {
+			return true
+		}
+		verbs, err := sequence(rule, "verbs")
+		if err != nil {
+			return true
+		}
+		secret := false
+		for _, r := range resources {
+			name := stringValue(r)
+			if name == "secrets" || name == "*" {
+				secret = true
+			}
+		}
+		if !secret {
+			continue
+		}
+		for _, v := range verbs {
+			switch stringValue(v) {
+			case "*", "create", "update", "patch", "delete", "deletecollection":
+				return true
+			}
+		}
+	}
+	return false
+}
