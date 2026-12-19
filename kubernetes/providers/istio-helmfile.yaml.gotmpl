@@ -1,6 +1,8 @@
 ﻿repositories:
   - name: istio
     url: https://istio-release.storage.googleapis.com/charts
+  - name: kiali
+    url: https://kiali.org/helm-charts
 releases:
   - name: istio-base
     namespace: istio-system
@@ -27,3 +29,12 @@ releases:
     chart: istio/ztunnel
     version: {{ requiredEnv "SELFHOST_ISTIO_VERSION" | quote }}
     needs: [istio-system/istio-cni]
+{{- if eq (env "SELFHOST_KIALI_ENABLED") "true" }}
+  - name: kiali
+    namespace: istio-system
+    chart: kiali/kiali-server
+    version: {{ requiredEnv "SELFHOST_KIALI_VERSION" | quote }}
+    needs: [istio-system/istiod]
+    values:
+      - {{ requiredEnv "SELFHOST_KIALI_VALUES" | quote }}
+{{- end }}
