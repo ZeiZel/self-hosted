@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,12 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 	if err != nil || json.Unmarshal(raw, &op) != nil || json.Unmarshal(plan, &p) != nil || op.Status != "queued" || p.Scope != op.Scope || op.PlanDigest != p.Digest || p.Digest != digest || p.Revision != op.Revision {
 		return ErrConflict
 	}
+	p.Digest = ""
+	signed, e := json.Marshal(p)
+	if e != nil || p.Actor != op.Actor || fmt.Sprintf("%x", sha256.Sum256(signed)) != digest {
+		return ErrConflict
+	}
+	p.Digest = digest
 	rev, err := c.revision(ctx)
 	if err != nil || rev != op.Revision || !time.Now().Before(p.ExpiresAt) {
 		return ErrStalePlan
@@ -49,7 +56,7 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 			name = i.Release
 		}
 	}
-	if name == "" || op.Scope.Action != "restart" {
+	if name == "" {
 		return ErrDenied
 	}
 	tx, err := a.db.BeginTx(ctx, nil)
@@ -59,6 +66,11 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 	defer tx.Rollback()
 	if _, err = tx.ExecContext(ctx, "INSERT INTO locks VALUES (?,?)", op.Scope.Instance, id); err != nil {
 		return ErrConflict
+	}
+	if op.Scope.Action == "configure" {
+		if _, err = tx.ExecContext(ctx, "INSERT INTO locks VALUES (?,?)", "git:"+c.Repository, "git:"+id); err != nil {
+			return ErrConflict
+		}
 	}
 	op.Status = "running"
 	op.LastCompletedStep = "approved"
@@ -77,17 +89,29 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 	if err != nil {
 		return err
 	}
-	args, _ := json.Marshal(map[string]string{"selfhost_namespace": op.Scope.Namespace, "selfhost_release": name, "selfhost_context": c.KubeContext, "selfhost_kubeconfig": c.Kubeconfig})
-
-	cmd := exec.CommandContext(ctx, "ansible-playbook", "-i", "inventory/hosts.ini", "all.yml", "--tags", "selfhost_restart", "--extra-vars", string(args))
-	cmd.Dir = filepath.Join(c.Repository, "ansible")
-	runErr := cmd.Run()
-	if runErr != nil {
-		op.Status = "failed"
-		op.StopReason = "Restart did not finish. Inspect rollout status before retrying."
+	var runErr error
+	if op.Scope.Action == "configure" {
+		op.ResultRevision, runErr = a.persist(ctx, p, id)
+		if runErr == nil {
+			op.Status = "committed"
+			op.LastCompletedStep = "Desired state committed. Deployment pending."
+		} else {
+			op.Status = "failed"
+			op.StopReason = "Git update stopped. Inspect the controller checkout before retrying."
+		}
 	} else {
-		op.Status = "succeeded"
-		op.LastCompletedStep = "rollout complete"
+		args, _ := json.Marshal(map[string]string{"selfhost_namespace": op.Scope.Namespace, "selfhost_release": name, "selfhost_context": c.KubeContext, "selfhost_kubeconfig": c.Kubeconfig})
+
+		cmd := exec.CommandContext(ctx, "ansible-playbook", "-i", "inventory/hosts.ini", "all.yml", "--tags", "selfhost_restart", "--extra-vars", string(args))
+		cmd.Dir = filepath.Join(c.Repository, "ansible")
+		runErr = cmd.Run()
+		if runErr != nil {
+			op.Status = "failed"
+			op.StopReason = "Restart did not finish. Inspect rollout status before retrying."
+		} else {
+			op.Status = "succeeded"
+			op.LastCompletedStep = "rollout complete"
+		}
 	}
 	body, _ = json.Marshal(op)
 	finish, err := a.db.Begin()
@@ -98,7 +122,7 @@ func (c ServerConfig) RunApproved(ctx context.Context, id, digest string) error 
 	if _, err = finish.Exec("UPDATE operations SET body=? WHERE id=?", body, id); err != nil {
 		return err
 	}
-	if _, err = finish.Exec("DELETE FROM locks WHERE operation=?", id); err != nil {
+	if _, err = finish.Exec("DELETE FROM locks WHERE operation IN (?,?)", id, "git:"+id); err != nil {
 		return err
 	}
 	event, _ := json.Marshal(AuditEvent{op.Actor, op.Scope, op.Status, id, time.Now().UTC()})

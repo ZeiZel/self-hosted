@@ -158,7 +158,7 @@ func (a *control) inventory(w http.ResponseWriter, r *http.Request, g SessionGra
 				problem(w, 422, "No supported settings schema")
 				return
 			}
-			respond(w, 200, map[string]any{"revision": rev, "fields": settings.Names(p.Schema), "values": settings.Redact(p.Schema, i.Settings)})
+			respond(w, 200, map[string]any{"revision": rev, "fields": a.fields(i, p), "values": settings.Redact(p.Schema, i.Settings)})
 			return
 		}
 		i.Settings = nil
@@ -255,7 +255,7 @@ func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 			return ErrUnavailable
 		}
 		for _, i := range list {
-			if i.Enabled && instanceID(i) == s.Instance && s.Action == "restart" {
+			if i.Enabled && instanceID(i) == s.Instance && (s.Action == "restart" || s.Action == "configure") {
 				return nil
 			}
 		}
@@ -263,7 +263,10 @@ func (a *control) Authorize(ctx context.Context, actor Actor, s Scope) error {
 	return ErrDenied
 }
 func (a *control) plan(w http.ResponseWriter, r *http.Request, g SessionGrant) {
-	var in struct{ Target, Action, BaseRevision string }
+	var in struct {
+		Target, Action, BaseRevision string
+		Changes                      map[string]any
+	}
 	if !decode(w, r, &in) {
 		return
 	}
@@ -274,11 +277,30 @@ func (a *control) plan(w http.ResponseWriter, r *http.Request, g SessionGrant) {
 	}
 	actor := Actor{g.Issuer, g.Subject}
 	scope := Scope{g.Environment, g.Namespace, in.Target, in.Action}
-	if a.Authorize(r.Context(), actor, scope) != nil {
+	if authErr := a.Authorize(r.Context(), actor, scope); authErr != nil {
+		_ = a.Record(r.Context(), AuditEvent{actor, scope, "deny", "plan", time.Now().UTC()})
+		if errors.Is(authErr, ErrUnavailable) {
+			problem(w, 503, "Authorization unavailable")
+			return
+		}
 		problem(w, 403, "Instance or action denied")
 		return
 	}
 	p := Plan{Revision: rev, ExpiresAt: time.Now().UTC().Add(10 * time.Minute), Scope: scope, AffectedInstances: []string{in.Target}, RetainedData: []string{"Persistent volumes", "Desired state"}}
+	p.Actor = actor
+	if scope.Action == "configure" {
+		p.Changes = in.Changes
+		_, diff, e := a.prepare(r.Context(), p)
+		if e != nil {
+			problem(w, 422, "Change rejected by schema, locks or capacity policy")
+			return
+		}
+		p.Diff = diff
+		p.RetainedData = []string{"Persistent volumes", "Previous Git revision"}
+	} else if len(in.Changes) > 0 {
+		problem(w, 422, "Unexpected changes")
+		return
+	}
 	b, _ := json.Marshal(p)
 	sum := sha256.Sum256(b)
 	p.Digest = hex.EncodeToString(sum[:])
@@ -312,6 +334,20 @@ func (a *control) submit(w http.ResponseWriter, r *http.Request, g SessionGrant)
 	rev, err := a.revision(r.Context())
 	if err != nil {
 		problem(w, 503, "Revision unavailable")
+		return
+	}
+	var previous []byte
+	if err := a.db.QueryRowContext(r.Context(), "SELECT body FROM operations WHERE issuer=? AND subject=? AND key=?", actor.Issuer, actor.Subject, key).Scan(&previous); err == nil {
+		var op Operation
+		if json.Unmarshal(previous, &op) != nil || op.PlanDigest != in.Digest {
+			problem(w, 409, "Idempotency key conflict")
+			return
+		}
+		if op.Scope.Environment != g.Environment || op.Scope.Namespace != g.Namespace {
+			problem(w, 403, "Operation unavailable")
+			return
+		}
+		respond(w, 200, op)
 		return
 	}
 	svc := Service{Authorizer: a, Operations: a, Audit: a, Now: time.Now}

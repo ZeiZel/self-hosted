@@ -18,12 +18,16 @@ var (
 type Actor struct{ Issuer, Subject string }
 type Scope struct{ Environment, Namespace, Instance, Action string }
 type Plan struct {
+	Actor                           Actor
+	Changes                         map[string]any
+	Diff                            map[string]FieldChange
 	Digest, Revision                string
 	ExpiresAt                       time.Time
 	Scope                           Scope
 	AffectedInstances, RetainedData []string
 }
 type Operation struct {
+	ResultRevision                                                                                 string
 	ID, IdempotencyKey, PayloadDigest, PlanDigest, Revision, Status, LastCompletedStep, StopReason string
 	Actor                                                                                          Actor
 	Scope                                                                                          Scope
