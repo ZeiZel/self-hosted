@@ -1,0 +1,31 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "notesnook",
+    "version": "v1.0.0",
+    "legacyOrigin": "notesnook"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/notesnook"
+    },
+    "deployment": {
+      "namespace": "productivity"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "local chart is absent"
+      ]
+    }
+  }
+}

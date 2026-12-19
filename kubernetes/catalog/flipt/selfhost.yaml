@@ -1,0 +1,33 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "flipt",
+    "version": "0.1.0",
+    "legacyOrigin": "flipt"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/terra-app"
+    },
+    "deployment": {
+      "namespace": "code"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "service/authentik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [
+        "terra-app.yaml.gotmpl"
+      ],
+      "retainedData": true,
+      "exceptions": [
+        "disabled in legacy registry"
+      ]
+    }
+  }
+}

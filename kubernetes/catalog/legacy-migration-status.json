@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "registryEntries": 52,
+  "linked": 52,
+  "exceptions": [
+    {
+      "id": "backstage",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "bytebase",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "consul",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "defectdojo",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "dependency-track",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "flipt",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "hoppscotch",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "minio",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "nextcloud",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "local chart is absent"
+      ]
+    },
+    {
+      "id": "notesnook",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "local chart is absent"
+      ]
+    },
+    {
+      "id": "plane",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "sonarqube",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "disabled in legacy registry"
+      ]
+    },
+    {
+      "id": "valkey",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    },
+    {
+      "id": "vault",
+      "status": "legacy-authoritative",
+      "reasons": [
+        "replacement requires an explicit data and credential cutover"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "logging",
+    "version": "v1.0.0",
+    "legacyOrigin": "logging"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/logging"
+    },
+    "deployment": {
+      "namespace": "service"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "service/vault",
+        "service/authentik"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

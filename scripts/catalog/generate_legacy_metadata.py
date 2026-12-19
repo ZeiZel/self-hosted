@@ -1,0 +1,84 @@
+﻿#!/usr/bin/env python3
+"""Create non-destructive catalog metadata for authoritative legacy releases."""
+import argparse
+import json
+import os
+import re
+import sys
+from pathlib import Path
+import yaml
+
+NAME = re.compile(r"^[a-z0-9](?:[-a-z0-9]*[a-z0-9])?$")
+REPLACEMENTS = {"consul": "kubernetes-discovery", "vault": "openbao", "valkey": "redis", "minio": "s3", "bytebase": "cloudbeaver"}
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--kubernetes-path", required=True)
+    p.add_argument("--write", action="store_true")
+    args = p.parse_args()
+    root = Path(args.kubernetes_path).resolve()
+    legacy = {}
+    for file in sorted((root / "apps").glob("*.yaml")):
+        data = yaml.safe_load(file.read_text(encoding="utf-8-sig")) or {}
+        for name, entry in (data.get("apps") or {}).items():
+            if name in legacy and legacy[name] != entry:
+                raise ValueError("Conflicting registry declarations for " + name)
+            legacy[name] = entry
+    if not legacy:
+        raise ValueError("Legacy registry is empty")
+    outputs = {}
+    exceptions = []
+    for name, entry in sorted(legacy.items()):
+        if not isinstance(name, str) or not NAME.fullmatch(name) or not isinstance(entry, dict):
+            raise ValueError("Invalid registry entry")
+        repo, chart = entry.get("repo"), entry.get("chart")
+        namespace, version = entry.get("namespace"), entry.get("version")
+        if not all(isinstance(v, str) and v for v in (repo, chart, namespace, version)):
+            exceptions.append({"id": name, "status": "unlinked", "reason": "missing explicit source, version or namespace"})
+            continue
+        needs = entry.get("needs", []) or []
+        if not isinstance(needs, list) or not all(isinstance(n, str) and "/" in n for n in needs):
+            raise ValueError("Invalid dependency list for " + name)
+        reasons = []
+        if entry.get("installed") is False:
+            reasons.append("disabled in legacy registry")
+        if repo == "charts" and not (root / "charts" / chart / "Chart.yaml").is_file():
+            reasons.append("local chart is absent")
+        if name in REPLACEMENTS:
+            reasons.append("replacement requires an explicit data and credential cutover")
+        manifest = {
+            "apiVersion": "selfhost.io/v1alpha1", "kind": "Application",
+            "metadata": {"name": name, "version": version, "legacyOrigin": name},
+            "spec": {"level": "Basic", "source": {"type": "legacy", "reference": repo + "/" + chart},
+                     "deployment": {"namespace": namespace},
+                     "migration": {"status": "legacy-authoritative", "legacyNeeds": needs,
+                                   "legacyValueFiles": entry.get("valueFiles", []) or [],
+                                   "retainedData": True, "exceptions": reasons}}
+        }
+        if name in REPLACEMENTS:
+            manifest["spec"]["migration"]["replacement"] = REPLACEMENTS[name]
+        outputs[root / "catalog" / name / "selfhost.yaml"] = json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
+        if reasons:
+            exceptions.append({"id": name, "status": "legacy-authoritative", "reasons": reasons})
+    status = {"schemaVersion": 1, "registryEntries": len(legacy), "linked": len(outputs), "exceptions": exceptions}
+    outputs[root / "catalog" / "legacy-migration-status.json"] = json.dumps(status, indent=2, ensure_ascii=False) + "\n"
+    for file, data in outputs.items():
+        if file.exists() and file.read_text(encoding="utf-8-sig") != data:
+            raise ValueError("Refusing to overwrite existing catalog metadata: " + str(file))
+    if args.write:
+        for file, data in outputs.items():
+            file.parent.mkdir(parents=True, exist_ok=True)
+            if not file.exists():
+                fd = os.open(file, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+                with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
+                    out.write(data)
+    print(json.dumps({"entries": len(legacy), "linked": len(outputs) - 1, "exceptions": len(exceptions), "written": args.write}))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, TypeError, yaml.YAMLError) as error:
+        print("Catalog migration stopped: " + str(error), file=sys.stderr)
+        sys.exit(1)

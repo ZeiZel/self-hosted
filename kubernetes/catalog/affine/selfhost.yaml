@@ -1,0 +1,32 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "affine",
+    "version": "v1.0.0",
+    "legacyOrigin": "affine"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/affine"
+    },
+    "deployment": {
+      "namespace": "productivity"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "db/postgres",
+        "db/valkey",
+        "db/minio",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "supabase",
+    "version": "v1.0.0",
+    "legacyOrigin": "supabase"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/supabase"
+    },
+    "deployment": {
+      "namespace": "db"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "db/postgres",
+        "db/minio",
+        "db/valkey",
+        "ingress/traefik",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": []
+    }
+  }
+}

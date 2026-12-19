@@ -1,0 +1,33 @@
+{
+  "apiVersion": "selfhost.io/v1alpha1",
+  "kind": "Application",
+  "metadata": {
+    "name": "bytebase",
+    "version": "v1.0.0",
+    "legacyOrigin": "bytebase"
+  },
+  "spec": {
+    "level": "Basic",
+    "source": {
+      "type": "legacy",
+      "reference": "charts/bytebase"
+    },
+    "deployment": {
+      "namespace": "infrastructure"
+    },
+    "migration": {
+      "status": "legacy-authoritative",
+      "legacyNeeds": [
+        "ingress/traefik",
+        "db/postgres",
+        "service/vault"
+      ],
+      "legacyValueFiles": [],
+      "retainedData": true,
+      "exceptions": [
+        "replacement requires an explicit data and credential cutover"
+      ],
+      "replacement": "cloudbeaver"
+    }
+  }
+}
