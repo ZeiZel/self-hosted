@@ -14,6 +14,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/ZeiZel/self-hosted/cli/internal/identityverify"
 	_ "modernc.org/sqlite"
 )
 
@@ -103,7 +104,7 @@ func (b *Broker) Issue(ctx context.Context, id Identity, audience string, scopes
 	}
 	unique := map[string]bool{}
 	for _, s := range scopes {
-		if s == "" || unique[s] || !includes(grant.Scopes, s) {
+		if s == "" || unique[s] || !includes(grant.Scopes, s) || !identityverify.HasScope(ctx, id.Issuer, id.Subject, s) {
 			return "", Session{}, errors.New("session scope denied")
 		}
 		unique[s] = true
@@ -128,7 +129,7 @@ func (b *Broker) Issue(ctx context.Context, id Identity, audience string, scopes
 // Authorize rechecks the live grant on every call, so removed grants invalidate
 // sessions without waiting for their stored expiration.
 func (b *Broker) Authorize(ctx context.Context, token string, id Identity, audience, scope string) (Session, error) {
-	if token == "" || id.Issuer == "" || id.Subject == "" || audience == "" || scope == "" {
+	if token == "" || id.Issuer == "" || id.Subject == "" || audience == "" || scope == "" || !identityverify.HasScope(ctx, id.Issuer, id.Subject, scope) {
 		return Session{}, errors.New("unauthorized")
 	}
 	var issuer, subject, storedAudience, encoded string
@@ -153,7 +154,8 @@ func (b *Broker) Authorize(ctx context.Context, token string, id Identity, audie
 	return Session{}, errors.New("unauthorized")
 }
 func (b *Broker) Revoke(ctx context.Context, token string, id Identity) error {
-	if token == "" || id.Issuer == "" || id.Subject == "" {
+	principal, verified := identityverify.FromContext(ctx)
+	if token == "" || !verified || principal.Issuer != id.Issuer || principal.Subject != id.Subject || id.Issuer == "" || id.Subject == "" {
 		return errors.New("unauthorized")
 	}
 	res, err := b.db.ExecContext(ctx, `UPDATE sessions SET revoked=1 WHERE token_hash=? AND issuer=? AND subject=?`, digest(token), id.Issuer, id.Subject)
